@@ -100,14 +100,24 @@ export function partsSubLine(slot, { variantId, installed, enabler, missing, run
 //              else "next up"; the chip outranks the name if both can't fit
 //   open       "{name} · {pct}% of builds" for the path's popular pick,
 //              else "{pct}% of builds"
+//   plan       the Planner map: "{name} · {tail}" ("survives end-state",
+//              "replaced at the goal", "buy once, at the goal"), else "{name}"
+//              (the row's KEEPS / ORPH marker carries the reason), else "{tail}"
 
 /**
  * @param slot   the catalog slot
- * @param state  { kind: "inst" | "next" | "open", variantId, pct, clears }
+ * @param state  { kind: "inst" | "next" | "open" | "plan", variantId, pct, clears, tail }
  * @param deps   { getVariantById }
  */
-export function buildMapSubLine(slot, { kind, variantId, pct, clears }, { getVariantById }) {
+export function buildMapSubLine(slot, { kind, variantId, pct, clears, tail: planTail }, { getVariantById }) {
   const names = namesOf(slot, variantId, getVariantById);
+  if (kind === "plan") {
+    // The Planner row's marker already says KEEPS / ORPH, so the part's name
+    // outranks the reason: "{name} · {tail}", then "{name}", then "{tail}".
+    const n = pick(names, [planTail]);
+    if (n) return join([n, planTail]);
+    return pick(names, []) ?? planTail;
+  }
   if (kind === "inst") return names.length ? named(names, "installed") : "Installed";
   if (kind === "next") {
     if (clears) return named(names, `clears ${clears}`);

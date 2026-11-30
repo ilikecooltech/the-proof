@@ -3634,7 +3634,9 @@ function PlannerScreen({
                   aria-hidden="true">{r.orphaned ? "[✗] ORPH" : "[✓] KEEPS"}</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{r.name}</span>
-                  <span className="bmap-sub">{r.varId} · {r.reason}</span>
+                  <span className="bmap-sub">
+                    {breakAfterDots(buildMapSubLine(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }, { getVariantById }))}
+                  </span>
                 </span>
                 {/* Orphaned money reads red; kept money is just money. */}
                 <span className={`bmap-price${r.orphaned ? " bmap-price-orph" : ""}`}>
@@ -3658,7 +3660,8 @@ function PlannerScreen({
                 <span className="bmap-text">
                   <span className="bmap-name">{nextRec.variant?.label || nextRec.name}</span>
                   <span className="bmap-sub">
-                    {nextRec.variant?.id || nextRec.slot} · buy once, at the goal
+                    {breakAfterDots(buildMapSubLine(getSlotById(nextRec.slot),
+                      { kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }, { getVariantById }))}
                   </span>
                 </span>
                 {nextRec.variant?.price != null && (
