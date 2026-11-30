@@ -8,8 +8,8 @@
 //
 // Scope: a user's own 60-130 runs and the community builds' runs. Sheet board
 // rows are judged by the board itself and are unchanged here (BUG-007 is P0-04).
-// Other run types (1/4 mile, 0-60) aren't something judgeTime checks, so this
-// doesn't apply to them.
+// Other run types (1/4 mile, 0-60, …) are never checked by judgeTime, so they
+// are always claims too (Darrell, 2026-11-30): shown, labelled, never a best.
 
 import { MODELS, timeForTrap } from "./boardData.js";
 import { buildCrankTotal } from "./catalog.js";
@@ -31,9 +31,22 @@ export function judgeRunFor(run, { modelId, installedMap = {}, board = [], offse
 
 const is60130Time = run => !!run && run.type === "60-130" && run.time != null && run.time !== "";
 
-/** True for a 60-130 time that nothing could check. */
+/**
+ * True for any run nothing could check: a 60-130 time judgeTime couldn't
+ * check, and EVERY other run type (1/4 mile, 0-60, …), because judgeTime only
+ * checks 60-130 (Darrell, 2026-11-30). Such a run may still be shown, but as
+ * a claim: never ✓/proven, never a best, never placed.
+ */
 export function isUncheckedRun(run, ctx) {
-  return is60130Time(run) && !judgeRunFor(run, ctx).checked;
+  if (!run) return false;
+  if (!is60130Time(run)) return true;
+  return !judgeRunFor(run, ctx).checked;
+}
+
+/** The user's most recent quarter-mile, shown as a claim (never "best"). */
+export function latestQuarterMileClaim(runs) {
+  return (runs || []).filter(r => r.et != null && r.et !== "")
+    .sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")))[0] || null;
 }
 
 // ── WHAT SAVING THIS RUN WOULD DO (pre-save line, BUG-036) ─────────────────

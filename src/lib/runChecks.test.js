@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LEADERBOARD, timeForTrap } from "./boardData.js";
 import { trapOffset, judgeTime, rankBoard } from "./integrity.js";
-import { isUncheckedRun, bestCountableRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE } from "./runChecks.js";
+import { isUncheckedRun, bestCountableRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE, latestQuarterMileClaim } from "./runChecks.js";
 
 const board = LEADERBOARD;
 const withLog = (time, extra = {}) => ({ id: `r${time}`, type: "60-130", time, splits: { "60-100": 1.1 }, datalog: { name: "x.csv" }, ...extra });
@@ -45,11 +45,40 @@ test("a checkable run on an RS7 is unchanged", () => {
   assert.equal(judgeTime({ t60130: 8.5, modelTime: 8.7, offset }).checked, true);
 });
 
-test("other run types and empty times are not touched", () => {
-  const ctx = { modelId: "a6_20t", board };
-  assert.equal(isUncheckedRun({ type: "1/4", et: 12.1 }, ctx), false);
-  assert.equal(isUncheckedRun({ type: "60-130", time: null }, ctx), false);
-  assert.equal(isUncheckedRun(null, ctx), false);
+test("quarter-mile, 0-60 and any other run type are claims, on every car (Darrell, 2026-11-30)", () => {
+  for (const modelId of ["rs7", "s8", "a6_20t"]) {
+    const ctx = { modelId, board };
+    // Evidence attached or not, a run judgeTime doesn't check is a claim.
+    assert.equal(isUncheckedRun({ type: "1/4", et: 11.6, trap: 124, videoUrl: "https://x" }, ctx), true, modelId);
+    assert.equal(isUncheckedRun({ type: "0-60", time: 3.61, splits: { a: 1 } }, ctx), true, modelId);
+    assert.equal(isUncheckedRun({ type: "100-200", time: 9.0, datalog: {} }, ctx), true, modelId);
+    // A 60-130 with no time is nothing to check either.
+    assert.equal(isUncheckedRun({ type: "60-130", time: null, et: 11.6 }, ctx), true, modelId);
+    // ...and none of them is ever a best.
+    assert.equal(bestCountableRun([{ type: "0-60", time: 1.0 }, { type: "1/4", et: 9.0, time: 9.0 }], ctx), null);
+  }
+  assert.equal(isUncheckedRun(null, { modelId: "rs7", board }), false);
+});
+
+test("the Garage's quarter-mile is the LATEST claim, never the fastest", () => {
+  const runs = [
+    { type: "1/4", et: 11.63, trap: 123.9, date: "2026-06-30" },
+    { type: "1/4", et: 12.08, trap: 119.4, date: "2026-07-20" },
+    { type: "60-130", time: 8.9, date: "2026-08-01" },
+  ];
+  assert.equal(latestQuarterMileClaim(runs).et, 12.08);
+  assert.equal(latestQuarterMileClaim([]), null);
+});
+
+test("App shows quarter-mile/0-60 runs only as claims: no ET best, no trap best, no tune-compare best", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  assert.ok(!/sort\(\(a,\s*b\)\s*=>\s*parseFloat\(a\.et\)\s*-\s*parseFloat\(b\.et\)\)/.test(app), "no fastest-ET pick");
+  assert.ok(!/bestRun14/.test(app));
+  assert.ok(/latestQuarterMileClaim\(runs\)/.test(app));
+  assert.ok(/<TuneComparison runs=\{runs\.filter\(r => !isUncheckedRun\(r, myCheckCtx\)\)\}/.test(app));
+  assert.ok(/bestTrapRun = userRuns\s*\n?\s*\.filter\(r => r\.trap != null && !isUncheckedRun/.test(app));
+  assert.ok(/<TrapChart leaderboard=\{liveLeaderboard\} bestRun60130=\{run\} claim=\{!proof\.proven\} \/>/.test(app));
 });
 
 test("board rows are unchanged (sheet rows are judged by the board, not here)", () => {

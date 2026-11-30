@@ -18,7 +18,7 @@ import {
   getSlotById, getVariantById, calcTotals, usesBlockBase,
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
-import { isUncheckedRun, bestCountableRun, presaveVerdictConsequence } from "./lib/runChecks.js";
+import { isUncheckedRun, bestCountableRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -2366,7 +2366,7 @@ function PerfBar({ slotId, metric }) {
 // as data accumulates: real leaderboard runs are plotted against the baseline and
 // their average deviation is surfaced, and any 60–130 time can be interpolated to
 // an estimated trap via trapForTime(). Lightweight inline SVG — no chart deps.
-function TrapChart({ leaderboard, bestRun60130 }) {
+function TrapChart({ leaderboard, bestRun60130, claim = false }) {
   const [lookup, setLookup] = useState("");
   const uid = useId();
 
@@ -2433,7 +2433,7 @@ function TrapChart({ leaderboard, bestRun60130 }) {
       <div className="tc-legend">
         <span className="tc-legend-item"><i className="tc-sw-ref" />Reference</span>
         <span className="tc-legend-item"><i className="tc-sw-real" />Real runs ({real.length})</span>
-        {you && <span className="tc-legend-item"><i className="tc-sw-you" />You (est)</span>}
+        {you && <span className="tc-legend-item"><i className="tc-sw-you" />{claim ? "You (claim)" : "You (est)"}</span>}
       </div>
 
       {avgDelta != null && (
@@ -2453,7 +2453,7 @@ function TrapChart({ leaderboard, bestRun60130 }) {
         </div>
         {you && (
           <div className="tc-you-note">
-            Your best 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
+            {claim ? "This claimed" : "Your best"} 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
           </div>
         )}
       </div>
@@ -2688,7 +2688,9 @@ function runProof(run, { unchecked = false } = {}) {
     // Spelled out because the glyph must never be the only signal.
     words: proven
       ? (hasDatalog ? "Verified by datalog" : "Verified by time slip")
-      : unchecked ? "Claim — we can't check this time for this car yet"
+      : unchecked ? (run.type === "60-130"
+        ? "Claim — we can't check this time for this car yet"
+        : "Claim — only 60–130 runs are checked, so this run stays a claim")
       : "Claimed — no datalog attached",
   };
 }
@@ -4282,13 +4284,16 @@ export default function TheProof() {
           const installed = b.installed_map || {};
           const modCount = Object.keys(installed).filter(k => installed[k]).length;
           const userRuns = (runsByUser[p.user_id] || []).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-          const bestTrapRun = userRuns.filter(r => r.trap != null).sort((a, b) => b.trap - a.trap)[0];
           // #4d leads each card with an hp figure. Computed with the same
           // estimator the Garage uses, so a build never shows one number here
           // and another on its own page.
           const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
           // BUG-033: only a 60-130 something can check counts as their best.
           const best60 = bestCountableRun(userRuns, { modelId: car.id, installedMap: installed, board: LEADERBOARD });
+          // A trap counts as a best only on a 60-130 run something checked.
+          const bestTrapRun = userRuns
+            .filter(r => r.trap != null && !isUncheckedRun(r, { modelId: car.id, installedMap: installed, board: LEADERBOARD }))
+            .sort((a, b) => b.trap - a.trap)[0];
           const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_4OT_BASE : car.hp;
           return {
             ...p, installed_map: installed, modCount, runs: userRuns,
@@ -4920,7 +4925,10 @@ Fields to extract:
   // not have to be datalogged to be checked — a claim that the model cannot
   // account for is exactly the case #7a exists to surface.
   const bestRunVerdict = judgeMyRun(bestRun60130);
-  const bestRun14    = runs.filter(r=>r.et != null).sort((a,b)=>parseFloat(a.et)-parseFloat(b.et))[0];
+  // Quarter-mile runs are never checked (judgeTime is 60-130 only), so they are
+  // claims (Darrell, 2026-11-30): the tile shows the LATEST one, labelled a
+  // claim, never a "best".
+  const claimRun14   = latestQuarterMileClaim(runs);
 
   // ── SHARED RUN LIST (used in both Garage and Times tabs) ──────────
   const SPLIT_KEYS_G   = ["60_70","60_80","60_90","60_100","60_110","60_120","60_130"];
@@ -5032,7 +5040,7 @@ Fields to extract:
           <div className="run-detail" id={`run-detail-${run.id}`}>
             {/* #4c: "TRAP CHART IN DETAIL VIEW" — it is no longer a top-level
                 toggle on Times, it lives here, against the run you opened. */}
-            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} />
+            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} claim={!proof.proven} />
             <div className="run-detail-grid">
               {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{run.surface}</span></div>}
               {run.fuel    && <div className="rdg-item"><span className="rdg-label">Fuel</span><span className="rdg-val">{run.fuel}</span></div>}
@@ -5154,11 +5162,14 @@ Fields to extract:
           </div>
           <div className="gh-stat">
             <div className="gh-stat-lbl">1/4 mile</div>
-            {bestRun14 ? (
-              <div className="gh-stat-row">
-                <span className="gh-stat-val">{bestRun14.et}</span>
-                {bestRun14.trap ? <span className="gh-stat-sfx">@{bestRun14.trap}</span> : null}
-              </div>
+            {claimRun14 ? (
+              <>
+                <div className="gh-stat-row">
+                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">{claimRun14.et}</span>
+                  <span className="sr-only">Quarter mile {claimRun14.et} seconds{claimRun14.trap ? ` at ${claimRun14.trap} miles per hour` : ""}, your latest claim.</span>
+                </div>
+                <div className="gh-stat-sub" aria-hidden="true">▲ claim{claimRun14.trap ? ` · @${claimRun14.trap}` : ""}</div>
+              </>
             ) : likely?.et != null ? (
               <>
                 <div className="gh-stat-row">
@@ -5176,8 +5187,8 @@ Fields to extract:
         {(() => {
           const notes = [
             likely?.wide && !(bestRun60130 && !bestRunVerdict.held) && "Few real runs at this power yet",
-            !bestRun14 && likely?.none && "No sourced stock time yet for this model",
-            !bestRun14 && likely && !likely.none && likely.et == null && "1/4 mile: not enough real runs at this power",
+            !claimRun14 && likely?.none && "No sourced stock time yet for this model",
+            !claimRun14 && likely && !likely.none && likely.et == null && "1/4 mile: not enough real runs at this power",
           ].filter(Boolean);
           return notes.length ? <div className="gh-est-note">{notes.join(" · ")}</div> : null;
         })()}
@@ -6661,7 +6672,7 @@ Fields to extract:
               !Object.keys(selectedMap).some(k => TUNING_SLOTS.has(k))}
             extras={slot.id === "ecu_custom" ? (
               <>
-                <TuneComparison runs={runs} />
+                <TuneComparison runs={runs.filter(r => !isUncheckedRun(r, myCheckCtx))} />
                 <CustomFeatures value={customFeatures} onChange={setCustomFeatures} />
               </>
             ) : null}
