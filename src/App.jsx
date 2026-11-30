@@ -1225,8 +1225,11 @@ button.hdr-slug{cursor:pointer}
   color:var(--measure);font-variant-numeric:tabular-nums}
 .gh-stat-sfx{font-family:var(--font-mono);font-size:10px;line-height:normal;letter-spacing:normal;color:var(--text-3);white-space:nowrap}
 /* P1-10: an estimate is a range, set smaller so "10.9–11.3" fits an 83px tile at 375px. */
-.gh-stat-est{font-size:22px}
+/* ~77px of content per tile at 375px. Measured at 0.55em per digit:
+   "6.3–7.3" 22px ≈ 70px · "9.1–10.5" 19px ≈ 71px · "10.9–11.3" 17px ≈ 73px. */
+.gh-stat-est{font-size:22px;white-space:nowrap}
 .gh-stat-est-long{font-size:19px}
+.gh-stat-est-xlong{font-size:17px}
 .gh-stat-sub{font-family:var(--font-mono);font-size:10px;line-height:1.25;color:var(--text-3);margin-top:3px}
 .gh-est-note{font-family:var(--font-mono);font-size:10px;line-height:1.35;letter-spacing:.06em;
   text-transform:uppercase;color:var(--text-3);margin-top:6px}
@@ -2224,7 +2227,7 @@ ul.bmap-plan{gap:5px}
 .pfx-stat-val{display:block;font-family:var(--font-ui);font-weight:700;font-size:21px;line-height:1;
   color:var(--text-hi)}
 .pfx-measure{color:var(--measure)}
-.pfx-est{font-size:15px;line-height:21px}
+.pfx-est{font-size:15px;line-height:21px;white-space:nowrap}
 .pfx-none{color:var(--text-3)}
 .pfx-stat-lbl{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
   text-transform:uppercase;color:var(--text-3);margin-top:3px}
@@ -5112,11 +5115,16 @@ Fields to extract:
                 {likelyRange && <div className="gh-stat-sub">est {likelyRange.text}</div>}
               </>
             ) : likelyRange ? (
-              <div className="gh-stat-row">
-                <span className={`gh-stat-val gh-stat-est${likelyRange.text.length > 7 ? " gh-stat-est-long" : ""}`} aria-hidden="true">{likelyRange.text}</span>
-                <span className="gh-stat-sfx" aria-hidden="true">est</span>
-                <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
-              </div>
+              // BUG-031 / R11: the range never breaks at the dash, and "est"
+              // sits under it, so the value gets the tile's whole width at 375px.
+              <>
+                <div className="gh-stat-row">
+                  <span className={`gh-stat-val gh-stat-est${likelyRange.text.length > 8 ? " gh-stat-est-xlong"
+                    : likelyRange.text.length > 7 ? " gh-stat-est-long" : ""}`} aria-hidden="true">{likelyRange.text}</span>
+                  <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
+                </div>
+                <div className="gh-stat-sub" aria-hidden="true">est</div>
+              </>
             ) : likely?.none ? (
               <>
                 <div className="gh-stat-row"><span className="gh-stat-val gh-stat-est">—</span></div>
