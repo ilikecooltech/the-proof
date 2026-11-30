@@ -24,12 +24,12 @@ test("car strings map to 4.0T models only", () => {
   assert.equal(modelIdForCar(null), null);
 });
 
-test("current board reproduces the spec's hand fit", () => {
+test("current board, owner-Dragy anchors (P1-11 S1): b ≈ 1.01, σ ≈ 0.10", () => {
   const f = fitCalibration(LEADERBOARD, MODELS);
   assert.equal(f.ok, true);
   assert.equal(f.n, 6);
-  assert.ok(Math.abs(f.b - 0.886) <= 0.05, `b ${f.b}`);
-  assert.ok(Math.abs(f.sigma - 0.070) <= 0.01, `σ ${f.sigma}`);
+  assert.ok(Math.abs(f.b - 1.01) <= 0.05, `b ${f.b}`);
+  assert.ok(Math.abs(f.sigma - 0.10) <= 0.01, `σ ${f.sigma}`);
   assert.ok(Math.abs(f.C - 1401) <= 5, `C ${f.C}`);
   assert.equal(etTrapConstant(LEADERBOARD).n, 12);
 });

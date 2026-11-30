@@ -20,9 +20,9 @@ import { MODELS, TRAP_TABLE, trapForTime } from "./boardData.js";
 import { toWhp } from "./units.js";
 import { buildCrankTotal } from "./catalog.js";
 
-// Compiled-in fallback (spec edge case 5): the hand fit, used only if the JSON
+// Compiled-in fallback (spec edge case 5): the committed JSON values, used only if the JSON
 // is unusable, and said once in the console rather than silently.
-export const FALLBACK_CALIBRATION = { b: 0.886, sigma: 0.07, C: 1401 };
+export const FALLBACK_CALIBRATION = { b: 1.012, sigma: 0.1, C: 1401.5 };
 
 const validCalibration = c =>
   c && [c.b, c.sigma, c.C].every(v => typeof v === "number" && Number.isFinite(v) && v > 0);
