@@ -62,9 +62,10 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-052 | P2 | Layout 375px | Parts sub-lines fit the 34-char budget but still clip at 375 when the row has a tag chip: 10 of 32 rows end in "…", losing the gain or the prerequisite ("TGK 60mm · supports tur…", "44% run this · needs HPF…"); 23 of 32 at 320 | **Fixed** @ `881d787` (Parts and build maps: 0 clipped at 375/320, verified 2026-11-30) |
 | BUG-053 | P2 | Layout 320px | `5b3a5f3`: a sub-line segment wider than the build-map column is now cut off silently (no ellipsis). Garage: the "·" after "AWE Touring Edition" (6px). Planner: "ARM Motorsports Catless R" (38px: "ace DP" lost) | **Fixed** @ `881d787` (verified 2026-11-30: 0 clipped and 0 segments past the column, on every seed, at 375 and 320) |
 | BUG-054 | P3 | Layout 375/320px | `5b3a5f3`: Planner sub-lines still wrap at a hyphen: "survives end-" / "state" (1 row at 375, 4 at 320). `breakAfterDots` only protects spaces; "X-cess", "Slip-On" can split the same way | **Fixed** @ `881d787` (verified 2026-11-30: segments are nowrap; 0 hyphen splits) |
-| BUG-055 | P3 | Copy | `5b3a5f3` Planner map: when name + reason > 34 chars, the reason is dropped for the full name ("ARM Motorsports Catless Race DP", "034 Motorsport", "Turbosmart TS1 Hybrid": 3 of 13 demo rows). A shorter name would keep the reason. The R-MR1 build reads "Milltek res · survives end-state" (catalog `short` "Milltek res" reads like a typo) | **Fixed on `fix/map-names-reflow` @ `36b7178`** (verified 2026-11-30: reason kept on every Planner line, Milltek shorts "Milltek w/ res" / "Milltek no res"). Not merged: the gate fails on BUG-057 |
-| BUG-056 | P3 | Layout (resize) | `881d787`: after a live resize the build-map sub-line can stay on a shorter name until reload. The Garage/Planner text column (`.bmap-text`, `flex:0 1 auto`) sizes to its content, so once SubLine picks a short name, the column shrinks and the long name never measures as fitting again | **Fixed on `fix/map-names-reflow` @ `36b7178`** (verified 2026-11-30: names grow back 375→320→375 and 320→375→320 on Garage and Planner, every seed). Not merged: the gate fails on BUG-057 |
-| BUG-057 | P2 | Layout (Theo gate) | `36b7178`: (a) Planner scrolled to the end, the last row's bottom touches the bottom nav (0.0px at 375, −0.4px at 320; Theo's bar ≥ 16px; same on `6a0f45e`). (b) At 320 the Garage "Cat-back exhaust" installed card's name column is 59.8% of the card (Theo's bar ≥ 60%); 49–56% for every installed row if the × remove button counts as part of the row | Open (blocks `fix/map-names-reflow`) |
+| BUG-055 | P3 | Copy | `5b3a5f3` Planner map: when name + reason > 34 chars, the reason is dropped for the full name ("ARM Motorsports Catless Race DP", "034 Motorsport", "Turbosmart TS1 Hybrid": 3 of 13 demo rows). A shorter name would keep the reason. The R-MR1 build reads "Milltek res · survives end-state" (catalog `short` "Milltek res" reads like a typo) | **Fixed** on `fix/map-names-reflow` @ `de5673c` (re-verified 2026-11-30, gate PASS: reason kept on every Planner line, Milltek shorts "Milltek w/ res" / "Milltek no res"; in production once merged) |
+| BUG-056 | P3 | Layout (resize) | `881d787`: after a live resize the build-map sub-line can stay on a shorter name until reload. The Garage/Planner text column (`.bmap-text`, `flex:0 1 auto`) sizes to its content, so once SubLine picks a short name, the column shrinks and the long name never measures as fitting again | **Fixed** on `fix/map-names-reflow` @ `de5673c` (re-verified 2026-11-30, gate PASS: names grow back 375→320→375 and 320→375→320 on Garage and Planner, every seed; in production once merged) |
+| BUG-057 | P2 | Layout (Theo gate) | `36b7178`: (a) Planner scrolled to the end, the last row's bottom touches the bottom nav (0.0px at 375, −0.4px at 320; Theo's bar ≥ 16px; same on `6a0f45e`). (b) At 320 the Garage "Cat-back exhaust" installed card's name column is 59.8% of the card (Theo's bar ≥ 60%); 49–56% for every installed row if the × remove button counts as part of the row | **Fixed** on `fix/map-names-reflow` @ `de5673c` (verified 2026-11-30, gate PASS: Planner end clearance 23.6–24.5px, Garage 54.5–55.2px, 6 seeds × 375/320; at 320 min name column 61.4% Garage / 64.9% Planner of `.bmap-body`; in production once merged) |
+| BUG-058 | P3 | Layout 320px | Planner header: the "CHANGE GOAL" button spans x 235.6–332.2 at both 320 and 310, so at 320 it runs 12px past the viewport and `.garage-area` clips it silently ("CHANGE GOA", no right border). No horizontal scroll, so the overflow checks don't catch it. Same on `6a0f45e` (main) and `de5673c`; not from this branch | Open (non-gating) |
 
 ---
 
@@ -488,3 +489,47 @@ In the Planner, "survives end-state" breaks as "end-" / "state": 1 row at 375 (M
   - Garage and Parts: 2 lines each ("ARM Catless DP · installed", "TGK BOV Kit · 21% …")
   - Everything else identical: Times, board, Builds, Profile (About line), Setup
 - **Regression: PASS.** Board ranks and the result line (one line at 375, break after "·" at 320), NOT RANKED, R-MR1 A/B ("about the same as your Resonated"), BUG-038/045/047, BUG-048 (28 states at 812). axe 0, 0 console errors. Tests **125/125**, build OK, lint 6 (baseline).
+
+### BUG-058 · P3 · Planner "CHANGE GOAL" button is clipped at 320 (pre-existing, `6a0f45e`)
+- **Steps:** at 320×812, Garage → Your goal (Planner). Look at the header row "645 WHP · BIG TURBOS [CHANGE GOAL]".
+- **Actual:** `.plan-change` spans x 235.6–332.2 at 320 (and at 310). The hero row doesn't shrink, so the button runs 12.2px past the viewport, and `.garage-area` (`overflow-x` not visible) cuts it off with no sign: it reads "CHANGE GOA" with no right border. `documentElement.scrollWidth` stays 320, so the no-horizontal-scroll checks pass. It's identical on `6a0f45e` (main) and `de5673c`, so it isn't from this branch. Shot 89 shows the same thing at 310.
+- **Also:** in the same hero, the bar labels "569 WHP" and "GOAL" are 3px apart at 320 (133 → 136) and read as one label "569 WHP GOAL".
+- **Expected:** the button stays inside the viewport at 320 (wrap the hero row, or drop "· BIG TURBOS" under the number at ≤ 359px).
+- **Severity:** P3, not gating. The button still works; only its right edge is cut.
+
+## Merge gate: `fix/map-names-reflow` @ `de5673c` (2026-11-30, Sofia) · **PASS**
+- **BUG-057: FIXED.**
+  - Scrolled to the end, the last Planner card clears the nav by **24.0px at 375, 23.8px at 320** (demo). Over 6 seeds (demo, stale, R-MR1 A/B, Milltek no-res, seed17) it's 23.6–24.5px. The Garage clears by 54.5–55.2px. Bar ≥ 16px.
+  - At 320, every card's name column (`.bmap-text` ÷ `.bmap-body`, × excluded) is ≥ 60%: Garage minimum **61.4%** (Cat-back, "$1,749"; was 59.8%), Planner minimum **64.9%**, on all 5 map seeds. At 375: 62.6% / 58.8% (no bar at 375). Jun's numbers match mine exactly.
+  - Shots 82–85.
+- **Font-load re-measure: PASS.** I held the Google Fonts woff2 responses for 10s (CDP request interception, fresh profile each run). Sub-lines were chosen while `document.fonts` was "loading" with Plex Mono not loaded: the Consolas fallback measures 98.1px for "kept at end-state" against Plex's 107.1px. I captured the lines, waited for Plex and Titillium to load, captured again, then forced a ±1px re-measure. Garage, Planner and Parts at 300/310/320/330/340/350/360/375/390/414:
+  - The tip re-chose lines in 3 cases: Garage 300 "AWE Touring Edition · installed" → "AWE · installed"; Planner 300 and 310 "AWE AirGate · kept at end-state" → "AWE · kept at end-state". All other widths were already right before the fonts arrived.
+  - After load: **0 clipped, 0 segments past the column, 0 bad wraps, 0 hyphen splits, 0 broken words**. Forced re-measure changed **0 lines** in every run, so nothing stayed stale. Final lines equal a normal (no-delay) load. 0 console errors.
+  - The `36b7178` control re-chose the same lines, because the price column also changes width when Plex loads, which fires the ResizeObserver. So Jun's `fonts.ready` / `loadingdone` listener is a second safety net. I couldn't build a case where only the listener saves the line.
+  - Stylesheet-held variant (to make `fonts.ready` resolve before any face exists): **not reachable**. The Google Fonts `<link rel=stylesheet>` is in `<head>` (same in the production `index.html`), so the module script doesn't run until it arrives. With it held 10s, no sub-line existed before the faces were registered (0 rendered at the capture). After it, the same delayed-woff path applies: 0 clipped, 0 stale, 0 console errors.
+  - Shot 89.
+- **BUG-055 / BUG-056 still pass** on 5 seeds × 375/320:
+  - every Planner line keeps "· kept at end-state"
+  - wraps only after "·", 0 hyphen splits, 0 clipped, 0 mid-word breaks
+  - walk: 357 lists / 527 lines, 0 without a reason or name, 0 segments over 34, 0 ids
+  - Planner wraps 3/13 at 375 and **4/13 at 320** (demo), as Jun reported; 4–5 on the other seeds
+  - grow-back 375 → 320 → 375 and 320 → 375 → 320 "restored exactly", Garage and Planner, every seed
+  - rotation 812 × w and back: 0 clipped
+  - price: Plex Mono, `nowrap`, `text-align:right`, one line, right edges 294/344 (375) and 243/293 (320)
+  - 0 sub-line segments under a price
+  - rows: Garage/Planner 51–65px, Parts 48–81px
+  - `scrollWidth` = viewport, page height = viewport (812; 375/320 landscape)
+- **Page text vs `6a0f45e`:**
+  - 375: only the Planner (13 lines, "· kept at end-state" with the new shorts), plus "ARM Catless DP · installed" and "TGK BOV Kit · 21% …" in the Garage and wherever the Parts list renders (Parts, both sheets, wishlist). Times, board, Builds, Profile and Setup are identical.
+  - 320: also the Garage Cat-back reads "AWE Touring Edition · installed" (was "AWE · installed"). The full name now fits the wider column. That's a choice of name, not new copy, and it came from BUG-056's `flex:1` in `36b7178`. The tip's 320 text is identical to `36b7178`.
+- **Regression: PASS.** Each of these is byte-identical to the `36b7178` gate outputs:
+  - board labels, NOT RANKED
+  - filter ranks 05/06/07 (seed17), 06 (demo); "3 OF 7 RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD" (`aria-live=polite`, breaks only after "·" at 320)
+  - Profile #7 and About line
+  - R-MR1 A "Milltek Resonated · installed" / "about the same as your Resonated", B "AWE Touring Edition · installed", 569 WHP
+  - BUG-038/045/047, BUG-048 (28 states, page height 812, nav 737–812)
+- **Checks:** axe **0** on Garage, Planner and Parts at 375/320 for every seed, and on board/Builds/Times. 0 console errors or warnings in every tip run. The only messages were 2 Vite HMR "failed to connect to websocket" errors in one `36b7178` control run under 16-way parallel load (harness, not app). One tip run (Milltek no-res 320) lost its probes to a Vite reconnect reload under the same load; re-run alone, it's clean. `npm test` **126/126**, build OK (exit 0), lint **6** (5 errors + 1 warning, baseline). The worktree is clean at `de5673c`.
+- **New, not gating:**
+  - BUG-058 (P3, pre-existing on main): Planner "CHANGE GOAL" clipped at 320.
+  - Info: the Garage title "Resonator delete + X-pipe" ellipsizes at 320 (161px of text in a 156px column; 139px on main). It was already there and is now better. The ellipsis is visible.
+  - Info: the DEMO pill (`demo/demo-boot.js`, not in `src/`) is now 10.8–11.0px clear of the last Planner card (was −13px). Shot 90.

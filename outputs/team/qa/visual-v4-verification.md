@@ -522,3 +522,64 @@ New shots:
 - `79-gate-FAIL-planner-last-row-touches-nav-375`
 - `80-gate-FAIL-planner-last-row-touches-nav-320`
 - `81-gate-demo-pill-over-planner-last-row-375-demo-only`
+
+
+---
+
+# MERGE GATE: `fix/map-names-reflow` @ `de5673c` (2026-11-30, Sofia)
+
+From `main` @ `6a0f45e`. `de5673c` adds, on top of `36b7178`:
+- `.plan-body` bottom padding 24px
+- at ≤ 359px: `.bmap-body` gap 6px / padding 6px 8px, `.bmap-price` 10.5px, the Planner KEEPS/ORPH marker 32px and stacked
+- SubLine re-measures on `document.fonts.ready` and `loadingdone`
+
+Worktree `fix-055-056` is clean at `de5673c`, and the pinned export matches it (modulo CRLF). Tests **126/126**, build OK, lint 6 (baseline).
+
+## Verdict: **PASS.** BUG-057 is fixed. BUG-055 and BUG-056 still pass. No regression.
+
+## Method
+- Pinned export `qa/harness/snap/de5673c`, served through the demo stubs (`QA_SNAP=de5673c`, new `main.snap-de5673c.jsx` + `snap-root-de5673c/`, Google Fonts link kept).
+- Seeds: demo, `seedStale`, R-MR1 A/B, `seedMilltekNo`, seed17.
+- Comparisons: `6a0f45e` (page text) and `36b7178` (control) served side by side.
+- Headless Chrome, DPR 2, mobile.
+- The full BUG-055/056 suite from the last gate, unchanged.
+- Clearance probe: scroll every scroller to its end, then measure the last `.bmap-row` bottom against the nav top, plus the last visible element in the scroller.
+- **Font-delay driver** (new): CDP `Fetch` holds every `fonts.gstatic.com` response for 10s, with a fresh profile per run. Mode `css` also holds the `fonts.googleapis.com` stylesheet, so `fonts.ready` resolves before any face exists. Per run:
+  1. Capture the sub-lines while Plex Mono is not loaded.
+  2. Wait for `fonts.status == loaded`, with Plex and Titillium present.
+  3. Capture again, plus clip, segment and wrap checks.
+  4. Force a ±1px re-measure; any change means a stale line.
+- Font sweep: Garage, Planner, Parts × 300–414px, on the tip and on `36b7178`.
+
+## Results
+| Check | 375 | 320 | Evidence |
+|---|---|---|---|
+| Planner end clearance (≥ 16px) | **24.0px** PASS (23.6–24.5 over 6 seeds) | **23.8px** PASS | Shots 82, 83. Was 0.0 / −0.4 |
+| Garage end clearance | 54.5px | 55.0px | Shot 84 |
+| Name column ≥ 60% of `.bmap-body` at 320 | 62.6% / 58.8% (Garage / Planner, no bar) | Garage min **61.4%** (Cat-back "$1,749", was 59.8%), Planner min **64.9%**. All 5 seeds **PASS** | Shots 85, 86 |
+| Font-load re-measure (woff held) | 0 clipped / 0 stale | 0 clipped / 0 stale | 60 runs. Re-chosen after load: Garage 300 "AWE Touring Edition" → "AWE", Planner 300/310 "AWE AirGate" → "AWE". Forced re-measure 0 diffs everywhere. Shot 89 |
+| Font-load re-measure (stylesheet held) | n/a: the render-blocking font `<link>` (same in production `index.html`) holds the app boot, so no sub-line is measured before the faces exist | same | After release: 0 clipped, 0 stale |
+| Control `36b7178` under the same delay | same re-choices (ResizeObserver fires when the Plex price narrows/widens) | same | The new listener is a second safety net, not the only path |
+| BUG-055 reason kept, wraps after "·" only | 13/13, 3 wrapped | 13/13, 4 wrapped (demo; 4–5 other seeds) | Walk 357/527: 0 without a reason, 0 over 34, 0 ids |
+| BUG-056 grow-back + rotation | restored exactly | restored exactly | every seed |
+| Price | Plex Mono, nowrap, right-aligned, rights 294/344 | 10.5px, rights 243/293 | 0 sub-line segments under a price |
+| Rows ≥ 44 / h-scroll / page height | 51–65 map, 48–81 Parts / none / 812 | same | landscape 375/320 too |
+| Page text vs `6a0f45e` | Planner 13 lines; "ARM Catless DP", "TGK BOV Kit" (Garage, and wherever the Parts list renders); else identical | plus Garage "AWE Touring Edition · installed" (from `36b7178`'s `flex:1`; tip 320 text = `36b7178`) | |
+| Regression | Board, NOT RANKED, filter ranks + result line, About, R-MR1 A/B, BUG-038/045/047/048 | | Byte-identical to the `36b7178` gate runs |
+| axe / console | 0 / 0 | 0 / 0 | every tip run |
+
+**New, not gating:**
+- BUG-058 (P3, already on main): Planner "CHANGE GOAL" runs to x 332 and is clipped at 320.
+- Info: the "Resonator delete + X-pipe" title ellipsizes at 320 (as on main, now 5px short instead of 22px).
+- Info: the DEMO pill is now 11px clear of the last Planner card (demo harness only). Shot 90.
+
+New shots:
+- `82-gate-de5673c-planner-end-clears-nav-375`
+- `83-gate-de5673c-planner-end-clears-nav-320`
+- `84-gate-de5673c-garage-end-clears-nav-320`
+- `85-gate-de5673c-garage-320-catback-61pct`
+- `86-gate-de5673c-planner-stacked-marker-320`
+- `87-gate-de5673c-planner-375`
+- `88-gate-de5673c-parts-320`
+- `89-gate-de5673c-font-held-then-loaded-planner-310`
+- `90-gate-de5673c-demo-pill-planner-end-375-demo-only`
