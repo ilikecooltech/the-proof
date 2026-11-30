@@ -9,7 +9,8 @@ import { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } from "./units.js";
 import { SLOTS, buildCrankTotal } from "./catalog.js";
 import { trapOffset, judgeTime } from "./integrity.js";
 import {
-  likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, inShownRange, resolveCalibration,
+  likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, inShownRange,
+  partGain, gainText, resolveCalibration,
   FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
 } from "./timeModel.js";
 
@@ -277,6 +278,34 @@ test("R3: nearest 0.1, and in_range is judged on the displayed bounds", () => {
   assert.equal(inShownRange(t, 4.97), false);
   assert.equal(inShownRange(t, "x"), false);
   assert.equal(inShownRange(null, 5.1), false);
+});
+
+test("R4: a part card's delta is never negative, and under 0.05 s reads \"under 0.1s\"", () => {
+  assert.equal(gainText(0.04), "under 0.1s");
+  assert.equal(gainText(0), "under 0.1s");
+  assert.equal(gainText(-0.3), "under 0.1s");
+  assert.equal(gainText(NaN), "under 0.1s");
+  assert.equal(gainText(0.05), "0.1s quicker");
+  assert.equal(gainText(0.44), "0.4s quicker");
+  // Every variant, on every model, from stock and from a Stage 2 build, fitted
+  // or not: the card's delta is ≥ 0.
+  const s2 = SLOTS.find(s => s.id === "ecu_s2").variants[0].id;
+  for (const m of MODELS) {
+    for (const map of [{}, { ecu_s2: s2 }]) {
+      for (const { slot, v } of variants) {
+        for (const fitted of [false, true]) {
+          const g = partGain({ modelId: m.id, map: fitted ? { ...map, [slot]: v.id } : map,
+            slotId: slot, variantId: v.id, offset: OFFSET, board: LEADERBOARD });
+          assert.ok(g.t60130 >= 0, `${m.id} ${slot}/${v.id}`);
+          if (g.et != null) assert.ok(g.et >= 0, `${m.id} ${slot}/${v.id} ET`);
+        }
+      }
+    }
+  }
+  // A fitted part shows what it is doing, not 0.0.
+  const s1 = SLOTS.find(s => s.id === "ecu_s1").variants[0].id;
+  const g = partGain({ modelId: "rs7", map: { ecu_s1: s1 }, slotId: "ecu_s1", variantId: s1, offset: OFFSET, board: LEADERBOARD });
+  assert.ok(g.t60130 > 0.5);
 });
 
 test("rangeText never collapses to one number", () => {

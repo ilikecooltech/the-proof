@@ -15,9 +15,9 @@ import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
 import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap } from "./lib/boardData.js";
 import {
   TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
-  getSlotById, getVariantById, calcTotals, buildCrankTotal, usesBlockBase,
+  getSlotById, getVariantById, calcTotals, usesBlockBase,
 } from "./lib/catalog.js";
-import { likelyTimes, rangeText, inShownRange } from "./lib/timeModel.js";
+import { likelyTimes, rangeText, inShownRange, partGain, gainText } from "./lib/timeModel.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -2948,7 +2948,6 @@ function VariantCard({
   const hp = hasHp ? v.hp[modelId] : 0;
   const tq = v.torque[modelId] || 0;
   const gain = hp > 0 && likelyGainFor ? likelyGainFor(slot.id, v.id) : null;
-  const quicker = d => (d < 0.05 ? "under 0.1s" : `${d.toFixed(1)}s quicker`);
   // #5b swaps the label rather than the button: "what is in my build" has to be
   // readable without comparing borders.
   const chooseLabel = isActive
@@ -3020,12 +3019,12 @@ function VariantCard({
         <div className="t-est-row">
           <div className="t-est-box">
             <div className="t-est-label">1/4 Mile · est. gain</div>
-            <div className="t-est-val">{gain.et != null ? quicker(gain.et) : "—"}</div>
+            <div className="t-est-val">{gain.et != null ? gainText(gain.et) : "—"}</div>
           </div>
           <div className="t-est-divider"/>
           <div className="t-est-box">
             <div className="t-est-label">60–130 · est. gain</div>
-            <div className="t-est-val">{quicker(gain.t60130)}</div>
+            <div className="t-est-val">{gainText(gain.t60130)}</div>
           </div>
         </div>
       )}
@@ -4366,25 +4365,12 @@ export default function TheProof() {
   const myBandOffset = trapOffset(liveLeaderboard, timeForTrap).offset;
   const likely = likelyTimes({ modelId, crankTotal: totalHp, offset: myBandOffset, board: liveLeaderboard });
   const likelyRange = rangeText(likely);
-  // What one part takes off: p50(build before) − p50(build with it). For a
-  // part already fitted, "before" is the build without it, so the card states
-  // what the part is doing rather than reading zero.
+  // What one part takes off this build (lib/timeModel.js partGain: the build
+  // with that slot empty vs with this part; never negative, ruling R4).
   const cardBaseMap = buildMode === "installed" ? installedMap : { ...installedMap, ...wishlistMap };
-  function likelyGainFor(slotId, variantId) {
-    const before = { ...cardBaseMap };
-    if (before[slotId] === variantId) delete before[slotId];
-    const at = map => likelyTimes({
-      modelId, crankTotal: buildCrankTotal(map, modelId, currentModel.hp),
-      offset: myBandOffset, board: liveLeaderboard,
-    });
-    const a = at(before), b = at({ ...before, [slotId]: variantId });
-    if (!a || !b) return null;
-    return {
-      t60130: a.p50 - b.p50,
-      // Hidden when either end has no ET estimate (spec §2 Output).
-      et: a.et != null && b.et != null ? a.et - b.et : null,
-    };
-  }
+  const likelyGainFor = (slotId, variantId) => partGain({
+    modelId, map: cardBaseMap, slotId, variantId, offset: myBandOffset, board: liveLeaderboard,
+  });
 
   // ── SINGLE SOURCE OF TRUTH FOR "NEXT STEP" ──────────────────────────────
   // Computed once here and handed to BOTH the recommendation card and the build

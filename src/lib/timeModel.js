@@ -18,6 +18,7 @@
 import calibrationJson from "./timeModel.calibration.json" with { type: "json" };
 import { MODELS, TRAP_TABLE, trapForTime } from "./boardData.js";
 import { toWhp } from "./units.js";
+import { buildCrankTotal } from "./catalog.js";
 
 // Compiled-in fallback (spec edge case 5): the hand fit, used only if the JSON
 // is unusable, and said once in the console rather than silently.
@@ -148,7 +149,35 @@ export function likelyTimes({ modelId, crankTotal, offset = 0, board = [], calib
   return likelyTimesAtWhp({ model, whp: toWhp(crank), offset, board, calibration });
 }
 
+/**
+ * What one part takes off this build, for the part card (spec §2, ruling R4):
+ * p50(build without anything in that slot) − p50(build with this variant).
+ * The "before" side empties the slot, so a fitted part shows what it is doing
+ * (not 0.0), and a part that would REPLACE another in its slot shows what it
+ * does on its own rather than a negative swap. By R6a, filling an empty slot
+ * never raises p50, so this is never negative; it is clamped at 0 anyway.
+ */
+export function partGain({ modelId, map = {}, slotId, variantId, offset = 0, board = [], calibration = CALIBRATION }) {
+  const model = MODELS.find(m => m.id === modelId);
+  if (!model) return null;
+  const before = { ...map };
+  delete before[slotId];
+  const at = m => likelyTimes({ modelId, crankTotal: buildCrankTotal(m, modelId, model.hp), offset, board, calibration });
+  const a = at(before), b = at({ ...before, [slotId]: variantId });
+  if (!a || !b) return null;
+  return {
+    t60130: Math.max(0, a.p50 - b.p50),
+    // Hidden when either end has no ET estimate (spec §2 Output).
+    et: a.et != null && b.et != null ? Math.max(0, a.et - b.et) : null,
+  };
+}
+
 // ── DISPLAY ─────────────────────────────────────────────────────────────────
+/** A part card's gain: 0.1 s, never negative, "under 0.1s" below 0.05 s. */
+export function gainText(d) {
+  return Number.isFinite(d) && d >= 0.05 ? `${d.toFixed(1)}s quicker` : "under 0.1s";
+}
+
 // An estimate is a range at 0.1 s; a measured run is one number at 0.01 s.
 // Two decimals on an estimate is what makes it read like a timeslip.
 const tenth = x => Math.round(x * 10) / 10;
