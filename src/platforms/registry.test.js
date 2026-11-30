@@ -8,7 +8,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { PLATFORMS, CURRENT_PLATFORM_ID, getPlatform, livePlatforms, REQUESTABLE } from "./index.js";
+import { PLATFORMS, CURRENT_PLATFORM_ID, getPlatform, livePlatforms, REQUESTABLE, aboutPlatformLine } from "./index.js";
 
 const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
 const p = getPlatform("audi-40t");
@@ -239,4 +239,18 @@ test("4.0T: catalog, fitment, tune gains and community stats are byte-for-byte w
   assert.equal(hash(p.communityStats.modPath), "ee2e9251a55ff783");
   assert.equal(p.communityStats.total, 63);
   assert.deepEqual(p.communityStats.yearShare, { year: 2016, label: "86% of members" });
+});
+
+test("D-4: the About line reads exactly as ruled, and breaks only after a ·", () => {
+  assert.equal(p.chassis, "C7, D4");
+  const line = aboutPlatformLine(p);
+  assert.equal(line.replace(/\u00a0/g, " "), "Platform: 4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8");
+  // The only breakable spaces are the ones straight after a "·".
+  const breakable = [...line.matchAll(/ /g)].map(m => line[m.index - 1]);
+  assert.deepEqual([...new Set(breakable)], ["·"]);
+  assert.equal(breakable.length, 6);
+  assert.ok(line.includes("C7,\u00a0D4)") && line.includes("S6\u00a0· S7"), "Theo's two named cases");
+  // ({chassis}) is optional: a platform without one drops the brackets.
+  assert.equal(aboutPlatformLine({ engine: "B58", modelsLine: "M340i · Supra" }).replace(/\u00a0/g, " "),
+    "Platform: B58 · M340i · Supra");
 });

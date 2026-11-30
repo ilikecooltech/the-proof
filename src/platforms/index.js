@@ -30,6 +30,19 @@ export function getPlatform(id = CURRENT_PLATFORM_ID) {
   return p;
 }
 
+/**
+ * The About card's platform line (D-4): `Platform: {engine} ({chassis}) · {modelsLine}`.
+ * `({chassis})` is optional (the B58 will omit it). At 375px the line may wrap,
+ * but only after a "·", never inside an item (Theo): every space except the one
+ * after each "·" is a non-breaking space.
+ */
+export function aboutPlatformLine(p) {
+  const head = ["Platform:", p.engine, p.chassis ? `(${p.chassis})` : null].filter(Boolean).join(" ");
+  return [head, ...p.modelsLine.split(" · ")]
+    .map(item => item.replace(/ /g, "\u00a0"))
+    .join("\u00a0· ");
+}
+
 /** Platforms a visitor can pick (design §1.2). Beta boards are reachable by URL only. */
 export const livePlatforms = () => PLATFORMS.filter(p => p.status === "live");
 

@@ -14,7 +14,7 @@ import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
 import { trapForTime, timeForTrap } from "./lib/boardData.js";
-import { getPlatform } from "./platforms/index.js";
+import { getPlatform, aboutPlatformLine } from "./platforms/index.js";
 import { SheetChip } from "./components/SheetChip.jsx";
 import {
   TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
@@ -5892,7 +5892,7 @@ Fields to extract:
       <div className="pf-card pfx-about">
         <div className="pf-title">About Proof.Build</div>
         Proof.Build is a performance build platform for the {PLATFORM.label} community. Configure your current setup, plan your next mods, log your times, and discover what upgrades fit your goals — backed by real community data, real vendor specs, and a verified leaderboard.<br/><br/>
-        Platform: C7 / C7.5 (2013–2018) · S6 · S7 · RS6 · RS7<br/>
+        {aboutPlatformLine(PLATFORM)}<br/>
         Leaderboard data: Real community runs from the {SHEET_SOURCE.name}.<br/>
         Parts data: Verified against SRM, TGK Motorsport, 034 Motorsport, Autotech, IE, ECS, ARM, JXB Performance.<br/><br/>
         <span style={{color:"var(--fill-neutral)"}}>theproof.build</span> · Coming soon
