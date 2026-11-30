@@ -26,11 +26,10 @@ test("sheet row labels: SHEET when checked, SHEET · UNCHECKED when not, ▲ HEL
 test("every board row on the seed gets a sheet label, and held rows get ▲ HELD", () => {
   const offset = trapOffset(LEADERBOARD, timeForTrap).offset;
   const b = rankBoard(LEADERBOARD, r => judgeTime({ t60130: r.t60130, mph: r.mph, offset, timeForTrap }));
-  for (const j of b.ranked) assert.match(sheetRowLabel({ held: j.held, checked: j.verdict.checked }).text, /^SHEET/);
+  for (const j of b.ranked) assert.equal(sheetRowLabel({ held: j.held, checked: j.verdict.checked }).text, "SHEET");
+  for (const j of b.unchecked) assert.equal(sheetRowLabel({ held: j.held, checked: j.verdict.checked }).text, "SHEET · UNCHECKED");
   for (const j of b.held) assert.equal(sheetRowLabel({ held: j.held, checked: j.verdict.checked }).text, "▲ HELD");
-  // The seed has both kinds of ranked rows, so the board shows both chips.
-  assert.ok(b.ranked.some(j => j.verdict.checked));
-  assert.ok(b.ranked.some(j => !j.verdict.checked));
+  assert.ok(b.unchecked.length > 0, "the seed has unchecked rows, so the board shows both sheet chips");
 });
 
 test("the board no longer claims datalogs it doesn't hold", () => {

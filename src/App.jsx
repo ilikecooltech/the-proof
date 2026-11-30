@@ -2286,6 +2286,12 @@ ul.bmap-plan{gap:5px}
 .lb-row-notime{border:1px solid var(--line);background:transparent;cursor:default}
 .lb-rank-notime{font-family:var(--font-mono);font-size:12px;color:var(--text-3)}
 .lb-row-notime .lb-name{color:var(--text-2)}
+/* Unchecked sheet row (BUG-007): claim styling, v4 §9.1. Dashed, no fill,
+   time in --text-2, not a button (nothing to open). */
+.lb-row-unchecked{border:1px dashed var(--line-control);background:transparent;cursor:default}
+.lb-row-unchecked .lb-name{color:var(--text-2)}
+.lb-time-unchecked{color:var(--text-2)}
+.lb-cond-unchecked{margin-top:4px}
 .lb-notime-lbl{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
 .lb-notime-et{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:2px}
 
@@ -5460,9 +5466,10 @@ Fields to extract:
   // "faster than N% of field" (#4c) — computed over the VERIFIED field, the
   // same population the ranking uses, so the percentile and the board can
   // never disagree. A held run is not compared at all; it is under review.
-  const verifiedField = liveLeaderboard
-    .filter(r => !judgeTime({ t60130: r.t60130, mph: r.mph, offset: myBandOffset, timeForTrap }).held)
-    .map(r => Number(r.t60130)).filter(Number.isFinite);
+  // BUG-007: the field is the RANKED rows only, so an unchecked sheet time
+  // (no trap to check it against) no longer counts either.
+  const verifiedField = boardAll.ranked
+    .map(j => Number(j.row.t60130)).filter(Number.isFinite);
   const fieldPercentile = (() => {
     if (!verifiedBest) return null;
     const mine = parseFloat(verifiedBest.time);
@@ -5848,9 +5855,11 @@ Fields to extract:
     // NULL IS NOT ZERO (09): quarter-mile-only entries have no 60–130 time, and
     // Number(null) is 0, which would count every one of them as faster than you.
     // BUG-038: the same gate as your board row: a held run has no rank.
+    // BUG-007: counted over the board's RANKED rows (boardAll), the same
+    // population the board places you in, so held and unchecked sheet rows
+    // ahead of you don't push your number down.
     const myRank = myBoardRuns.proven && !myRunVerdict.held
-      ? liveLeaderboard.filter(r => Number.isFinite(Number(r.t60130)) && r.t60130 != null
-          && Number(r.t60130) < parseFloat(myBoardRuns.proven.time)).length + 1
+      ? boardAll.ranked.filter(j => Number(j.row.t60130) < parseFloat(myBoardRuns.proven.time)).length + 1
       : null;
     const handle = `${(profile.name || "yourname").toLowerCase().replace(/\s+/g, "_")}/${currentModel.label.toLowerCase().replace(/\s+/g, "-")}`;
 
@@ -6227,7 +6236,9 @@ Fields to extract:
           alike. No datalog requirement (we hold no log for a sheet row) and
           no catless-downpipe claim (not confirmed for every row). */}
       <div className="lb-req-line">60–130 · AUDI 4.0T</div>
-      <div className="lb-req-line lb-req-line-2">SHEET TIMES AND VERIFIED RUNS · HELD TIMES DON'T RANK</div>
+      {/* evidence-labels §4 line 2. True once BUG-007 stopped unchecked rows
+          ranking. "HOW WE VERIFY ›" waits for its disclosure; no dead link. */}
+      <div className="lb-req-line lb-req-line-2">RANKED = DRAGY, DATALOG OR SHEET TIME THAT PASSES THE CHECK</div>
 
       {/* Class filters (#4e). Derived from each run's own turbo string, so
           a car lands in a class because of what it runs, not a label. */}
@@ -6267,6 +6278,34 @@ Fields to extract:
             <SheetChip held={false} checked={verdict.checked} />
           </span>
         </button>
+      ))}
+
+      {/* ── UNCHECKED ENTRIES (BUG-007, v4 §9.1) ──────────────────────────
+          A sheet time with no trap speed: nothing to check it against, so it
+          doesn't rank. Shown in claim styling (dashed, uncoloured) with a dash
+          for a rank, below the ranked rows, and the ranks close up over it. */}
+      {board.unchecked.map(({ row: run }) => (
+        <div key={"unchecked-" + run.driver + run.t60130} className="lb-row lb-row-unchecked">
+          <span className="lb-rank lb-rank-notime" aria-hidden="true">—</span>
+          <span className="lb-mid">
+            <span className="lb-name">{run.driver}</span>
+            <span className="lb-spec">
+              {[run.car, run.tuner, run.fuel, run.supFuel]
+                .filter(v => v && v !== "Unknown" && v !== "None")
+                .join(" · ").toUpperCase()}
+            </span>
+            {/* The chip sits in the middle column here, not under the time:
+                at 375px a 130px chip in the right column squeezed the spec
+                line to a few characters. */}
+            <span className="lb-cond lb-cond-unchecked">
+              <SheetChip held={false} checked={false} />
+            </span>
+            <span className="lb-cond">NOT ENOUGH DATA TO CHECK · UNRANKED</span>
+          </span>
+          <span className="lb-right">
+            <span className="lb-time lb-time-unchecked">{run.t60130}</span>
+          </span>
+        </div>
       ))}
 
       {/* ── HELD ENTRIES (09) ────────────────────────────────────────────

@@ -108,10 +108,13 @@ test("BUG-045: the trap chart only calls the verified best \"Your best\"", () =>
 test("board rows are unchanged (sheet rows are judged by the board, not here)", () => {
   const offset = trapOffset(board, timeForTrap).offset;
   const b = rankBoard(board, r => judgeTime({ t60130: r.t60130, mph: r.mph, offset, timeForTrap }));
+  // BUG-007: rows with no trap can't be checked, so they don't rank.
   assert.deepEqual(b.ranked.map(j => j.row.driver), [
-    "Level Performance", "Miguel Romero", "FE Performance", "Chris Clayton", "Adam Emm",
-    "Daniel Trombley", "Neil Otis", "Matt Jones", "Marcus J. Maroney", "Nisse Jarnet",
-    "Michael Calin", "Fdot",
+    "Level Performance", "Miguel Romero", "FE Performance", "Neil Otis",
+    "Marcus J. Maroney", "Nisse Jarnet", "Fdot",
+  ]);
+  assert.deepEqual(b.unchecked.map(j => j.row.driver), [
+    "Chris Clayton", "Adam Emm", "Daniel Trombley", "Matt Jones", "Michael Calin",
   ]);
   assert.deepEqual(b.held.map(j => j.row.driver), ["Skip Hickey"]);
   assert.equal(b.noTime.length, 4);
@@ -178,7 +181,8 @@ test("BUG-038: the Times hero, Profile, share card and public page headline the 
   assert.ok(/No verified run yet/.test(app));
   assert.ok(/const best = verifiedBest;/.test(app), "Profile and share card");
   assert.ok(/bestRun60130=\{verifiedBest\}/.test(app), "own public page");
-  assert.ok(/myBoardRuns\.proven && !myRunVerdict\.held\s*\n\s*\? liveLeaderboard/.test(app), "no Profile rank for a held run");
+  // BUG-007: Profile counts the board's ranked rows only (boardAll.ranked).
+  assert.ok(/myBoardRuns\.proven && !myRunVerdict\.held\s*\n\s*\? boardAll\.ranked\.filter/.test(app), "no Profile rank for a held run");
 });
 
 test("BUG-022: Builds leaderboard cards and trap tooltips use the board's derived rank, never the stored one", () => {
@@ -190,10 +194,13 @@ test("BUG-022: Builds leaderboard cards and trap tooltips use the board's derive
   assert.equal(byDriver["Skip Hickey"].row.rank, 5, "fixture: the stored column says #5");
   assert.equal(byDriver["Skip Hickey"].held, true);
   assert.equal(byDriver["Skip Hickey"].rank, null);
-  // Stored 4.33 = #3 here and the derived order agrees with the times; every
-  // car after the held row moves up one (stored Emm #6 → derived #5).
+  // Stored 4.33 = #3 here and the derived order agrees with the times. Cars
+  // after the held and unchecked rows close up (stored Otis #8 → derived #4).
+  assert.equal(byDriver["Neil Otis"].row.rank, 8);
+  assert.equal(byDriver["Neil Otis"].rank, 4);
+  // BUG-007: an unchecked row (stored Emm #6) has no derived rank at all.
   assert.equal(byDriver["Adam Emm"].row.rank, 6);
-  assert.equal(byDriver["Adam Emm"].rank, 5);
+  assert.equal(byDriver["Adam Emm"].rank, null);
   const times = all.ranked.map(j => j.row.t60130);
   assert.deepEqual(times, [...times].sort((a, b) => a - b));
 

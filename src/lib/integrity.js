@@ -150,9 +150,12 @@ export function judgeTime({ t60130, mph, modelTime, offset = 0, timeForTrap }) {
  *
  * @param rows    entries carrying at least { t60130 }
  * @param judge   (row) => the judgeTime result for that row
- * @returns { ranked, held, noTime, all }
- *   ranked  verified rows in time order, carrying their derived rank
- *   held    implausible rows — no rank, so they displace nothing
+ * @returns { ranked, unchecked, held, noTime, all }
+ *   ranked     rows that PASSED the check, in time order, carrying their derived rank
+ *   unchecked  rows with a time nothing could check (no trap, no model time):
+ *              BUG-007 / R23, an unchecked time never ranks. No rank, so they
+ *              displace nothing, and the ranks close up over them.
+ *   held       implausible rows — no rank, so they displace nothing
  *   noTime  rows with no 60–130 time at all. NOT held: a quarter-mile-only
  *           entry has not made an implausible claim, it has made none. It is
  *           kept as its own bucket so the caller can be honest about it
@@ -167,12 +170,14 @@ export function rankBoard(rows, judge) {
   const noTime = judged.filter(j => j.verdict.noTime)
     .map(j => ({ ...j, rank: null, held: false, noTime: true }));
 
-  const ranked = timed.filter(j => !j.verdict.held).sort(asc)
+  const ranked = timed.filter(j => j.verdict.checked && !j.verdict.held).sort(asc)
     .map((j, i) => ({ ...j, rank: i + 1, held: false }));
+  const unchecked = timed.filter(j => !j.verdict.checked && !j.verdict.held).sort(asc)
+    .map(j => ({ ...j, rank: null, held: false, unchecked: true }));
   const held = timed.filter(j => j.verdict.held).sort(asc)
     .map(j => ({ ...j, rank: null, held: true }));
 
-  return { ranked, held, noTime, all: [...ranked, ...held, ...noTime] };
+  return { ranked, unchecked, held, noTime, all: [...ranked, ...unchecked, ...held, ...noTime] };
 }
 
 /**

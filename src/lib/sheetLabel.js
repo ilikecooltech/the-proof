@@ -18,6 +18,6 @@ export function sheetRowLabel({ held, checked }) {
   };
   return {
     text: "SHEET · UNCHECKED", cls: "proof-claim",
-    sr: "From the community sheet. Not enough data to check this time.",
+    sr: "From the community sheet. Not enough data to check, so it doesn't rank.",
   };
 }
