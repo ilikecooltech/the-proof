@@ -65,3 +65,9 @@ test("BUG-052/053: Parts rows, the Garage map and the Planner all render through
   assert.ok(head.includes('<span className="sp-name">') && head.includes("className={`sp-tag"), "tag inside the name line");
   assert.ok(css("sp-head").includes("flex-wrap:wrap"));
 });
+
+test("BUG-056: the map text column takes the row's free width, so SubLine can measure room to grow", () => {
+  const rule = css("bmap-text");
+  assert.ok(/(^|[{;])flex:1[;}]/.test(rule.replace(/\n\.bmap-text/, "")), rule);
+  assert.ok(rule.includes("min-width:0"), rule);
+});

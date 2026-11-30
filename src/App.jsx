@@ -1878,7 +1878,10 @@ ul.bmap-plan{gap:5px}
 .bmap-marker-inst{color:var(--text-hi)}
 .bmap-marker-next{color:var(--action)}
 .bmap-marker-open{color:var(--text-3)}
-.bmap-text{min-width:0;display:flex;flex-direction:column;gap:1px}
+/* BUG-056: the text column takes the row's free width, not its text's. The
+   sub-line (components/SubLine) measures this column to pick a name, so a
+   column as wide as its own text could never grow back after a narrowing. */
+.bmap-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
 .bmap-name{font-family:var(--font-ui);font-weight:600;font-size:14.5px;line-height:normal;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bmap-inst .bmap-name{color:var(--text-hi)}
