@@ -10,7 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getPlatform } from "./index.js";
 import { TEST_V8X as F, fixtureRow } from "./__fixtures__/testV8x.js";
-import { boardOffsets, offsetFor, trapOffset, judgeTime, rankBoard } from "../lib/integrity.js";
+import { boardOffsets, offsetFor, trapOffset, judgeTime, rankBoard, filterBoard } from "../lib/integrity.js";
 import { boardOffsetsFor, rowDrivetrain, runDrivetrain, rowsForPlatform } from "../lib/boardRows.js";
 import { judgeRunFor } from "../lib/runChecks.js";
 import { curveFor } from "../lib/trapCurve.js";
@@ -98,14 +98,17 @@ test("setup: pooled sits near xDrive, each group has its own offset, no flag", (
   assert.deepEqual(boardOffsetsFor(F, ROWS), OFF, "boardOffsetsFor is the same computation");
 });
 
-test("A1: an honest RWD run inside the RWD band is not held; the pooled band held it", () => {
-  // At the RWD median a run can't be held under pooled (the guard keeps the
-  // groups ≤ 0.6 s apart), so the honest run sits at the RWD band's upper side.
+test("A1 (R-S3b): an honest RWD run, inside the RWD band and outside the pooled band, is not held; the pooled-only code held it; the at-median control is never held", () => {
+  // R-S3b wording: the run sits on the side of the RWD offset away from pooled,
+  // |Δ to RWD offset| ≤ 0.6 s and |Δ to pooled| > 0.6 s, with the fixture's
+  // RWD and pooled offsets ≥ 0.15 s apart (here ~0.5 s).
+  assert.ok(Math.abs(OFF.groups.rwd.offset - POOLED) >= 0.15);
   const r = run(0.20 + 0.35, 140, "alpha_rwd");
   assert.equal(judgeRunFor(r, ctx(ROWS)).held, false, "judged on the RWD offset");
   assert.equal(judgeRunFor(r, ctx(ROWS, { offset: POOLED })).held, true, "was held under the pooled offset");
   const atMedian = run(0.20, 140, "alpha_rwd");
-  assert.equal(judgeRunFor(atMedian, ctx(ROWS)).held, false);
+  assert.equal(judgeRunFor(atMedian, ctx(ROWS)).held, false, "control: not held on the RWD offset");
+  assert.equal(judgeRunFor(atMedian, ctx(ROWS, { offset: POOLED })).held, false, "control: not held by pooled either");
 });
 
 test("A2: a RWD fake too fast for the RWD band but inside the pooled band is held", () => {
@@ -140,7 +143,7 @@ test("A4: a mislabelled car is judged on its car_snapshot drivetrain, and re-sav
   assert.ok(Math.abs(before.delta + 0.50) < 0.02, `delta ${before.delta}`);
 });
 
-test("A5: the held set doesn't move with drivetrain, chassis or class filters", () => {
+test("A5: the held set and the rank numbers don't move with drivetrain, chassis or class filters (P1-20)", () => {
   const board = [...ROWS, fixtureRow("fakeR", "G80 ALPHA", 140, -0.6, { turbo: "big" }),
     fixtureRow("fakeX", "G80 ALPHAX", 150, 0.5)];
   const offs = boardOffsetsFor(F, board);
@@ -157,7 +160,16 @@ test("A5: the held set doesn't move with drivetrain, chassis or class filters", 
     const shown = rankBoard(board.filter(keep), judge);
     assert.deepEqual(shown.held.map(j => j.row.driver).sort(), [...heldAll].filter(d => keep(board.find(r => r.driver === d))).sort());
   }
-  // Rank numbers under a filter are MP-3 (slice 4): not asserted here.
+  // Rank half (P1-20, MP-3 → A): rank the whole board once, then filter; every
+  // shown row keeps its whole-board rank, and the held set is the same.
+  const rankOf = new Map(all.ranked.map(j => [j.row.driver, j.rank]));
+  for (const keep of filters) {
+    const f = filterBoard(all, keep);
+    for (const j of f.ranked) assert.equal(j.rank, rankOf.get(j.row.driver), j.row.driver);
+    assert.deepEqual(f.held.map(j => j.row.driver).sort(), [...heldAll].filter(d => keep(board.find(r => r.driver === d))).sort());
+  }
+  const rwdRanks = filterBoard(all, filters[0]).ranked.map(j => j.rank);
+  assert.notDeepEqual(rwdRanks, rwdRanks.map((_, i) => i + 1), `gaps visible: ${rwdRanks}`);
 });
 
 test("A6: two fast fake RWD rows can't move the RWD offset; a held RWD run stays held", () => {
