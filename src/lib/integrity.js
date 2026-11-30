@@ -120,6 +120,14 @@ export function judgeTime({ t60130, mph, modelTime, offset = 0, timeForTrap }) {
     }
   }
 
+  // ── MODEL BASIS IS ONE-SIDED (P1-10 ruling R9, BUG-030) ──────────────────
+  // The model's only input is the parts the owner entered, and real cars
+  // often run slower than their parts list suggests (DA, traction, an
+  // optimistic part claim). A run that is too SLOW can only push its own owner
+  // down the board, so it is never held: it carries `slow` and the UI shows a
+  // note. Only a run too FAST for the build is held. The trap basis above
+  // stays two-sided: a time and a trap that disagree is a measured
+  // inconsistency.
   const m = asNumber(modelTime);
   if (m !== null) {
     const tol = modelTolerance(m);
@@ -127,7 +135,8 @@ export function judgeTime({ t60130, mph, modelTime, offset = 0, timeForTrap }) {
     return {
       checked: true, basis: "model", expected: +m.toFixed(2), delta,
       tolerance: +tol.toFixed(2),
-      held: Math.abs(delta) > tol,
+      held: delta < -tol,
+      slow: delta > tol,
     };
   }
 

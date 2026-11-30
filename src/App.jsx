@@ -2178,6 +2178,7 @@ ul.bmap-plan{gap:5px}
 .grun-time{font-family:var(--font-ui);font-weight:700;font-size:26px;line-height:1;color:var(--measure)}
 .grun-unit{font-size:13px;color:var(--text-3)}
 .grun-meta{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
+.grun-note{margin:8px 0 0;font-family:var(--font-ui);font-size:12.5px;line-height:1.4;color:var(--text-2)}
 .grun-flag{display:flex;align-items:flex-start;gap:7px;margin-top:9px;padding-top:8px;
   border-top:1px solid rgba(255,208,0,.2)}
 .grun-flag-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
@@ -4641,6 +4642,8 @@ export default function TheProof() {
       has_splits:  Object.keys(r.splits||{}).length > 0,
       has_video:   !!r.videoUrl,
       car_model:   currentModel.id,
+      // R9: the run is slower than the model allows for this build (not held).
+      slow_flag:   r.type === "60-130" && r.time != null ? !!judgeMyRun(r).slow : false,
     });
     // P1-10 metric: how often a verified 60-130 lands inside the likely range.
     // "Verified" is the app's own test today (evidence attached, not held).
@@ -4656,6 +4659,7 @@ export default function TheProof() {
         actual,
         in_range:   inShownRange(likely, actual),   // R3: the displayed bounds; raw p25/p75 above
         wide:       likely.wide,
+        slow_flag:  !!judgeMyRun(r).slow,
       });
     }
 
@@ -5201,6 +5205,10 @@ Fields to extract:
                   track("attach_datalog_prompt", { from: "garage" });
                 }}>Attach datalog to verify</button>
               </>
+            )}
+            {/* R9: slower than the model is a note, never held styling. */}
+            {bestRunVerdict.slow && (
+              <p className="grun-note">Slower than we'd expect for {toWhp(totalHp)} whp. Check the run type and your parts.</p>
             )}
           </div>
         </>
