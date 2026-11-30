@@ -354,7 +354,10 @@ const VARIANT_FIT = {
                 caveat:"No published dyno data yet.",
                 why:"Drop-in billet pair rated to 750 hp — the value hybrid route, no housing mods." },
   xona_5357:  { stages:["big_single"], leaderboard:1, why:"Compact single — fastest spool of the singles, the street/strip balance." },
-  xona_5657:  { stages:["big_single"], leaderboard:2, why:"The leaderboard #1 turbo (4.10s 60–130). Needs E60+ and a custom map." },
+  // leaderboard = board rows whose turbo is this variant's boardTurbo
+  // ("XR5756": Romero, Trombley, Jones). "XR5757S" (Kasaraneni, 1/4 only) is a
+  // different part and is not counted. Copy never states a rank (BUG-022).
+  xona_5657:  { stages:["big_single"], leaderboard:3, why:"On 3 board cars · quickest ran 4.10s. Needs E60+ and a custom map." },
   xona_6564:  { stages:["big_single"], leaderboard:1, caveat:"A built engine is recommended for full power.",
                 why:"Highest ceiling on the list — leaderboard #2 at 4.49s." },
   g40_1150:   { stages:["big_single"], leaderboard:2, why:"Broad-powerband Garrett single, proven on two leaderboard cars." },

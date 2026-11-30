@@ -252,12 +252,15 @@ export const SLOTS = [
         hp:{a6_20t:180,a6_30t:170,a7_20t:180,a7_30t:170,s6:280,s7:280,a8:280,s8:300,rs6:320,rs7:320},
         torque:{a6_20t:230,a6_30t:220,a7_20t:230,a7_30t:220,s6:350,s7:350,a8:350,s8:370,rs6:390,rs7:390},
         notes:"Leaderboard: Neil Otis ran 4.96s 60-130. Fast spool, strong mid-range. Best street/strip balance.", difficulty:"Professional",
-        pros:["Fast spool","Street-friendly","Leaderboard proven"],cons:["Lower ceiling than 5657"] },
-      { id:"xona_5657", buyUrl:"https://xonarotor.com/collections/all", brand:"Xona Rotor", label:"XR5657S (King)",        price:3600, rating:5.0,
+        pros:["Fast spool","Street-friendly","Leaderboard proven"],cons:["Lower ceiling than the XR5756"] },
+      // id stays "xona_5657" so saved builds keep working; the part is the Xona
+      // XR5756 (Darrell, D14 item 3). boardTurbo is the board's own turbo string
+      // for it, and a test holds the label and the board count to it.
+      { id:"xona_5657", boardTurbo:"XR5756", buyUrl:"https://xonarotor.com/collections/all", brand:"Xona Rotor", label:"XR5756 (King)",        price:3600, rating:5.0,
         hp:{a6_20t:210,a6_30t:190,a7_20t:210,a7_30t:190,s6:320,s7:320,a8:320,s8:345,rs6:370,rs7:370},
         torque:{a6_20t:260,a6_30t:240,a7_20t:260,a7_30t:240,s6:395,s7:395,a8:395,s8:418,rs6:440,rs7:440},
-        notes:"LEADERBOARD #1 (4.10s) and #6 (4.97s). Most popular performance choice on the list. Billet 7-blade.", difficulty:"Professional",
-        pros:["Leaderboard #1 turbo","Billet compressor","Best power/spool balance"],cons:["Needs E60+ for full power"] },
+        notes:"On 3 board cars · quickest ran 4.10s. Most popular performance choice on the list. Billet 7-blade.", difficulty:"Professional",
+        pros:["On 3 board cars","Billet compressor","Best power/spool balance"],cons:["Needs E60+ for full power"] },
       { id:"xona_6564", buyUrl:"https://xonarotor.com/products/xona-rotor-65-64s-ball-bearing-turbocharger", brand:"Xona Rotor", label:"XRC5764S — formerly XR6564S (Big Frame)",   price:4200, rating:4.9,
         hp:{a6_20t:240,a6_30t:220,a7_20t:240,a7_30t:220,s6:360,s7:360,a8:360,s8:385,rs6:410,rs7:410},
         torque:{a6_20t:290,a6_30t:270,a7_20t:290,a7_30t:270,s6:430,s7:430,a8:430,s8:455,rs6:480,rs7:480},
