@@ -941,8 +941,21 @@ export function getVariantById(slotId, variantId) { return getSlotById(slotId)?.
  */
 export function usesBlockBase(selectedMap, modelId) {
   if (!NON_RS_4OT.has(modelId)) return false;
-  return Object.entries(selectedMap || {}).some(([slotId, varId]) =>
-    TUNING_SLOTS.has(slotId) && (getVariantById(slotId, varId)?.hp?.s6 || 0) > 0);
+  return Object.entries(selectedMap || {}).some(([slotId, varId]) => {
+    const v = getVariantById(slotId, varId);
+    return TUNING_SLOTS.has(slotId) && listsModel(v, modelId) && (v.hp.s6 || 0) > 0;
+  });
+}
+
+/**
+ * Does the catalog list this variant for this model at all (ruling R16)? A
+ * variant that isn't offered for a model must add nothing to it: it can't
+ * borrow the S6 figure through the block normalisation, and it can't move the
+ * base to 450. Before this, removing a8 from a Stage 2 map changed nothing,
+ * because a non-RS tune always fell back to its s6 number.
+ */
+export function listsModel(v, modelId) {
+  return !!v && Number.isFinite(v.hp?.[modelId]);
 }
 
 export function calcTotals(selectedMap, modelId) {
@@ -956,8 +969,8 @@ export function calcTotals(selectedMap, modelId) {
     if (!v) return;
     // For non-RS 4.0T with a tuning mod: normalize turbo/tune HP to S6 reference
     // (same block — stock HP differences are OEM turbo/tune, not engine)
-    const hpDelta = (blockBase && TUNING_SLOTS.has(slotId))
-      ? (v.hp["s6"] || 0)
+    const hpDelta = !listsModel(v, modelId) ? 0
+      : (blockBase && TUNING_SLOTS.has(slotId)) ? (v.hp["s6"] || 0)
       : (v.hp[modelId] || 0);
     // Fuel is inert without a tune: a stock ECU never commands the extra fuel.
     const inertFuel = FUEL_SLOTS.has(slotId) && !hasTuningMod;
