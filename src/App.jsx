@@ -9,7 +9,7 @@ import {
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
   enablerMap, groupByStage, shortSlotName,
 } from "./lib/stages.js";
-import { trapOffset, judgeTime, rankBoard, heldReason } from "./lib/integrity.js";
+import { trapOffset, judgeTime, rankBoard, rankedView, heldReason } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
@@ -1977,6 +1977,12 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 /* 10px floor: the one sanctioned 9px exception is the muted "1400+ TOP END"
    bar label, not this. */
 .lb-divider-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;color:var(--text-3)}
+/* BUG-027: the ranked list's expander. Same dashed rule as the dividers, but
+   a real button: orange label (pressable, v4), 44px target, global focus ring. */
+.lb-more{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:0;margin:0;
+  background:transparent;border:0;cursor:pointer;font:inherit}
+.lb-more-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.14em;color:var(--action)}
+.lb-divider-unranked{margin-top:6px}
 .lb-hidden{margin:0;padding:4px 1px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
   color:var(--text-3)}
 
@@ -4132,6 +4138,7 @@ export default function TheProof() {
   // #7e: the default is the whole 4.0T population, never the user's own model.
   const [buildSort, setBuildSort]       = useState("all4");   // "all4" | "like" | "fast" | "mods"
   const [lbClass, setLbClass]           = useState("all");    // see LB_CLASSES
+  const [lbExpanded, setLbExpanded]     = useState(false);    // BUG-027: ranked #4–#N shown
   const [communityBuilds, setCommunityBuilds]   = useState([]);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [viewedBuild, setViewedBuild]   = useState(null);  // {profile, installedMap} for community sheet
@@ -6225,8 +6232,7 @@ Fields to extract:
 
   const board = rankBoard(lbPool, judgeBoardRow);
   const LB_TOP = 3;
-  const lbShown  = board.ranked.slice(0, LB_TOP);
-  const lbHidden = Math.max(0, board.ranked.length - lbShown.length);
+  const { shown: lbShown, more: lbMore } = rankedView(board.ranked, { top: LB_TOP, expanded: lbExpanded });
 
   // ── LEADERBOARD (#7d, third segment of Times) ─────────────────────
   // Moved out of Builds. One competitive surface, one population, one count.
@@ -6245,7 +6251,7 @@ Fields to extract:
       <div className="lb-filters">
         {LB_CLASSES.map(c => (
           <button key={c.id} className={`csbtn${lbClass===c.id?" on":""}`} aria-pressed={lbClass===c.id}
-            onClick={()=>setLbClass(c.id)}>{c.label}</button>
+            onClick={()=>{ setLbClass(c.id); setLbExpanded(false); }}>{c.label}</button>
         ))}
       </div>
 
@@ -6279,6 +6285,58 @@ Fields to extract:
           </span>
         </button>
       ))}
+
+      {/* BUG-027: "N MORE" belongs to the ranked list. It sits right after
+          the last visible ranked row, above every unranked group, and it is
+          a real control: it reveals ranked #4–#N in place (above the
+          unranked rows) and collapses again with SHOW LESS. */}
+      {lbMore > 0 && (
+        <button type="button" className="lb-more" aria-expanded={lbExpanded}
+          onClick={()=>setLbExpanded(v => !v)}>
+          <span className="lb-divider-line" aria-hidden="true" />
+          <span className="lb-more-lbl">{lbExpanded ? "SHOW LESS" : `${lbMore} MORE RANKED`}</span>
+          <span className="lb-divider-line" aria-hidden="true" />
+        </button>
+      )}
+
+      {/* Your own placement, pinned under the ranked list (#4e), gated on
+          evidence — same row shape as the field, outlined in --model-bd, carrying the real gap to the next
+          tier up rather than to the bottom of the board. */}
+      {myBoardRuns.proven && !myRunVerdict.held ? (() => {
+        const mine  = parseFloat(myBoardRuns.proven.time);
+        // Placement is measured against VERIFIED entries only, exactly like
+        // every other rank on this board.
+        const aheadIdx = board.ranked.filter(x => Number(x.row.t60130) < mine);
+        const ahead = aheadIdx.length ? aheadIdx[aheadIdx.length - 1] : null;
+        const gap   = ahead ? +(mine - Number(ahead.row.t60130)).toFixed(2) : null;
+        const place = aheadIdx.length + 1;
+        return (
+          <button type="button" className="lb-row lb-row-you">
+            <span className="lb-rank">{String(place).padStart(2, "0")}</span>
+            <span className="lb-mid">
+              <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
+              <span className="lb-spec">
+                {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}
+                {gap != null ? ` · ${gap}s TO #${ahead.rank}` : " · FASTEST ON THE BOARD"}
+              </span>
+            </span>
+            <span className="lb-right">
+              <span className="lb-time">{myBoardRuns.proven.time}</span>
+              {myBoardRuns.proven.da && <span className="lb-da">✓ DA {myBoardRuns.proven.da}</span>}
+            </span>
+          </button>
+        );
+      })() : null}
+
+      {/* Everything below this line carries no rank: unchecked, held and
+          no-60–130 rows. A heading so they don't read as ranks #N+1… */}
+      {(board.unchecked.length > 0 || board.held.length > 0 || (myBoardRuns.proven && myRunVerdict.held)) && (
+        <div className="lb-divider lb-divider-unranked">
+          <span className="lb-divider-line" />
+          <span className="lb-divider-lbl">NOT RANKED</span>
+          <span className="lb-divider-line" />
+        </div>
+      )}
 
       {/* ── UNCHECKED ENTRIES (BUG-007, v4 §9.1) ──────────────────────────
           A sheet time with no trap speed: nothing to check it against, so it
@@ -6337,6 +6395,28 @@ Fields to extract:
         </button>
       ))}
 
+      {/* Your own run, held. Same treatment as anyone else's — the band does
+          not have a polite exception for the person reading the screen. */}
+      {myBoardRuns.proven && myRunVerdict.held && (
+        <button type="button" className="lb-row lb-row-held" onClick={()=>{
+          setTimesView("runs"); setSelectedRunId(myBoardRuns.proven.id);
+        }}>
+          <span className="lb-rank lb-rank-held" aria-hidden="true"><Glyph kind="triangle" className="glyph-lg" /></span>
+          <span className="lb-mid">
+            <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
+            <span className="lb-spec">{currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}</span>
+            <span className="lb-held-why">
+              HELD — {myBoardRuns.proven.time}s IS OUTSIDE THE VERIFIED BAND
+            </span>
+          </span>
+          <span className="lb-right">
+            <span className="lb-time lb-time-held">{myBoardRuns.proven.time}</span>
+            <span className="proof-chip proof-held" aria-hidden="true"><GlyphText text="▲ HELD" /></span>
+          </span>
+          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}. Opens the run.</span>
+        </button>
+      )}
+
       {/* ── ENTRIES WITH NO 60–130 TIME ──────────────────────────────────
           Real cars with a quarter-mile slip but nothing in THIS metric. They
           have not made an implausible claim, so they are not held; they have
@@ -6365,67 +6445,6 @@ Fields to extract:
             </div>
           ))}
         </>
-      )}
-
-      {/* #4e pins your row below a "N MORE" divider so the gap to the next
-          tier is readable without scrolling the whole field. */}
-      {lbHidden > 0 && (
-        <div className="lb-divider">
-          <span className="lb-divider-line" />
-          <span className="lb-divider-lbl">{lbHidden} MORE</span>
-          <span className="lb-divider-line" />
-        </div>
-      )}
-
-      {/* Your own placement, gated on evidence — same row shape as the
-          field, outlined in --model-bd, carrying the real gap to the next
-          tier up rather than to the bottom of the board. */}
-      {myBoardRuns.proven && !myRunVerdict.held ? (() => {
-        const mine  = parseFloat(myBoardRuns.proven.time);
-        // Placement is measured against VERIFIED entries only, exactly like
-        // every other rank on this board.
-        const aheadIdx = board.ranked.filter(x => Number(x.row.t60130) < mine);
-        const ahead = aheadIdx.length ? aheadIdx[aheadIdx.length - 1] : null;
-        const gap   = ahead ? +(mine - Number(ahead.row.t60130)).toFixed(2) : null;
-        const place = aheadIdx.length + 1;
-        return (
-          <button type="button" className="lb-row lb-row-you">
-            <span className="lb-rank">{String(place).padStart(2, "0")}</span>
-            <span className="lb-mid">
-              <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
-              <span className="lb-spec">
-                {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}
-                {gap != null ? ` · ${gap}s TO #${ahead.rank}` : " · FASTEST ON THE BOARD"}
-              </span>
-            </span>
-            <span className="lb-right">
-              <span className="lb-time">{myBoardRuns.proven.time}</span>
-              {myBoardRuns.proven.da && <span className="lb-da">✓ DA {myBoardRuns.proven.da}</span>}
-            </span>
-          </button>
-        );
-      })() : null}
-
-      {/* Your own run, held. Same treatment as anyone else's — the band does
-          not have a polite exception for the person reading the screen. */}
-      {myBoardRuns.proven && myRunVerdict.held && (
-        <button type="button" className="lb-row lb-row-held" onClick={()=>{
-          setTimesView("runs"); setSelectedRunId(myBoardRuns.proven.id);
-        }}>
-          <span className="lb-rank lb-rank-held" aria-hidden="true"><Glyph kind="triangle" className="glyph-lg" /></span>
-          <span className="lb-mid">
-            <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
-            <span className="lb-spec">{currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}</span>
-            <span className="lb-held-why">
-              HELD — {myBoardRuns.proven.time}s IS OUTSIDE THE VERIFIED BAND
-            </span>
-          </span>
-          <span className="lb-right">
-            <span className="lb-time lb-time-held">{myBoardRuns.proven.time}</span>
-            <span className="proof-chip proof-held" aria-hidden="true"><GlyphText text="▲ HELD" /></span>
-          </span>
-          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}. Opens the run.</span>
-        </button>
       )}
 
       {/* The consequence, stated plainly (#4e). */}

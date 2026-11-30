@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { LEADERBOARD, MODELS, timeForTrap } from "./boardData.js";
 import { buildCrankTotal } from "./catalog.js";
-import { trapOffset, judgeTime, rankBoard, modelTolerance, heldReason } from "./integrity.js";
+import { trapOffset, judgeTime, rankBoard, rankedView, modelTolerance, heldReason } from "./integrity.js";
 import { likelyTimes } from "./timeModel.js";
 
 const OFFSET = trapOffset(LEADERBOARD, timeForTrap).offset;
@@ -105,4 +105,19 @@ test("BUG-007: ranked, unchecked, held and noTime are disjoint and cover every r
   assert.equal(b.all.length, LEADERBOARD.length);
   // Only ranked rows carry a number.
   assert.ok([...b.unchecked, ...b.held, ...b.noTime].every(j => j.rank === null));
+});
+
+// ── BUG-027: "N MORE" folds ranked rows only, and expands in place ──────────
+test("BUG-027: rankedView shows the top 3, counts only ranked rows behind N MORE, and expands to all", () => {
+  const b = rankBoard(LEADERBOARD, judgeSeed);
+  const closed = rankedView(b.ranked, { top: 3, expanded: false });
+  assert.deepEqual(closed.shown.map(j => j.rank), [1, 2, 3]);
+  assert.equal(closed.more, b.ranked.length - 3);           // 4 on the seed: #4–#7
+  assert.equal(closed.more, 4, "unchecked/held/noTime rows are not counted");
+  const open = rankedView(b.ranked, { top: 3, expanded: true });
+  assert.deepEqual(open.shown.map(j => j.rank), [1, 2, 3, 4, 5, 6, 7], "revealed in rank order, in place");
+  assert.equal(open.more, 4, "the control stays (as SHOW LESS)");
+  // A short board has no control.
+  assert.equal(rankedView(b.ranked.slice(0, 2), { top: 3 }).more, 0);
+  assert.equal(rankedView([], {}).shown.length, 0);
 });

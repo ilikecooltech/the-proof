@@ -181,6 +181,18 @@ export function rankBoard(rows, judge) {
 }
 
 /**
+ * BUG-027: what the board shows of its ranked list. The top `top` rows, or all
+ * of them once expanded; `more` is how many ranked rows sit behind the
+ * "N MORE RANKED" control (0 means no control). Only ranked rows are counted:
+ * unchecked, held and no-time rows are never folded behind it.
+ */
+export function rankedView(ranked, { top = 3, expanded = false } = {}) {
+  const list = ranked || [];
+  const more = Math.max(0, list.length - top);
+  return { shown: expanded ? list : list.slice(0, top), more };
+}
+
+/**
  * The reason line, in the user's terms rather than the model's.
  * Model basis: "4.6s quicker than the 9.1–10.5 s estimate for 465 whp" (R12)
  */
