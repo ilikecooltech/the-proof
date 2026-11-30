@@ -6636,7 +6636,7 @@ Fields to extract:
   };
 
   // The sub-line under each row: lib/partsRow.js (pure, unit-tested).
-  const subLineFor = (slot, state) => partsSubLine(slot, state, { getSlotById, toWhpGain });
+  const subLineFor = (slot, state) => partsSubLine(slot, state, { getSlotById, getVariantById, toWhpGain });
 
   function partsRowFor(slot) {
     if (partsCat !== "all" && slot.cat !== partsCat) return null;
