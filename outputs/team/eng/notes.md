@@ -615,3 +615,19 @@ Not changed: `judgeTime`/thresholds, sheet board rows (BUG-007 stays P0-04), 1/4
 - `2ba957c`: the non-60-130 pre-save line says "SAVES AS A CLAIM · Only 60–130 runs are checked…" instead of "WILL SAVE · Datalog attached". `npm test` 53/53.
 
 **Process note:** two use-before-define bugs (a TDZ crash once runs exist) slipped past lint while I built this, because `no-use-before-define` isn't enabled. Both were caught by reading and fixed before the commit. Worth enabling the rule in P1-01.
+
+## 9. Platform registry, slice 1 (L-12, 2026-11-30)
+
+Darrell: "proceed with the multi platform design". The work is on `feat/platform-registry` (worktree `.claude/worktrees/platform-registry`, branched from `feat/visual-v4` @ `d35411e`). Nothing is pushed or merged. Sizing, slices and the Q9 answer are in `eng/platform-sizing.md`.
+
+**Commits:** `87e25da` registry + 4.0T entry, data moved · `ca50842` libs read from the registry · `e86ed2e` App reads from the registry · `b12781a` copy tokens (word for word) · `5015d03` one-platform guard test.
+
+**What moved into `src/platforms/audi-40t/`:** board rows + sheet source, `MODELS`, `TRAP_TABLE` (verbatim, hash-checked; `lib/boardData.js` re-exports them), board classes + `lbClassOf`, turbo class lists, the "community models" set (was both `REC_4OT_MODELS` and `FOUR_LITRE`), car tokens, block normalisation, loss (10% + 30 hp, AWD, Mustang-dyno basis), setup years/stages/fuels, scale/ceilings/goal bands/presets, default model, board table name, the calibration ref. Also MP-1 names (`Audi 4.0T board`, `AUDI 4.0T`, slug `40t`, `modelsLine`). `src/platforms/index.js` holds `getPlatform()`, `CURRENT_PLATFORM_ID`, `REQUESTABLE` (§1.4 list; the B58 and the Audi 2.5T are flagged as triggers) and a commented S58 stub, with no data.
+
+**Verification:** `npm test` 77/77 (66 before + 11 registry tests). `npm run build` OK (957.7 kB). Lint: the same 6 problems as before, none new. Zero visible change: I built `d35411e` and the branch with the same dummy anon key, walked landing, Garage, Parts, Times, board (all three classes), Builds, Profile and Setup in headless Chrome, and compared `innerText`. Identical.
+
+**Still hard-coded (and why):** the catalog `SLOTS` (105 KB), `VARIANT_FIT`, `TUNE_GAINS`, `MOD_PATH` / "63 builds" / "86% of members" (slice 2: big and intertwined, and they move together with the catalog). `SETUP_ENDS` notes (copy built from the ceilings). The board heading `60–130 · AUDI 4.0T` (pinned by the BUG-008 test; design §2.5 replaces it). `index.html` meta (needs L-01). No `platform` in analytics (slice 8: an analytics change, not a constant move). Libs read `getPlatform()` at module level. That's fine with one board, and a test fails if a second platform is added before slice 3 makes it a parameter.
+
+**Risks logged:** (1) the integrity `trapOffset` is pooled per board; on a mixed RWD/xDrive board it should be per drivetrain (sizing §5, needs Priya/Sofia). (2) Every `sb.from(...)` read is unscoped; after a second platform has rows, a missing platform filter pools boards (sizing §6). (3) MP-3: the board still renumbers within a class filter (sizing §4, slice 4).
+
+**Housekeeping:** this file has the "## 8. P1-10" section pasted five or six times (lines ~101–600). I've left it alone; whoever owns the doc should dedupe it.
