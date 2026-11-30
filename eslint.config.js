@@ -18,4 +18,9 @@ export default defineConfig([
       parserOptions: { ecmaFeatures: { jsx: true } },
     },
   },
+  {
+    // The calibration script and the node --test suite run under Node.
+    files: ['scripts/**/*.{js,mjs}', 'src/**/*.test.js'],
+    languageOptions: { globals: globals.node },
+  },
 ])
