@@ -1784,7 +1784,9 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .plan-hero-row{display:flex;align-items:baseline;gap:9px;margin-top:2px}
 .plan-hero-unit{font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:.08em;
   text-transform:uppercase;color:var(--text-3);white-space:nowrap}
-.plan-body{padding:10px 18px 0}
+/* BUG-057: the Planner's last card clears the bottom nav (24px), as the
+   Garage's content does, instead of sitting on its top edge. */
+.plan-body{padding:10px 18px 24px}
 /* FLAGGED: 30px, under the 44px target floor. Matched to #4f. */
 .plan-change{margin-left:auto;min-height:30px;padding:0 11px;border:1px solid var(--line-control);
   border-radius:15px;background:transparent;color:var(--text-2);font-family:var(--font-mono);
@@ -1866,7 +1868,7 @@ ul.bmap-plan{gap:5px}
 .bmap-row{display:flex;align-items:stretch;gap:6px;position:relative}
 /* Every row ends in a price (#4a/#4f). Orphaned money reads red — that is the
    one place --danger is allowed to appear. */
-.bmap-price{font-family:var(--font-mono);font-size:11px;color:var(--text-3);flex:none;white-space:nowrap}
+.bmap-price{font-family:var(--font-mono);font-size:11px;color:var(--text-3);flex:none;white-space:nowrap;text-align:right}
 .bmap-price-orph{color:var(--danger)}
 .bmap-marker-wide{width:56px;flex:none;font-size:10px}
 .bmap-body{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 12px;
@@ -1878,7 +1880,22 @@ ul.bmap-plan{gap:5px}
 .bmap-marker-inst{color:var(--text-hi)}
 .bmap-marker-next{color:var(--action)}
 .bmap-marker-open{color:var(--text-3)}
-.bmap-text{min-width:0;display:flex;flex-direction:column;gap:1px}
+/* BUG-056: the text column takes the row's free width, not its text's. The
+   sub-line (components/SubLine) measures this column to pick a name, so a
+   column as wide as its own text could never grow back after a narrowing. */
+.bmap-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+/* Theo (BUG-055/056): at 320 the name column keeps at least 60% of the row.
+   On narrow screens the map rows' gaps and padding tighten (Garage and
+   Planner) and the Planner's KEEPS / ORPH marker stacks ("[✓]" over "KEEPS"),
+   which gives the name column back the room it needs. */
+/* (Placed after the base .bmap rules so it wins the cascade.) */
+@media (max-width:359px){
+  /* BUG-057: 6px gaps and a 10.5px price keep every card's name column
+     at or above 60% of the card at 320, with the widest price ("$1,749"). */
+  .bmap-body{gap:6px;padding:6px 8px}
+  .bmap-price{font-size:10.5px}
+  .bmap-plan .bmap-marker-wide{width:32px;white-space:normal;line-height:1.25}
+}
 .bmap-name{font-family:var(--font-ui);font-weight:600;font-size:14.5px;line-height:normal;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bmap-inst .bmap-name{color:var(--text-hi)}
@@ -3542,7 +3559,7 @@ function plannerRows(goalHp, installedMap, wishlistMap) {
     return {
       slotId, varId, name: canonicalSlotName(slot), brand: v.brand, label: v.label,
       price: v.price, orphaned,
-      reason: orphaned ? "replaced at the goal" : "survives end-state",
+      reason: orphaned ? "replaced at the goal" : "kept at end-state",
       installed: !!(installedMap || {})[slotId],
     };
   }).filter(Boolean);
@@ -3639,7 +3656,7 @@ function PlannerScreen({
                   aria-hidden="true">{r.orphaned ? "[✗] ORPH" : "[✓] KEEPS"}</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{r.name}</span>
-                  <SubLine className="bmap-sub"
+                  <SubLine className="bmap-sub" preferOneLine
                     lines={buildMapSubLines(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }, { getVariantById })} />
                 </span>
                 {/* Orphaned money reads red; kept money is just money. */}
@@ -3663,7 +3680,7 @@ function PlannerScreen({
                 <span className="bmap-marker bmap-marker-wide bmap-marker-next" aria-hidden="true">[→] NEXT</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{nextRec.variant?.label || nextRec.name}</span>
-                  <SubLine className="bmap-sub" lines={buildMapSubLines(getSlotById(nextRec.slot),
+                  <SubLine className="bmap-sub" preferOneLine lines={buildMapSubLines(getSlotById(nextRec.slot),
                     { kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }, { getVariantById })} />
                 </span>
                 {nextRec.variant?.price != null && (

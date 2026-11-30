@@ -32,15 +32,16 @@ test("BUG-053: alternatives start with today's line and only ever shorten the na
     // Each fallback's name is shorter than the one before it.
     const nameLen = l => Math.max(0, ...namesOf(slot, v.id, getVariantById).filter(n => l.startsWith(n)).map(n => n.length));
     for (let i = 1; i < pl.length; i++) assert.ok(nameLen(pl[i]) < nameLen(pl[i - 1]) || nameLen(pl[i]) === 0, `${v.id}: ${pl.join(" | ")}`);
-    for (const st of [{ kind: "inst" }, { kind: "open", pct: 30 }, { kind: "plan", tail: "survives end-state" }]) {
+    // (Planner lines have their own order, BUG-055: see buildMap.test.js.)
+    for (const st of [{ kind: "inst" }, { kind: "open", pct: 30 }]) {
       const bl = buildMapSubLines(slot, { ...st, variantId: v.id }, { getVariantById });
       assert.equal(bl[0], buildMapSubLine(slot, { ...st, variantId: v.id }, { getVariantById }));
       for (let i = 1; i < bl.length; i++) assert.ok(nameLen(bl[i]) < nameLen(bl[i - 1]) || nameLen(bl[i]) === 0, `${v.id}/${st.kind}: ${bl.join(" | ")}`);
     }
   }
-  const arm = buildMapSubLines(getSlotById("downpipe"), { kind: "plan", variantId: "arm_dp", tail: "survives end-state" }, { getVariantById });
-  assert.ok(arm.length >= 2 && arm.at(-1).length < arm[0].length, arm.join(" | "));
-  assert.equal(arm.at(-1), "survives end-state", "the last fallback carries no name");
+  const arm = buildMapSubLines(getSlotById("downpipe"), { kind: "plan", variantId: "arm_dp", tail: "kept at end-state" }, { getVariantById });
+  // Planner (BUG-055, Theo): one line within 34 with the short name.
+  assert.deepEqual(arm, ["ARM Catless DP · kept at end-state"]);
 });
 
 test("BUG-053/054: SubLine renders nowrap segments split after each dot, the text unchanged", () => {
@@ -64,4 +65,29 @@ test("BUG-052/053: Parts rows, the Garage map and the Planner all render through
   const head = staged.slice(staged.indexOf('<span className="sp-head">'), staged.indexOf('<SubLine className="sp-sub"'));
   assert.ok(head.includes('<span className="sp-name">') && head.includes("className={`sp-tag"), "tag inside the name line");
   assert.ok(css("sp-head").includes("flex-wrap:wrap"));
+});
+
+test("BUG-056: the map text column takes the row's free width, so SubLine can measure room to grow", () => {
+  const rule = css("bmap-text");
+  assert.ok(/(^|[{;])flex:1[;}]/.test(rule.replace(/\n\.bmap-text/, "")), rule);
+  assert.ok(rule.includes("min-width:0"), rule);
+});
+
+test("BUG-055: the Planner prefers one line; the map price is mono, right-aligned and never wraps", () => {
+  assert.ok(subLine.includes("const first = preferOneLine ? list.findIndex(oneLine) : -1;"));
+  const pl = app.slice(app.indexOf("function PlannerScreen("), app.indexOf("function getInitials("));
+  assert.equal(pl.split('<SubLine className="bmap-sub" preferOneLine').length - 1, 2, "both Planner lines");
+  assert.ok(!app.slice(app.indexOf("function BuildMap("), app.indexOf("function healthFor(")).includes("preferOneLine"), "Garage map unchanged");
+  const price = css("bmap-price");
+  for (const want of ["font-family:var(--font-mono)", "white-space:nowrap", "text-align:right", "flex:none"]) assert.ok(price.includes(want), `${want} in ${price}`);
+  assert.ok(app.includes('reason: orphaned ? "replaced at the goal" : "kept at end-state",'));
+});
+
+test("BUG-057: the Planner's last card clears the nav, narrow cards keep their name column, SubLine re-measures on font load", () => {
+  const body = css("plan-body");
+  const m = body.match(/padding:\S+ \S+ (\d+)px/);
+  assert.ok(m && Number(m[1]) >= 16, `bottom padding ≥ 16px: ${body}`);
+  const narrow = app.slice(app.indexOf("@media (max-width:359px){"), app.indexOf("}\n}", app.indexOf("@media (max-width:359px){")) + 3);
+  assert.ok(narrow.includes(".bmap-body{gap:6px;padding:6px 8px}") && narrow.includes(".bmap-price{font-size:10.5px}"), narrow);
+  assert.ok(subLine.includes('fonts?.addEventListener?.("loadingdone", choose)') && subLine.includes("fonts?.ready?.then("));
 });
