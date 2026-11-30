@@ -21,7 +21,10 @@ const segmentsOf = line => {
   return parts.map((p, i) => (i < parts.length - 1 ? `${p} ·` : p));
 };
 
-export function SubLine({ className, lines }) {
+// `preferOneLine` (the Planner, BUG-055): first look for a candidate that fits
+// the column on ONE line; only if none does, take the first whose pieces fit
+// and let it wrap after the "·".
+export function SubLine({ className, lines, preferOneLine = false }) {
   const list = (Array.isArray(lines) ? lines : [lines]).filter(l => l != null);
   const key = list.join("\n");
   const ref = useRef(null);
@@ -35,7 +38,9 @@ export function SubLine({ className, lines }) {
       if (!width) return;
       const font = getComputedStyle(el).font;
       const ok = line => segmentsOf(line).every(seg => measure(font, seg) <= width + 0.5);
-      const i = list.findIndex(ok);
+      const oneLine = line => measure(font, line) <= width + 0.5;
+      const first = preferOneLine ? list.findIndex(oneLine) : -1;
+      const i = first >= 0 ? first : list.findIndex(ok);
       const next = { key, index: i < 0 ? list.length - 1 : i, broken: i < 0 };
       setFit(f => (f.key === next.key && f.index === next.index && f.broken === next.broken ? f : next));
     };
@@ -45,7 +50,7 @@ export function SubLine({ className, lines }) {
     return () => ro.disconnect();
     // `key` stands for `list`'s contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key]);
+  }, [key, preferOneLine]);
 
   const current = fit.key === key ? fit : { index: 0, broken: false };
   const segs = segmentsOf(list[current.index] ?? list[0] ?? "");

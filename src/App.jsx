@@ -1866,7 +1866,7 @@ ul.bmap-plan{gap:5px}
 .bmap-row{display:flex;align-items:stretch;gap:6px;position:relative}
 /* Every row ends in a price (#4a/#4f). Orphaned money reads red — that is the
    one place --danger is allowed to appear. */
-.bmap-price{font-family:var(--font-mono);font-size:11px;color:var(--text-3);flex:none;white-space:nowrap}
+.bmap-price{font-family:var(--font-mono);font-size:11px;color:var(--text-3);flex:none;white-space:nowrap;text-align:right}
 .bmap-price-orph{color:var(--danger)}
 .bmap-marker-wide{width:56px;flex:none;font-size:10px}
 .bmap-body{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:6px 12px;
@@ -1882,6 +1882,15 @@ ul.bmap-plan{gap:5px}
    sub-line (components/SubLine) measures this column to pick a name, so a
    column as wide as its own text could never grow back after a narrowing. */
 .bmap-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+/* Theo (BUG-055/056): at 320 the name column keeps at least 60% of the row.
+   On narrow screens the map rows' gaps and padding tighten (Garage and
+   Planner) and the Planner's KEEPS / ORPH marker stacks ("[✓]" over "KEEPS"),
+   which gives the name column back the room it needs. */
+/* (Placed after the base .bmap rules so it wins the cascade.) */
+@media (max-width:359px){
+  .bmap-body{gap:7px;padding:6px 8px}
+  .bmap-plan .bmap-marker-wide{width:34px;white-space:normal;line-height:1.25}
+}
 .bmap-name{font-family:var(--font-ui);font-weight:600;font-size:14.5px;line-height:normal;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bmap-inst .bmap-name{color:var(--text-hi)}
@@ -3545,7 +3554,7 @@ function plannerRows(goalHp, installedMap, wishlistMap) {
     return {
       slotId, varId, name: canonicalSlotName(slot), brand: v.brand, label: v.label,
       price: v.price, orphaned,
-      reason: orphaned ? "replaced at the goal" : "survives end-state",
+      reason: orphaned ? "replaced at the goal" : "kept at end-state",
       installed: !!(installedMap || {})[slotId],
     };
   }).filter(Boolean);
@@ -3642,7 +3651,7 @@ function PlannerScreen({
                   aria-hidden="true">{r.orphaned ? "[✗] ORPH" : "[✓] KEEPS"}</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{r.name}</span>
-                  <SubLine className="bmap-sub"
+                  <SubLine className="bmap-sub" preferOneLine
                     lines={buildMapSubLines(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }, { getVariantById })} />
                 </span>
                 {/* Orphaned money reads red; kept money is just money. */}
@@ -3666,7 +3675,7 @@ function PlannerScreen({
                 <span className="bmap-marker bmap-marker-wide bmap-marker-next" aria-hidden="true">[→] NEXT</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{nextRec.variant?.label || nextRec.name}</span>
-                  <SubLine className="bmap-sub" lines={buildMapSubLines(getSlotById(nextRec.slot),
+                  <SubLine className="bmap-sub" preferOneLine lines={buildMapSubLines(getSlotById(nextRec.slot),
                     { kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }, { getVariantById })} />
                 </span>
                 {nextRec.variant?.price != null && (

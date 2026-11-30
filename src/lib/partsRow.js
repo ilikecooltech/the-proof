@@ -126,10 +126,9 @@ function partsLine(slot, { installed, enabler, missing, runPct, fuelInert }, { g
 //              else "next up"; the chip outranks the name if both can't fit
 //   open       "{name} · {pct}% of builds" for the path's popular pick,
 //              else "{pct}% of builds"
-//   plan       the Planner map: "{name} · {tail}" ("survives end-state",
-//              "replaced at the goal", "buy once, at the goal") with the
-//              longest name whose segment fits, then the name alone, then
-//              "{tail}" (BUG-055: see planLines)
+//   plan       the Planner map: "{name} · {tail}" ("kept at end-state",
+//              "replaced at the goal", "buy once, at the goal"); one line when
+//              possible, the reason never dropped (BUG-055: see planLines)
 
 /**
  * @param slot   the catalog slot
@@ -143,27 +142,40 @@ export function buildMapSubLine(slot, state, deps) {
 /** buildMapSubLine with ever shorter names, as partsSubLines (BUG-053). */
 export function buildMapSubLines(slot, state, deps) {
   const names = namesOf(slot, state.variantId, deps.getVariantById);
-  if (state.kind === "plan") return planLines(names, state.tail);
+  if (state.kind === "plan") {
+    const v = state.variantId ? deps.getVariantById(slot.id, state.variantId) : null;
+    return planLines(names, state.tail, v);
+  }
   return alternatives(names, n => buildMapLine(state, n));
 }
 
 /**
- * Planner rows (BUG-055): keep the reason with a shorter name before dropping
- * the reason. Order: {full} · {reason}, {short} · {reason}, {brand} · {reason},
- * then {full}, {short}, {brand} alone, then the reason alone.
- *
- * Unlike the Parts rows these lines aren't held to SUB_LINE_MAX as a whole:
- * SubLine wraps them after the "·", so the reason goes to a second line rather
- * than being dropped. Each segment still fits SUB_LINE_MAX, and SubLine shows
- * the first line whose segments fit the measured column.
+ * Planner rows (BUG-055, Theo's ruling): one line if at all possible, and the
+ * reason is never dropped.
+ *   1. one line, the whole line within SUB_LINE_MAX: {full} · {reason}, then
+ *      {short} · {reason}, then {brand} · {reason} (namesOf already leaves out a
+ *      short or brand another option in the slot shares);
+ *   2. last resort: the shortest name the part has (its short, else its full
+ *      name, else its brand when the full name alone is over SUB_LINE_MAX)
+ *      · {reason}, which SubLine wraps after the "·" (each piece within
+ *      SUB_LINE_MAX);
+ *   3. only with no catalog part (no name at all): the reason alone.
+ * SubLine (preferOneLine) shows the first candidate that fits the column on one
+ * line, else the first whose pieces fit, wrapping after the "·".
  */
-function planLines(names, reason) {
+function planLines(names, reason, variant) {
   const out = [];
   const add = line => { if (line && !out.includes(line)) out.push(line); };
-  const ok = n => n.length <= SUB_LINE_MAX;
-  for (const n of names) if (ok(n) && ok(reason)) add(join([n, reason]));
-  for (const n of names) if (ok(n)) add(n);
-  add(reason);
+  for (const n of names) { const line = join([n, reason]); if (fits(line)) add(line); }
+  const full = variant ? [variant.brand, variant.label].filter(Boolean).join(" ") : null;
+  // Its short name, else its full name, else (when the full name alone is over
+  // SUB_LINE_MAX) its brand if the slot doesn't share it.
+  const shortest = [variant?.short, full].find(n => n && names.includes(n) && n.length <= SUB_LINE_MAX)
+    ?? (variant?.brand && names.includes(variant.brand) ? variant.brand : names[names.length - 1]);
+  if (shortest) add(join([shortest, reason]));
+  // The reason alone only for a row with no catalog part: a known part is
+  // never shown without its name.
+  if (!out.length) add(reason);
   return out;
 }
 
