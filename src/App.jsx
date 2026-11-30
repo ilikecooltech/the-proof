@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import posthog from "posthog-js";
 import { pickTunePair } from "./tuneCompare.js";
 import StagedParts from "./components/StagedParts.jsx";
+import { Glyph, GlyphText } from "./components/Glyph.jsx";
 import {
   STAGE_INDEX_BY_BUILD_STAGE, SORT_KEYS,
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
@@ -2026,6 +2027,11 @@ ul.bmap-plan{gap:5px}
 .hchip-ok{color:var(--text-2);background:transparent;border:1px solid var(--line)}
 .hchip-caution{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
 
+/* v4 C8: ✓ and ▲ are inline SVG, 8px in chips and labels, 16px standalone. */
+.glyph{display:inline-block;width:8px;height:8px;flex:none;margin-right:4px;vertical-align:.05em}
+.glyph-solo{margin-right:0;width:10px;height:10px}
+.glyph-lg{width:14px;height:14px;margin-right:0;vertical-align:-.1em}
+
 /* Visually hidden, still announced. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
   clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -2767,7 +2773,7 @@ function ProofBadge({ run, onOpen, unchecked = false }) {
     <a className={`proof-chip proof-link${p.proven ? " proof-log" : " proof-claim"}`}
       href={`#run-${run.id}`}
       onClick={() => onOpen(run.id)}>
-      <span aria-hidden="true">{p.proven ? "✓ Proven ›" : "▲ CLAIM ›"}</span>
+      <span aria-hidden="true"><GlyphText text={p.proven ? "✓ Proven ›" : "▲ CLAIM ›"} /></span>
       <span className="sr-only">{p.words}. Open run detail</span>
     </a>
   );
@@ -3462,7 +3468,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
 
         {refitCount > 0 && (
           <div className="setup-heads" role="status">
-            <span className="setup-heads-lbl"><span aria-hidden="true">▲</span> HEADS UP</span>
+            <span className="setup-heads-lbl"><Glyph kind="triangle" />HEADS UP</span>
             <span className="setup-heads-txt">
               Changing model re-checks fitment on {refitCount} installed part{refitCount === 1 ? "" : "s"}
             </span>
@@ -3960,7 +3966,7 @@ function CommunityBuildCard({ build, onView, userCar, nextRec }) {
         <span className="cmt-stat">
           {proven ? build.bestT60130 : "—"}<span className="cmt-unit">s</span>
         </span>
-        {proven && <span className="cmt-proven">✓ PROVEN</span>}
+        {proven && <span className="cmt-proven"><GlyphText text="✓ PROVEN" /></span>}
         <span className="cmt-mods">{build.modCount} mods</span>
       </div>
 
@@ -5052,7 +5058,7 @@ Fields to extract:
           <span className="run-proof-row">
             <span className="run-type">{run.type}</span>
             <span className={`proof-chip${proof.proven?" proof-log":" proof-claim"}`}>
-              <span aria-hidden="true">{proof.label}</span>
+              <span aria-hidden="true"><GlyphText text={proof.label} /></span>
               <span className="sr-only">{proof.words}</span>
             </span>
           </span>
@@ -5198,7 +5204,7 @@ Fields to extract:
                 <div className="gh-stat-row">
                   <span className={`gh-stat-val${myProof(bestRun60130).proven ? "" : " gh-claim"}`}>{bestRun60130.time}</span>
                   {myProof(bestRun60130).proven
-                    ? <span className="gh-stat-sfx gh-verified"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
+                    ? <span className="gh-stat-sfx gh-verified"><Glyph kind="check" className="glyph-solo" /><span className="sr-only">proven</span></span>
                     : <span className="gh-stat-sfx">claim</span>}
                 </div>
                 {likelyRange && <div className="gh-stat-sub">est <span className="gh-model">{likelyRange.text}</span></div>}
@@ -5231,7 +5237,7 @@ Fields to extract:
                   <span className="gh-stat-val gh-claim gh-stat-est" aria-hidden="true">{claimRun14.et}</span>
                   <span className="sr-only">Quarter mile {claimRun14.et} seconds{claimRun14.trap ? ` at ${claimRun14.trap} miles per hour` : ""}, your latest claim.</span>
                 </div>
-                <div className="gh-stat-sub" aria-hidden="true">▲ claim{claimRun14.trap ? ` · @${claimRun14.trap}` : ""}</div>
+                <div className="gh-stat-sub" aria-hidden="true"><Glyph kind="triangle" />claim{claimRun14.trap ? ` · @${claimRun14.trap}` : ""}</div>
               </>
             ) : likely?.et != null ? (
               <>
@@ -5309,7 +5315,7 @@ Fields to extract:
             {bestRunVerdict.held && (
               <>
                 <div className="grun-flag">
-                  <span className="grun-flag-lbl"><span aria-hidden="true">▲</span> CHECK</span>
+                  <span className="grun-flag-lbl"><Glyph kind="triangle" />CHECK</span>
                   <span className="grun-flag-why">{heldReason(bestRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}</span>
                 </div>
                 <button type="button" className="grun-cta" onClick={()=>{
@@ -5727,7 +5733,7 @@ Fields to extract:
             if (!c) return null;
             return (
               <div className={`rf-cons rf-cons-${c.tone}`} role="status">
-                <span className="rf-cons-lbl">{c.label}</span>
+                <span className="rf-cons-lbl"><GlyphText text={c.label} /></span>
                 <span className="rf-cons-txt">{c.text}</span>
               </div>
             );
@@ -5929,7 +5935,7 @@ Fields to extract:
         </div>
       ) : (
         <div className="pfx-acct">
-          <div className="pfx-acct-hd"><span aria-hidden="true">▲</span> THIS DEVICE ONLY</div>
+          <div className="pfx-acct-hd"><Glyph kind="triangle" />THIS DEVICE ONLY</div>
           <p className="pfx-acct-body">
             Your build and runs live on this phone. Clear your browser and they&rsquo;re gone.
           </p>
@@ -6212,7 +6218,7 @@ Fields to extract:
           </span>
           <span className="lb-right">
             <span className="lb-time">{run.t60130}</span>
-            <span className="lb-log">✓ LOG</span>
+            <span className="lb-log"><GlyphText text="✓ LOG" /></span>
           </span>
         </button>
       ))}
@@ -6224,7 +6230,7 @@ Fields to extract:
           carry no rank, so they displace nobody. */}
       {board.held.map(({ row: run, verdict }) => (
         <button type="button" key={"held-" + run.driver + run.t60130} className="lb-row lb-row-held">
-          <span className="lb-rank lb-rank-held" aria-hidden="true">▲</span>
+          <span className="lb-rank lb-rank-held" aria-hidden="true"><Glyph kind="triangle" className="glyph-lg" /></span>
           <span className="lb-mid">
             <span className="lb-name">{run.driver}</span>
             <span className="lb-spec">
@@ -6321,7 +6327,7 @@ Fields to extract:
         <button type="button" className="lb-row lb-row-held" onClick={()=>{
           setTimesView("runs"); setSelectedRunId(myBoardRuns.proven.id);
         }}>
-          <span className="lb-rank lb-rank-held" aria-hidden="true">▲</span>
+          <span className="lb-rank lb-rank-held" aria-hidden="true"><Glyph kind="triangle" className="glyph-lg" /></span>
           <span className="lb-mid">
             <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
             <span className="lb-spec">{currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}</span>
@@ -6340,7 +6346,7 @@ Fields to extract:
       {/* The consequence, stated plainly (#4e). */}
       {myBoardRuns.claimCount > 0 && (
         <div className="lb-hidden">
-          <span aria-hidden="true">▲</span> {myBoardRuns.claimCount} CLAIMED TIME{myBoardRuns.claimCount!==1?"S":""} HIDDEN — NO DATALOG, NO RANK
+          <Glyph kind="triangle" />{myBoardRuns.claimCount} CLAIMED TIME{myBoardRuns.claimCount!==1?"S":""} HIDDEN — NO DATALOG, NO RANK
         </div>
       )}
 
@@ -6437,7 +6443,7 @@ Fields to extract:
                   {r.t60130 != null ? (
                     <>
                       <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
-                      <span className="cmt-proven">✓ PROVEN</span>
+                      <span className="cmt-proven"><GlyphText text="✓ PROVEN" /></span>
                       {r.rank != null && <span className="cmt-mods">#{r.rank} on the board</span>}
                     </>
                   ) : (
