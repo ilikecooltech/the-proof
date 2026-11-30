@@ -6264,7 +6264,7 @@ Fields to extract:
           mounted so the change is announced. */}
       <div className="lb-result" aria-live="polite">
         {lbClass !== "all"
-          ? `${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD`
+          ? `${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUN${boardAll.ranked.length === 1 ? "" : "S"}\u00a0· RANKS ARE FOR THE WHOLE BOARD`
           : ""}
       </div>
 
