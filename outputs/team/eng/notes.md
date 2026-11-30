@@ -831,3 +831,23 @@ Before → after (stock build):
 - Tests 121/121. Build OK. Lint: the same 6.
 - Page text vs `e92b358`: Garage map (18 lines), Planner map (1 line on the stock build); Parts only reordered (chip before sub-line); everything else identical.
 - The 96px chip cap and the map price alignment are left for later tickets.
+
+**`881d787` BUG-053 / BUG-054 (same branch):**
+- `partsSubLines` / `buildMapSubLines` return the line with ever shorter names (today's line first).
+- A new `components/SubLine.jsx` renders nowrap segments split after each "·". It measures its own width (canvas `measureText` on a ResizeObserver) and shows the first alternative whose every segment fits.
+- If none fits, the segments may break anywhere (`.seg-break`), so a word is broken but never hidden.
+- Hyphens and spaces inside names can't break, because the segments are nowrap. I didn't use U+2011, so DOM text and search are unchanged.
+- `breakAfterDots` is retired.
+
+Measured on the demo seed:
+
+| Width | Garage (18) | Planner (13) | Parts (32) | Notes |
+|---|---|---|---|---|
+| 375 | 0 clipped | 0 | 0 | all on one line |
+| 320 | 0 clipped | 0 | 0 | Garage 4 and Planner 5 wrap after a dot |
+
+- At 320 the Planner downpipe row falls back to "ARM Motorsports".
+- The last-resort break never fired. No horizontal scroll.
+- Tests 121/121. Build OK. Lint: the same 6.
+- BUG-055 (Planner reason dropped for long names, "Milltek res") is left open as asked.
+- The fix worktree has a real `node_modules` that isn't mine; I left it.
