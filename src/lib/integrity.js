@@ -181,6 +181,21 @@ export function rankBoard(rows, judge) {
 }
 
 /**
+ * MP-3 → A (P1-20): a filtered view of a ranked board. The board is ranked
+ * ONCE, over every row; a filter only chooses which of those rows show, so
+ * each keeps its whole-board rank (the list can read 3, 7, 12) and the held
+ * and unchecked sets are the whole board's. One run, one rank, everywhere.
+ *
+ * @param board  a rankBoard() result over the whole board
+ * @param keep   (row) => true to show it
+ */
+export function filterBoard(board, keep) {
+  const f = list => (list || []).filter(j => keep(j.row));
+  const ranked = f(board.ranked), unchecked = f(board.unchecked), held = f(board.held), noTime = f(board.noTime);
+  return { ranked, unchecked, held, noTime, all: [...ranked, ...unchecked, ...held, ...noTime] };
+}
+
+/**
  * BUG-027: what the board shows of its ranked list. The top `top` rows, or all
  * of them once expanded; `more` is how many ranked rows sit behind the
  * "N MORE RANKED" control (0 means no control). Only ranked rows are counted:
