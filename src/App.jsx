@@ -7,9 +7,9 @@ import { Glyph, GlyphText } from "./components/Glyph.jsx";
 import {
   STAGE_INDEX_BY_BUILD_STAGE, SORT_KEYS,
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
-  enablerMap, groupByStage, shortSlotName,
+  enablerMap, groupByStage,
 } from "./lib/stages.js";
-import { judgeTime, rankBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
+import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { lossModel, soleLoss, drivetrainOfModel } from "./lib/units.js";
@@ -20,6 +20,7 @@ import { SheetChip } from "./components/SheetChip.jsx";
 import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
 import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+import { partsSubLine } from "./lib/partsRow.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
 // The one board this app shows, from the platform registry (src/platforms).
@@ -2222,6 +2223,9 @@ ul.bmap-plan{gap:5px}
 .lb-req-line{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);
   padding:10px 18px 0}
 .lb-req-line-2{padding-top:2px}
+/* P1-20 result line (design §5.2): 10px mono --text-3; no box when empty. */
+.lb-result{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);padding:0 18px}
+.lb-result:not(:empty){padding-bottom:8px}
 /* D4-A attribution under the board: 10px mono --text-3, 44px link target. */
 .lb-source{margin:0;padding:0 1px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
   color:var(--text-3)}
@@ -6069,11 +6073,12 @@ Fields to extract:
     { id: "profile", label: "profile", count: 0,                 onSelect: goTab("profile") },
   ];
 
-  const lbPool = lbClass === "all"
-    ? liveLeaderboard
-    : liveLeaderboard.filter(r => lbClassOf(r) === lbClass);
-
-  const board = rankBoard(lbPool, judgeBoardRow);
+  // MP-3 → A (P1-20): the board is ranked once (boardAll, above) and a class
+  // filter only chooses which rows show, so every row keeps its whole-board
+  // rank (gaps visible) and the held and unchecked sets never change with it.
+  const board = lbClass === "all"
+    ? boardAll
+    : filterBoard(boardAll, r => lbClassOf(r) === lbClass);
   const LB_TOP = 3;
   const { shown: lbShown, more: lbMore } = rankedView(board.ranked, { top: LB_TOP, expanded: lbExpanded });
 
@@ -6096,6 +6101,14 @@ Fields to extract:
           <button key={c.id} className={`csbtn${lbClass===c.id?" on":""}`} aria-pressed={lbClass===c.id}
             onClick={()=>{ setLbClass(c.id); setLbExpanded(false); }}>{c.label}</button>
         ))}
+      </div>
+      {/* P1-20 / design §5.2: under a filter the ranks are the whole board's,
+          so say so. Empty (and zero-height) on "All"; the live region stays
+          mounted so the change is announced. */}
+      <div className="lb-result" aria-live="polite">
+        {lbClass !== "all"
+          ? `${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD`
+          : ""}
       </div>
 
       <div className="lb-list">
@@ -6148,11 +6161,13 @@ Fields to extract:
       {myBoardRuns.proven && !myRunVerdict.held ? (() => {
         const mine  = parseFloat(myBoardRuns.proven.time);
         // Placement is measured against VERIFIED entries only, exactly like
-        // every other rank on this board.
+        // every other rank on this board. P1-20: the number is the whole-board
+        // place (the same one Profile shows); the gap is to the next row up in
+        // the list being shown, quoted by its whole-board rank.
         const aheadIdx = board.ranked.filter(x => Number(x.row.t60130) < mine);
         const ahead = aheadIdx.length ? aheadIdx[aheadIdx.length - 1] : null;
         const gap   = ahead ? +(mine - Number(ahead.row.t60130)).toFixed(2) : null;
-        const place = aheadIdx.length + 1;
+        const place = boardAll.ranked.filter(x => Number(x.row.t60130) < mine).length + 1;
         return (
           <button type="button" className="lb-row lb-row-you">
             <span className="lb-rank">{String(place).padStart(2, "0")}</span>
@@ -6477,30 +6492,8 @@ Fields to extract:
     return i < 0 ? 99 : i;
   };
 
-  // The sub-line carries id · % run · option count, or the prerequisite where
-  // one exists. It must not wrap, so it degrades rather than overflows.
-  function subLineFor(slot, { variantId, installed, enabler, missing, runPct, fuelInert }) {
-    if (installed) return `${variantId || slot.id} · installed`;
-    if (enabler) {
-      const verb = enabler.kind === "gates" ? "gates" : "supports";
-      const target = getSlotById(enabler.targetId);
-      return `${variantId || slot.id} · ${verb} ${shortSlotName(target)} +${toWhpGain(enabler.targetGain)}`;
-    }
-    const pct = runPct != null ? `${runPct}% run this` : null;
-    if (missing.length) {
-      const needs = `needs ${missing.map(m => shortSlotName(getSlotById(m))).join(" + ")}`;
-      return [pct, needs].filter(Boolean).join(" · ");
-    }
-    // Fuel hardware makes nothing until a tune can command it — the estimator
-    // credits it with zero, so the row says so rather than implying the gain
-    // is available today.
-    if (fuelInert) return [variantId, "needs tune"].filter(Boolean).join(" · ");
-    const opts = slot.variants.length > 1 ? `${slot.variants.length} options` : null;
-    const full = [variantId, pct, opts].filter(Boolean).join(" · ");
-    if (full.length <= 34) return full;
-    const trimmed = [variantId, pct].filter(Boolean).join(" · ");
-    return trimmed.length <= 34 ? trimmed : (pct || variantId || "");
-  }
+  // The sub-line under each row: lib/partsRow.js (pure, unit-tested).
+  const subLineFor = (slot, state) => partsSubLine(slot, state, { getSlotById, getVariantById, toWhpGain });
 
   function partsRowFor(slot) {
     if (partsCat !== "all" && slot.cat !== partsCat) return null;
