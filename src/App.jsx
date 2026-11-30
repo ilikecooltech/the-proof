@@ -7,7 +7,7 @@ import { Glyph, GlyphText } from "./components/Glyph.jsx";
 import {
   STAGE_INDEX_BY_BUILD_STAGE, SORT_KEYS,
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
-  enablerMap, groupByStage, shortSlotName,
+  enablerMap, groupByStage,
 } from "./lib/stages.js";
 import { trapOffset, judgeTime, rankBoard, rankedView, heldReason } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
@@ -21,6 +21,7 @@ import {
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+import { partsSubLine } from "./lib/partsRow.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -6634,30 +6635,8 @@ Fields to extract:
     return i < 0 ? 99 : i;
   };
 
-  // The sub-line carries id · % run · option count, or the prerequisite where
-  // one exists. It must not wrap, so it degrades rather than overflows.
-  function subLineFor(slot, { variantId, installed, enabler, missing, runPct, fuelInert }) {
-    if (installed) return `${variantId || slot.id} · installed`;
-    if (enabler) {
-      const verb = enabler.kind === "gates" ? "gates" : "supports";
-      const target = getSlotById(enabler.targetId);
-      return `${variantId || slot.id} · ${verb} ${shortSlotName(target)} +${toWhpGain(enabler.targetGain)}`;
-    }
-    const pct = runPct != null ? `${runPct}% run this` : null;
-    if (missing.length) {
-      const needs = `needs ${missing.map(m => shortSlotName(getSlotById(m))).join(" + ")}`;
-      return [pct, needs].filter(Boolean).join(" · ");
-    }
-    // Fuel hardware makes nothing until a tune can command it — the estimator
-    // credits it with zero, so the row says so rather than implying the gain
-    // is available today.
-    if (fuelInert) return [variantId, "needs tune"].filter(Boolean).join(" · ");
-    const opts = slot.variants.length > 1 ? `${slot.variants.length} options` : null;
-    const full = [variantId, pct, opts].filter(Boolean).join(" · ");
-    if (full.length <= 34) return full;
-    const trimmed = [variantId, pct].filter(Boolean).join(" · ");
-    return trimmed.length <= 34 ? trimmed : (pct || variantId || "");
-  }
+  // The sub-line under each row: lib/partsRow.js (pure, unit-tested).
+  const subLineFor = (slot, state) => partsSubLine(slot, state, { getSlotById, toWhpGain });
 
   function partsRowFor(slot) {
     if (partsCat !== "all" && slot.cat !== partsCat) return null;
