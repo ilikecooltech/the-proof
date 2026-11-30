@@ -631,3 +631,17 @@ Darrell: "proceed with the multi platform design". The work is on `feat/platform
 **Risks logged:** (1) the integrity `trapOffset` is pooled per board; on a mixed RWD/xDrive board it should be per drivetrain (sizing §5, needs Priya/Sofia). (2) Every `sb.from(...)` read is unscoped; after a second platform has rows, a missing platform filter pools boards (sizing §6). (3) MP-3: the board still renumbers within a class filter (sizing §4, slice 4).
 
 **Housekeeping:** this file has the "## 8. P1-10" section pasted five or six times (lines ~101–600). I've left it alone; whoever owns the doc should dedupe it.
+
+### Slice 2 + Priya's D-1..D-4 (2026-11-30, `feat/platform-registry`)
+
+**Commits:** `92a1cdb` catalog, fitment, tune gains and community stats move into `audi-40t/` · `dfebf57` requestable ids → D-2 list · `5cb7ec0` comment quoting the porsche-992-turbo exception · `9add9f3` D-4 About line (the one intended visible change).
+
+**Moved (verbatim, pinned by hash to `d35411e`):** `SLOTS` → `audi-40t/catalog.js` (32 slots, 120 variants); `VARIANT_FIT` → `fit.js`; `TUNE_GAINS` → `tuneGains.js`; `MOD_PATH` + `MOD_PATH_TOTAL` → `community.js`, exposed as `communityStats { total, modPath, yearShare }`. "86% of members" (the 2016 pill) is now `communityStats.yearShare`. The block normalisation's reference model (`s6`) is now `normalisation.refModel`. `lib/catalog.js` and `App.jsx` read all of these back under their old names. The S5/D14 test now imports `VARIANT_FIT` instead of regex-reading `App.jsx`.
+
+**D-1:** the id stays `audi-40t`. A test checks that platform ids match `^[a-z0-9]+(-[a-z0-9]+)*$`. **D-2:** the requestable ids are Priya's list (`bmw-s58` added), with a test for the format, uniqueness, exact order and that the old ids are gone. **D-4:** new `chassis: "C7, D4"` field; `aboutPlatformLine()` builds `Platform: {engine} ({chassis}) · {modelsLine}`, where `({chassis})` is optional. Per Theo, every space except the one after each "·" is a non-breaking space. Measured in headless Chrome with Titillium Web: one line at 375px and 320px, no overflow; at 280px it wraps once, between "A8 ·" and "S8".
+
+**ID checks:** variant ids must be unique across platforms; so must model ids. Slot ids are unique within a platform, and fitment and community picks must point at real variants. **One known duplicate:** `milltek_res` is listed in both `catback` and `catback_full` (same product, same price and gains). `part_likes` is keyed by variant id only, so the two cards share likes. It's allow-listed in the test, not fixed, because renaming it touches stored builds and likes. **Needs a ruling (Priya) and a migration if renamed (Darrell).**
+
+**Verification:** `npm test` 83/83 (77 + 6). Build OK (958.1 kB). Lint: the same 6 problems, none new. I diffed the page text across landing, Garage, Parts (including a turbo part sheet with fit reasons and "% of 63 logged builds"), Times and board ×3 classes, Builds, Profile and Setup against `d35411e`. After `92a1cdb` it was identical. After `9add9f3` the only difference is the About line ("C7 / C7.5 (2013–2018) · S6 · S7 · RS6 · RS7" → "4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8").
+
+**Next: slice 3**, the libs take a platform as a parameter, plus the D-3 per-drivetrain offset as ruled in plan §2.3 / §4.5: two passes, the 0.6 s guard, the 4.0T byte-identical, Sofia's A1–A10. Not started.
