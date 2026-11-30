@@ -864,36 +864,55 @@ const CSS = `
   --nav:           #0D0D12;  /* tab bar, sheet background */
   --line:          #22222E;  /* hairline dividers, resting borders */
   --line-strong:   #2C2C3C;  /* card borders that need to read */
-  --line-dashed:   #34344A;  /* empty-slot borders, secondary buttons */
+  --line-dashed:   #34344A;  /* empty-slot borders (decorative) */
+  /* v4 C7: the only border a control may use. 3.27:1 on --bg, 3.13:1 on
+     --surface, 3.03:1 on --surface-raised (WCAG 1.4.11). Also the dashed
+     border on claim chips and claim cards. */
+  --line-control:  #60607E;
   --track:         #3A3A54;  /* progress bar unfilled track */
 
   /* ── text ── */
   --text:          #DEDEEA;  /* body (see --text-hi for pure-white headings) */
   --text-hi:       #FFFFFF;  /* primary values, headings */
+  --readout:       #FFFFFF;  /* v4: EVERY measured number (times, mph, ET, prices, counts) */
   --text-body:     #DEDEEA;
   --text-2:        #B4B4CC;  /* secondary / inactive labels */
   --text-3:        #9494B0;  /* micro-labels, meta — CONTRAST FLOOR, never dimmer */
   --fill-neutral:  #C8C8DC;  /* progress fill, neutral markers */
 
-  /* ── semantic (see 02-color-rules.md) ──
-     --action  ONLY things you can act on: buttons, active tab, selected chips, [→]
-     --measure hero metrics + caution state          --verify proven / safe / installed / price
-     --relevant matched to your car or build         --danger  orphaned spend only            */
+  /* ── semantic: colour as evidence (ux/visual-direction-v4.md §3) ──
+     One colour, one job. Anything without evidence gets no colour at all.
+     --readout  white: every measured number
+     --verify   green: the ✓ verified chip and the ✓ suffix. NOTHING else.
+     --caution  yellow: ▲ flags only (held runs, pre-save warnings)
+     --model    blue: computed for your car (est. whp, ranges, gains, planned, YOU row)
+     --action   orange: things you can press, or the selected one
+     --danger   red: errors and orphaned spend only. Never a held run.
+     Claims are uncoloured: --text-2 with a dashed --line-control border.
+     Border style carries meaning too: solid = checked, dashed = nothing to
+     check it with, dotted = we computed it. */
   --action:        #FF6A16;
-  --measure:       #FFD000;
   --verify:        #00E887;
-  --relevant:      #5CC8FF;
+  --caution:       #FFD000;
+  --model:         #5CC8FF;
   --danger:        #FF3B5C;
+  --focus:         #FFFFFF;  /* :focus-visible ring, 19.8:1 on --bg */
 
-  /* on-color foregrounds — near-black on orange is 5.4:1; white would be 2.6:1 */
+  /* on-color foregrounds — near-black on orange is 6.90:1; white would be 2.6:1 */
   --on-action:     #0A0A0C;
 
-  /* tinted fills + borders (rgba over --bg) */
+  /* tinted fills + borders (rgba over the surface they sit on) */
   --action-bg:     rgba(255,106,22,.12);
-  --measure-bg:    rgba(255,208,0,.05);   --measure-bd: rgba(255,208,0,.30);
-  --verify-bg:     rgba(0,232,135,.08);   --verify-bd:  rgba(0,232,135,.35);
-  --relevant-bg:   rgba(92,200,255,.07);  --relevant-bd:rgba(92,200,255,.35);
+  --verify-bg:     rgba(0,232,135,.10);   --verify-bd:  rgba(0,232,135,.40);
+  --caution-bg:    rgba(255,208,0,.08);   --caution-bd: rgba(255,208,0,.45);
+  --model-bg:      rgba(92,200,255,.08);  --model-bd:   rgba(92,200,255,.45);
   --danger-bg:     rgba(255,59,92,.05);   --danger-bd:  rgba(255,59,92,.30);
+
+  /* v4 temporary aliases (§3.3 step 1): removed once nothing reads them. */
+  --measure:       var(--caution);
+  --measure-bg:    var(--caution-bg);     --measure-bd: var(--caution-bd);
+  --relevant:      var(--model);
+  --relevant-bg:   var(--model-bg);       --relevant-bd:var(--model-bd);
 
   /* ── type ── */
   --font-ui:   'Titillium Web', system-ui, sans-serif;
@@ -921,6 +940,15 @@ const CSS = `
   --red:       var(--danger);
   --yellow:    var(--measure);
   --blue:      var(--relevant);
+
+  /* Dark-only (v4 §4): native pickers, selects and scrollbars render dark even
+     when the OS is light. */
+  color-scheme: dark;
+}
+/* v4 §4: more contrast on request — the floor text steps up to --text-2 and
+   hairlines become control-weight. */
+@media (prefers-contrast: more){
+  :root{--text-3:#B4B4CC;--line:var(--line-control)}
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overscroll-behavior:none}
@@ -1189,9 +1217,10 @@ button.hdr-slug{cursor:pointer}
 .bnav.active{color:var(--action);font-weight:600;box-shadow:inset 0 2px 0 var(--action)}
 
 /* Keyboard focus must be visible on every control, including the ones that
-   were <div>s until now. --measure clears 3:1 against all four surfaces, and
-   keeping the ring off --action leaves orange meaning "you can act on this". */
-:focus-visible{outline:2px solid var(--measure);outline-offset:2px}
+   were <div>s until now. v4 C6: white, 2px, 2px offset (19.8:1 on --bg). Not
+   yellow, which now means "flag", and not orange, which means "press". The
+   offset leaves a dark gap, so it reads on the orange primary too. */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .slot-hdr:focus-visible,.admin-var:focus-visible{outline-offset:-2px}
 ::-webkit-scrollbar{width:3px;height:3px}
 ::-webkit-scrollbar-track{background:transparent}
