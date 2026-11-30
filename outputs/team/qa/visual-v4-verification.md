@@ -232,3 +232,110 @@ Method: the same two harnesses (5182 demo board, 5183 17-row live seed) at 375×
 | Regression | **PASS** | BUG-007/008: SHEET / SHEET · UNCHECKED / ▲ HELD chips, 0 green on the board, header lines unchanged. BUG-022: Builds `#1–#7` (seed) / `#1–#6` (demo) on SHEET cards only; tooltips match. BUG-038/045: hero 8.92 after the held save, "No verified run yet" after deleting, Trap tab "Your best (8.92s)" / no YOU point. BUG-047: "—". |
 
 New shots: `38-b027-collapsed-4-more-ranked-seed17-375` · `39-b027-keyboard-focus-ring-seed17-375` · `40-b027-expanded-show-less-seed17-375` · `41-b027-expanded-scrolled-to-end-seed17-375` · `42-b027-held-you-under-not-ranked-seed17-375` · `43-b027-collapsed-3-more-ranked-demo-375` · `44-b027-expanded-seed17-1280`. (The white box at the bottom of some shots is the QA probe output, not the app.)
+
+
+---
+
+# P1-20 · P1-19 · R-MR1 · platform branch (2026-11-30, Sofia)
+
+Final tips tested: **`feat/visual-v4` @ `5464a7f`** (launch, 78 tests) and **`feat/platform-registry` @ `63f0d9b`** (platform, 113 tests). Both are local, not pushed, and both worktrees are clean at those SHAs.
+
+## Verdict
+- **Launch branch `5464a7f`: PASS.** P1-20 and P1-19 meet their ACs (including Theo's). No regression in BUG-007/008/022/027/038/045/047/048. Two new P2s are open; neither is in these items' scope and neither blocks the push:
+  - **BUG-051:** the Garage build map prints raw variant ids.
+  - **BUG-052:** sub-lines still clip at 375 next to tag chips.
+- **Platform branch `63f0d9b`: PASS.**
+  - 113/113 tests pass.
+  - Page text vs the launch tip differs only in the D-4 About line and the full-system cat-back's 9 → 8 options. That includes its sheet no longer listing Milltek Resonated.
+  - The R-MR1 saved-build spot check passes.
+  - A1–A10 review: 6 strong, 4 weak or partial (A4, A5, A6, A9). Details below; none of them is a code defect.
+
+## Method
+- **Pinned exports.** Jun committed into the launch worktree while my first run was live: vite hot-reloaded `catalog.js` mid-pass, and the demo Parts rows changed under me. So every result here comes from a `git archive` export of an exact SHA, served through the same demo stubs:
+  - exports: `qa/harness/snap/<sha>/src`
+  - config: `vite.qa.snap.config.mjs`, with `QA_SNAP`, `QA_SEED=seed17|mr1a|mr1b` and `QA_PORT`
+  - R-MR1 saved builds: `seedMR1a.js`, `seedMR1b.js`
+- **Browser runs.** Headless Chrome over CDP at 375/320/280 (DPR 2, mobile) and 1280. Enter and Space are sent as real key events.
+- **Walks.** The page-text walk and the sub-line walk are my own scripts, under my own filenames (`sofia-*`) in my session scratchpad.
+- **Intermediate SHAs.** I also ran `2c16ce4`, `b188774` and `47f97d5`. I'm reporting only the tips, as briefed; `5094245` and `175a672` are red alone and were never tested.
+
+## P1-20 (MP-3 → A): PASS
+| Check | Result | Evidence |
+|---|---|---|
+| (1) Whole-board ranks under every filter | **PASS** | seed17: OEM turbo **05 Maroney, 06 Jarnet, 07 Fdot**, YOU 08; Big single 01–03 + "1 MORE RANKED" (Otis **04**), YOU 08. Demo: OEM turbo **06 Maroney**, YOU 07; Big single 01–03 + "2 MORE RANKED" (04 Otis, 05 Jones), YOU 07. The YOU row's gap is quoted by whole-board rank ("3.88s TO #6" under OEM turbo on the demo; it was "#1" on `d35411e`). Shots 45, 48. |
+| (2) "All" unchanged | **PASS** | Page-text walk `5464a7f` vs `d35411e`: the "All" board text is identical. Every diff line is a P1-19 sub-line, a filtered-view rank, or the result line. |
+| (3) Held / unchecked status unchanged by filters | **PASS** | OEM turbo: Calin is still unchecked; Big single: Hickey is still held, and Clayton/Emm/Trombley/Jones are still unchecked. No row changes group. |
+| (4) N MORE RANKED counts the filtered list | **PASS** | seed17: 4 (All), 1 (Big single), none (OEM turbo). Demo: 3, 2, none. The button never sits below an unranked row. |
+| (5) Result line | **PASS** | "3 OF 7 RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD", in `aria-live="polite"`. Empty and 0px tall on Full weight. |
+| Theo: line breaks | **PASS** | Measured per character on the live element, plus the exact App.jsx construction for N = 1, 6, 7, 12, 100, 120. **375:** one line for N < 10; for N ≥ 10 it breaks only after "·" ("10 OF 12 RANKED RUNS · / RANKS ARE FOR THE WHOLE BOARD"). **320 and 280:** always that single break. **N = 1:** "1 OF 1 RANKED RUN". No overflow at any width. Shots 46, 47. |
+| (7) Profile = board | **PASS** | Profile #8 (seed17) / #7 (demo) = YOU row on every filter. |
+| axe / overflow / height / console | **PASS** | axe 0 at all four widths on both data sets. `scrollWidth` = viewport; `scrollHeight` = 812 / 900. 0 console errors. |
+
+## P1-19 (Parts sub-lines): PASS
+- **Walk.** Every slot × every variant (plus none) × default / fuel-inert / needs 1, 2, 3, 4, 6 slots × run% {none, 7, 44, 100} × installed × enabler gates/supports × gain {5, 38, 243, 1200} × 3 targets: 8,056 lines (launch), 8,003 (platform).
+  - Result on both branches: **0 over 34 chars, 0 slot/variant-id tokens, 0 "NOS", 0 same-name pairs within a slot.** Identical lines are allowed only on nameless enabler/needs lines, as ruled.
+  - Stricter than Jun's test: my tokeniser splits on every non-word character, so `(ds1)` or `akra_slip,` would be caught. Words that are part of the variant's own visible name (e.g. "Peloquin", "PS4S") are allowed.
+- **Needs cap.** With ≥ 3 missing slots, the longest lines are "needs stage 2 + custom map + spark" (34) and "needs stage 2 + 3 more" (22).
+- **Names.**
+  - Spark plugs: NGK 0.028" / 0.026" / 0.024" / HR9 0.022", Brisk ER12S / ER10S, Denso.
+  - Fuel lines: R/E -6AN / -8AN / -10AN.
+  - Engine oil: Motul X-cess / X-clean / X-power.
+  - Enablers: "DS1 · gates turbo +243", "TGK 60mm · supports turbo +243".
+  - Catalog: Garrett G40-1150 and G45-1500 present; 0 "NOS".
+  - X-power buy link: `https://www.amazon.com/s?k=Motul+8100+X-power+10W-60`.
+- **Installed fallback.** "Installed" when there's no catalog variant (unit-tested; not reachable in the UI because `slotVariantId` always resolves). 4 single-option slots return "" with no variant (unreachable for the same reason).
+- **UI at 375 / 320.** The rendered lines match the walk and the document never scrolls sideways. But **10 / 23 of 32 lines clip with an ellipsis** when a tag chip shares the row → **BUG-052** (shots 49, 51). The AC is met; the visible text still loses the "+N" or "needs X" tail on those rows.
+- **Not covered by P1-19:** the Garage build map still prints raw ids → **BUG-051** (shot 52).
+
+## Platform branch `63f0d9b`
+- **Tests:** 113/113. Build OK. Lint 6 (baseline).
+- **Page text vs launch `5464a7f`: PASS.** Same 13 views on both: Garage, Parts installed + wishlist, the catback and catback_full sheets, Times (runs / trap / board / expanded / OEM / Big), Builds, Profile, Setup. The only diffs:
+  - "Akrapovič · 9 options" → "8 options" (5 places)
+  - the full-system sheet header "9 → 8 options", with its Milltek Resonated card gone
+  - About: "Platform: C7 / C7.5 (2013–2018) · S6 · S7 · RS6 · RS7" → "Platform: 4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8"
+
+  Nothing else changed.
+- **R-MR1 spot check: PASS.**
+  - Case A, saved `{catback_full:"milltek_res"}` with catback empty: Parts shows Cat-back exhaust "Milltek Resonated · installed" and Cat-back · full system not installed ("Akrapovič · 8 options"). The catback sheet compares swaps against "your Resonated". Est. WHP is 568, the same as the launch branch with that pair still in `catback_full`. Shot 53.
+  - Case B, `{catback:"awe_cb", catback_full:"milltek_res"}`: Cat-back exhaust = AWE Touring Edition, full system not installed, no blank part, WHP 569 (the plain demo). Shot 54.
+  - axe 0 and 0 console errors in both cases.
+- **Regression (platform):** BUG-048 sweep, 28 states, all 812.
+
+## A1–A10 review (`src/platforms/platforms.test.js`, unchanged from `1260105` to `63f0d9b`) against plan §2.3
+
+| Case | Verdict | Why |
+|---|---|---|
+| A1 (R-S3b) | **Strong** | Matches the reworded case exactly:<br>• asserts RWD vs pooled offsets ≥ 0.15 s apart (≈0.5)<br>• run at RWD + 0.35: Δ to RWD 0.35 ≤ 0.6, Δ to pooled ≈ 0.84 > 0.6, on the side away from pooled<br>• not held on RWD, held on pooled<br>• the at-median control is not held either way<br>One caveat: "pooled-only code" is simulated by overriding `offset: POOLED` on the new code. A3 shows the override and the pooled-only path agree, so it's acceptable. |
+| A2 | **Strong** | RWD − 0.70 passes pooled and is held on the RWD offset. |
+| A3 | **Strong** | 3 RWD rows → `used:false`, `reason:"thin"`. Whole verdicts `deepEqual` the pooled-only offset across 6 deltas. |
+| A4 | **Weak / partial** | Proves the lib takes drivetrain from `car_snapshot`, not `ctx.modelId`, but only for a **trap-checked** run, where `modelId` never enters the verdict. A no-trap run (model basis) depends on `modelId` and `installedMap`, so in the app it *would* be re-judged after a re-save (BUG-011 is open, and `car_snapshot` isn't persisted until P0-04). Add a no-trap variant, and record A4 as lib-only until P0-04. |
+| A5 | **Strong, one gap** | Held set and whole-board rank numbers asserted under drivetrain, chassis and class filters via `filterBoard`, with visible gaps. **Missing: a `trans` filter** (the case lists drivetrain, trans, chassis, class; the fixture has no trans field). |
+| A6 | **Partial** | The two fakes (−1.5 / −1.6 s) are so far out that the pooled pass excludes them, so the test only shows gross fakes can't poison the group. It doesn't test the realistic case: fakes **inside** the pooled band but outside RWD (e.g. 2–4 "RWD" rows at the xDrive offset −0.30) dragging the RWD median toward pooled. Its two offset asserts are redundant (the second implies the first). |
+| A6 guard (R-S3a) | **Strong** | All four "far" rows (+0.40–0.45) would be held under pooled. A guard applied *after* that exclusion would report `thin`, so asserting `reason:"guard"` plus `flagged:["rwd"]` really pins R-S3a's raw-median placement. |
+| A7 | **Strong** | Unmapped car, a model with no drivetrain, and a run with no snapshot all give null → pooled; verdict equals pooled. Also covers R-S3c (1) (user runs never use the `car` string) and (3) (unmatched → null). **R-S3c (2)** (split-platform `carTokens` map only single-drivetrain tokens) isn't written; it's deferred by ruling until the first split platform's tokens exist. |
+| A8 | **Adequate** | The run's `expected` = fixture curve + fixture xDrive offset, ≠ the 4.0T curve + 4.0T offset. The "never with 4.0T calibration" half only checks that the two platforms' C values differ, not that this run's estimate used the fixture's C. Minor. |
+| A9 | **Weak (half vacuous)** | The C-threshold half is strong (4 rows → board C, 5 → RWD C = 1300, the 4.0T never gets one) and so is the ET half (p50 equal, ET = C / trap per C). But "held set and ranks identical in both" compares `rankBoard(board, judge)` with itself: the RWD-C time model is never passed to it, so `deepEqual(after, before)` cannot fail. It should compare the 4-row and 5-row boards' held/rank results, or show the judge takes no C input. |
+| A10 | **Strong** | I checked it independently on the launch code (`2c16ce4` `LEADERBOARD` + its own `rankBoard`): offset −0.322 (n = 8), held [Skip Hickey], same order shape → hash **303def2fcea055fb**, equal to A10's pin. The 480-point grid hash I can't recompute outside the platform API; it's Jun's pin from `d35411e`. |
+
+Fix the weak ones (A4 no-trap variant, A5 trans filter, A6 in-band poisoning, A9 real comparison) before the S58 cases A1–A10 are run on real rows (K4, phase 3 gate). None blocks this push.
+
+## Regression on the launch tip `5464a7f` (375)
+- BUG-048: 28 states, `scrollHeight` 812, nav fixed.
+- BUG-038 / 045: hero 8.92 after a held 4.30 save; "No verified run yet"; held detail "You (held)"; Trap tab "Your best (8.92s)" / no YOU point.
+- BUG-047: "—".
+- BUG-007 / 008 / 022: SHEET / SHEET · UNCHECKED / ▲ HELD, 0 green on board and Builds cards, Builds `#1–#7` on SHEET cards only, tooltips `#1–#7` + HELD.
+- BUG-027: button above every unranked row.
+- axe 0 and 0 console errors throughout.
+- Tests 78/78, build OK, lint 6 (baseline).
+
+New shots:
+- `45-p120-oem-whole-board-ranks-seed17-375`
+- `46-p120-result-line-wraps-after-dot-seed17-320`
+- `47-p120-result-line-wraps-after-dot-seed17-280`
+- `48-p120-oem-demo-1280`
+- `49-bug052-sub-lines-clipped-by-tag-chips-375`
+- `50-p119-parts-installed-names-375`
+- `51-p119-parts-320`
+- `52-bug051-garage-build-map-raw-ids-375`
+- `53-rmr1-catback-full-milltek-loads-under-catback-375`
+- `54-rmr1-catback-taken-duplicate-dropped-375`

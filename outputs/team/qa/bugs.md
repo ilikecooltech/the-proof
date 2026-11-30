@@ -58,6 +58,8 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-048 | P2 | Layout 375px | The Builds held chip `sr-only` escapes the scroll container: the document grows to 2768px, and the bottom nav can scroll up mid-screen (Garage has the same pre-existing pattern, 1508px) | **Fixed** @ `9f02ab7` (verified 2026-11-30; Garage and planner fixed too) |
 | BUG-049 | P3 | Layout 375px | Builds leaderboard cards with `SHEET · UNCHECKED`: the wider chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge | **Fixed** @ `6ccb7fb` (as a side effect: unchecked cards lost "#N"; verified 2026-11-30) |
 | BUG-050 | P3 | Evidence labels (visual v4) | Builds "From the leaderboard": unchecked and held cards keep the time in white `--text-hi`, while the board greys the same times (`--text-2` unchecked, `--text-3` held) | Open (`6ccb7fb`) |
+| BUG-051 | P2 | Copy / launch polish | Garage build map prints raw variant ids under every row ("awe_cai · installed", "ds1_srm · 43% of builds", "walbro_flex · E85 Injector Kit · …"): the P1-19 defect on the first screen, which P1-19's ACs (Parts rows only) don't cover | Open (pre-existing on `d35411e`; unchanged at `5464a7f` / `63f0d9b`) |
+| BUG-052 | P2 | Layout 375px | Parts sub-lines fit the 34-char budget but still clip at 375 when the row has a tag chip: 10 of 32 rows end in "…", losing the gain or the prerequisite ("TGK 60mm · supports tur…", "44% run this · needs HPF…"); 23 of 32 at 320 | Open (budget pre-existing; found on `2c16ce4`, still at `5464a7f`) |
 
 ---
 
@@ -340,3 +342,26 @@ Builds → "From the leaderboard": on Clayton / Adam Emm / Trombley the 130px ch
 - **Regression:** BUG-007/008/022/038/045/047/048 all still pass.
 
 Shots 38-44.
+
+### BUG-051 · P2 · Garage build map shows raw variant ids
+**Steps (repro, 375, demo seed, `5464a7f` and `63f0d9b`):** open the app (Garage), scroll to the build map.
+**Actual:** all 18 rows' sub-lines start with a catalog id: `awe_cai · installed`, `arm_dp · installed`, `apr_s2 · installed`, `ngk_s2_tight · installed`, `034_resx · installed`, `walbro_flex · E85 Injector Kit · clears fuel sys ▲`, `ds1_srm · 43% of builds`, `ts1 · 49% of builds`, `etspec_tcu · 27% of builds`, … (shot `52-bug051-garage-build-map-raw-ids-375`). With the R-MR1 case-A build it reads `milltek_res · installed`.
+**Expected:** the same naming rule P1-19 gave the Parts rows (`partsSubLine` / `namesOf`): "AWE AirGate Intake · installed", "DS1 · 43% of builds".
+**Why P2:** Garage is the home screen, so this is the most-seen place for the "code id reads as unfinished" problem P1-19 fixed on Parts. It's pre-existing and outside P1-19's ACs (Parts row sub-lines only), so it doesn't block either branch. I'd fix it before launch.
+
+### BUG-052 · P2 · Parts sub-lines still clip at 375 when a tag chip shares the row
+**Steps (repro, 375, demo seed, `5464a7f`):** Parts → All, scroll the list.
+**Actual:** every sub-line is ≤ 34 chars (Theo's AC, verified over 8,056 generated lines). But the rendered text column is narrower than 34 chars whenever the row carries a tag chip (TURBO MUST, CONTACT PATCH, HANDLING, LEADERBOARD…) or a long metric. So 10 of 32 visible sub-lines end in an ellipsis at 375, and 23 of 32 at 320. Lost text includes the gain and the prerequisite, which are the reason the line exists:
+- "TGK 60mm · supports turbo +243" shows as "TGK 60mm · supports tur…"
+- "44% run this · needs HPFP" shows as "44% run this · needs HPF…"
+- "19% run this · needs turbo" shows as "19% run this · needs…"
+- "Michelin PS4S · installed" shows as "Michelin PS4S · instal…"
+
+Shot `49-bug052-sub-lines-clipped-by-tag-chips-375`.
+**Expected:** the meaningful tail (needs X / +N / installed) is never what gets cut. Options: a smaller budget when a tag is present, drop the tag chip at 375, or let the sub-line take a second line.
+**Note:** the "needs …" clipping predates P1-19 (`d35411e`). The enabler lines got longer when names were added, but Jun's 58e5387 shortened the enabler names, so the regression part is small. This isn't a P1-19 AC failure.
+
+## P1-19 / P1-20 / R-MR1 pass (2026-11-30, Sofia, final tips `feat/visual-v4` @ `5464a7f`, `feat/platform-registry` @ `63f0d9b`)
+- **P1-20: PASS** (both data sets, 375/320/280/1280). Filters show whole-board ranks with gaps: OEM turbo 05/06/07 (seed17), 06 (demo); Big single 01–03 + "N MORE RANKED". The result line reads "3 OF 7 RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD" (`aria-live="polite"`) and is empty, zero-height, on Full weight. Held/unchecked status is the same under every filter. YOU row = whole-board place = Profile (#8 seed17, #7 demo). Line breaks (measured per character): one line at 375 for N < 10; for N ≥ 10, at 320 and at 280 the only break is after "·"; "1 OF 1 RANKED RUN" at N = 1. No overflow anywhere.
+- **P1-19: PASS on Theo's ACs.** My own walk (8,056 lines on launch, 8,003 on platform; every slot × variant × default/inert/needs 1–6/installed/enabler × 4 gains × 3 targets) found 0 lines over 34, 0 id tokens, 0 "NOS", 0 same-name pairs within a slot (nameless enabler/needs lines excluded, as ruled). Needs ≥ 3 caps as "needs stage 2 + 3 more". Samples: NGK 0.028"/0.026"/0.024"/HR9 0.022", Brisk ER10S/ER12S, R/E -6AN/-8AN/-10AN, Motul X-cess/X-clean/X-power, "DS1 · gates turbo +243", "TGK 60mm · supports turbo +243", Garrett G40-1150/G45-1500, X-power buy link `amazon.com/s?k=Motul+8100+X-power+10W-60`. Open alongside, non-blocking: BUG-051 and BUG-052.
+- **R-MR1: PASS.** A build saved `{catback_full:"milltek_res"}` (no catback) loads with Cat-back exhaust = "Milltek Resonated · installed", the full-system slot not installed, and the catback sheet compares against "your Resonated". `{catback:"awe_cb", catback_full:"milltek_res"}` loads as AWE Touring Edition with the duplicate dropped, no blank part, est. WHP the same as the plain demo (569). Shots 53, 54.
