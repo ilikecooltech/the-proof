@@ -7,10 +7,11 @@ import { fileURLToPath } from "node:url";
 import { MODELS, LEADERBOARD, timeForTrap } from "./boardData.js";
 import { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } from "./units.js";
 import { SLOTS, buildCrankTotal } from "./catalog.js";
+import { fitCalibration } from "./calibration.js";
 import { trapOffset, judgeTime } from "./integrity.js";
 import {
   likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, inShownRange,
-  partGain, gainText, resolveCalibration,
+  partGain, gainText, resolveCalibration, hasAnchor,
   FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
 } from "./timeModel.js";
 
@@ -56,6 +57,8 @@ const at = (modelId, crankTotal, board = LEADERBOARD, offset = OFFSET) =>
   likelyTimes({ modelId, crankTotal, offset, board });
 const variants = SLOTS.flatMap(s => s.variants.map(v => ({ slot: s.id, v })));
 const GRID = Array.from({ length: 1001 }, (_, i) => 300 + i);
+// Models with a sourced stock 60-130 (the 2.0T/3.0T rows have none, P1-11 S2).
+const ANCHORED = MODELS.filter(hasAnchor);
 
 test("the calibration in use is the fitted one", () => {
   assert.equal(CALIBRATION.n, 6);
@@ -67,14 +70,14 @@ test("the calibration in use is the fitted one", () => {
 });
 
 test("stock times are unchanged (±0.01 s) for every model", () => {
-  for (const m of MODELS) {
+  for (const m of ANCHORED) {
     const t = at(m.id, m.hp);
     assert.ok(Math.abs(t.p50 - m.t60130) <= 0.01, `${m.id} ${t.p50}`);
   }
 });
 
 test("monotonic: p25, p50, p75 never increase as whp rises (300 to 1,300, 1 hp steps)", () => {
-  for (const m of MODELS) {
+  for (const m of ANCHORED) {
     let prev = null;
     for (const whp of GRID) {
       const t = likelyTimesAtWhp({ model: m, whp, offset: OFFSET, board: LEADERBOARD });
@@ -98,7 +101,7 @@ test("R2: the hull is never narrower, and only as much wider as the switch force
   const jump = 0.674 * CALIBRATION.sigma * 0.5;
   const MAX_WIDEN = Math.exp(jump) - 1 + 1e-9;
   const NEAR = Math.exp(jump / CALIBRATION.b) - 1;
-  for (const m of MODELS) {
+  for (const m of ANCHORED) {
     const spec = GRID.map(whp => specRangeAtWhp({ model: m, whp, board: LEADERBOARD }));
     // A switch point is a whp where the pointwise wide flag differs from whp − 1.
     const switches = [];
@@ -119,7 +122,7 @@ test("R2: the hull is never narrower, and only as much wider as the switch force
 });
 
 test("R2e: the displayed, rounded range never moves the wrong way as whp rises", () => {
-  for (const m of MODELS) {
+  for (const m of ANCHORED) {
     let prev = null;
     for (const whp of GRID) {
       const r = rangeText(likelyTimesAtWhp({ model: m, whp, offset: OFFSET, board: LEADERBOARD }));
@@ -175,7 +178,7 @@ test("R6a: adding a part to ANY build never lowers crank or whp, or raises p50 (
 });
 
 test("adding any single part to a stock car never lowers whp or raises p50", () => {
-  for (const m of MODELS) {
+  for (const m of ANCHORED) {
     const stock = at(m.id, buildCrankTotal({}, m.id, m.hp));
     for (const { slot, v } of variants) {
       const crank = buildCrankTotal({ [slot]: v.id }, m.id, m.hp);
@@ -257,14 +260,38 @@ test("RS7 projections match the spec's table", () => {
   assert.ok(Math.abs(at("rs7", 1000).et - 9.5) <= 0.1);
 });
 
-test("non-4.0T models are always wide and never show ET", () => {
-  for (const m of MODELS.filter(x => !FOUR_LITRE.has(x.id))) {
+test("S2: the 2.0T/3.0T rows have no anchor, and a null anchor never becomes 0", () => {
+  const none = MODELS.filter(m => !hasAnchor(m)).map(m => m.id).sort();
+  assert.deepEqual(none, ["a6_20t", "a6_30t", "a7_20t", "a7_30t"]);
+  assert.ok(MODELS.some(m => m.id === "a7_20t"), "a7_20t stays in MODELS");
+  for (const id of none) {
+    const m = MODELS.find(x => x.id === id);
+    assert.equal(m.t60130, null);
     for (const crank of [m.hp, m.hp + 150, m.hp + 600]) {
-      const t = at(m.id, crank);
-      assert.equal(t.wide, true);
-      assert.equal(t.et, null);
+      const t = at(id, crank);
+      assert.equal(t.none, true, id);
+      assert.equal(t.whp, toWhp(crank), `${id} whp unchanged`);
+      for (const k of ["p25", "p50", "p75", "et", "trap"]) assert.equal(t[k], undefined, `${id}.${k}`);
+      assert.equal(rangeText(t), null);
+      assert.equal(inShownRange(t, 0), false);
+      assert.equal(p50AtWhp(m, toWhp(crank)), null);
+      // the plausibility check gets no model time, so it can't hold on a phantom 0 s
+      const v = judgeTime({ t60130: 12.0, modelTime: t.p50 ?? null, offset: OFFSET });
+      assert.equal(v.checked, false);
+    }
+    for (const { slot, v } of variants.slice(0, 40)) {
+      const g = partGain({ modelId: id, slotId: slot, variantId: v.id, offset: OFFSET, board: LEADERBOARD });
+      assert.deepEqual(g, { none: true });
     }
   }
+});
+
+test("S2: calibration skips a model with a null anchor", () => {
+  const nulled = MODELS.map(m => (m.id === "rs7" ? { ...m, t60130: null } : m));
+  const f = fitCalibration(LEADERBOARD, nulled);
+  assert.ok(f.rows.every(r => r.modelId !== "rs7"));
+  assert.ok(f.rows.every(r => Number.isFinite(r.Y)));
+  assert.equal(f.n, 5);
 });
 
 test("empty board (Supabase down): wide everywhere, no ET", () => {
@@ -303,7 +330,7 @@ test("R4: a part card's delta is never negative, and under 0.05 s reads \"under 
   // Every variant, on every model, from stock and from a Stage 2 build, fitted
   // or not: the card's delta is ≥ 0.
   const s2 = SLOTS.find(s => s.id === "ecu_s2").variants[0].id;
-  for (const m of MODELS) {
+  for (const m of ANCHORED) {
     for (const map of [{}, { ecu_s2: s2 }]) {
       for (const { slot, v } of variants) {
         for (const fitted of [false, true]) {

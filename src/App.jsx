@@ -3012,7 +3012,15 @@ function VariantCard({
             mismatch in a different column. */}
         <div className="vcstat"><div className="vcstat-label">+EST WTQ</div><div className={`vcstat-val${tq===0?" zero":""}`}>{tq>0?`+${toWhpGain(tq)}`:"—"}</div></div>
       </div>
-      {hp > 0 && gain && (
+      {hp > 0 && gain?.none && (
+        <div className="t-est-row">
+          <div className="t-est-box">
+            <div className="t-est-label">Est. time gain</div>
+            <div className="t-est-val">No sourced stock time yet</div>
+          </div>
+        </div>
+      )}
+      {hp > 0 && gain && !gain.none && (
         // Both deltas are p50 differences from lib/timeModel.js, the same
         // model the Garage shows, so fitting the part moves the Garage by what
         // the card promised. 0.1 s, never hundredths: these are estimates.
@@ -4634,7 +4642,7 @@ export default function TheProof() {
     // P1-10 metric: how often a verified 60-130 lands inside the likely range.
     // "Verified" is the app's own test today (evidence attached, not held).
     // Target 40–60% in range; no PII, only the build's bucket.
-    if (r.type === "60-130" && r.time != null && likely
+    if (r.type === "60-130" && r.time != null && likely && !likely.none
         && runProof(r).proven && !judgeMyRun(r).held) {
       const actual = Number(r.time);
       track("projection_compared", {
@@ -5089,6 +5097,11 @@ Fields to extract:
                 <span className="gh-stat-sfx" aria-hidden="true">est</span>
                 <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
               </div>
+            ) : likely?.none ? (
+              <>
+                <div className="gh-stat-row"><span className="gh-stat-val gh-stat-est">—</span></div>
+                <div className="gh-stat-sub">No sourced stock time yet</div>
+              </>
             ) : (
               <div className="gh-stat-row"><span className="gh-stat-val gh-stat-est">—</span></div>
             )}
@@ -5117,7 +5130,8 @@ Fields to extract:
         {(() => {
           const notes = [
             likely?.wide && !(bestRun60130 && !bestRunVerdict.held) && "Few real runs at this power yet",
-            !bestRun14 && likely && likely.et == null && "1/4 mile: not enough real runs at this power",
+            !bestRun14 && likely?.none && "No sourced stock time yet for this model",
+            !bestRun14 && likely && !likely.none && likely.et == null && "1/4 mile: not enough real runs at this power",
           ].filter(Boolean);
           return notes.length ? <div className="gh-est-note">{notes.join(" · ")}</div> : null;
         })()}
@@ -6546,7 +6560,8 @@ Fields to extract:
           than letting the number change silently for screen-reader users. */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {`Estimated ${toWhp(totalHp)} wheel horsepower. `}
-        {likelyRange ? `Estimated 60 to 130 between ${likelyRange.lo} and ${likelyRange.hi} seconds.` : ""}
+        {likelyRange ? `Estimated 60 to 130 between ${likelyRange.lo} and ${likelyRange.hi} seconds.`
+          : likely?.none ? "No sourced stock time yet." : ""}
       </div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{likeAnnounce}</div>
 

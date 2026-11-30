@@ -62,7 +62,8 @@ export function fitCalibration(board, models) {
     const t = num(r.t60130), mph = num(r.mph);
     const id = modelIdForCar(r.car);
     const m = id && byId.get(id);
-    if (t === null || mph === null || !m || !C) return;
+    // A model with no sourced anchor (t60130 null, P1-11 S2) can't calibrate.
+    if (t === null || mph === null || !m || !C || num(m.t60130) === null || num(m.et) === null) return;
     const trap0 = C / m.et;
     rows.push({
       driver: r.driver ?? "", car: r.car, modelId: id, t60130: t, mph,

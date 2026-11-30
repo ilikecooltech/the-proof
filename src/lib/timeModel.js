@@ -61,7 +61,12 @@ const boardTrapTimes = board => (board || [])
   .filter(r => num(r.mph) !== null).map(r => num(r.t60130)).filter(t => t !== null);
 
 /** p50 only, from wheel hp. */
+// A null anchor is "no sourced stock time", never 0 s (the 7235f17 class:
+// Number(null) is 0, and 0 is a finite, impossibly fast time).
+export const hasAnchor = model => typeof model?.t60130 === "number" && model.t60130 > 0;
+
 export function p50AtWhp(model, whp, cal = CALIBRATION) {
+  if (!hasAnchor(model)) return null;
   const whp0 = toWhp(model.hp);
   if (!(whp > 0) || !(whp0 > 0)) return null;
   return model.t60130 * Math.pow(whp0 / whp, cal.b);
@@ -120,6 +125,8 @@ function hull(model, whp, times, cal) {
  */
 export function likelyTimesAtWhp({ model, whp, offset = 0, board = [], calibration = CALIBRATION }) {
   if (!model) return null;
+  // No sourced stock time (P1-11 S2): whp only. No p50, no range, no ET.
+  if (!hasAnchor(model)) return { none: true, whp, whp0: toWhp(model.hp) };
   const h = hull(model, whp, boardTimes(board), calibration);
   if (!h) return null;
 
@@ -165,6 +172,7 @@ export function partGain({ modelId, map = {}, slotId, variantId, offset = 0, boa
   const at = m => likelyTimes({ modelId, crankTotal: buildCrankTotal(m, modelId, model.hp), offset, board, calibration });
   const a = at(before), b = at({ ...before, [slotId]: variantId });
   if (!a || !b) return null;
+  if (a.none || b.none) return { none: true };
   return {
     t60130: Math.max(0, a.p50 - b.p50),
     // Hidden when either end has no ET estimate (spec §2 Output).
@@ -183,7 +191,7 @@ export function gainText(d) {
 const tenth = x => Math.round(x * 10) / 10;
 /** {lo, hi, text} at 0.1 s; never collapses to a single value. */
 export function rangeText(t) {
-  if (!t) return null;
+  if (!t || t.none) return null;
   let lo = tenth(t.p25), hi = tenth(t.p75);
   if (lo === hi) { lo = tenth(lo - 0.1); hi = tenth(hi + 0.1); }
   return { lo: lo.toFixed(1), hi: hi.toFixed(1), text: `${lo.toFixed(1)}–${hi.toFixed(1)}` };
