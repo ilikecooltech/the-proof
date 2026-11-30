@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { catalogFor } from "./catalog.js";
 import { getPlatform } from "../platforms/index.js";
-import { buildMapSubLine, SUB_LINE_MAX } from "./partsRow.js";
+import { buildMapSubLine, buildMapSubLines, SUB_LINE_MAX } from "./partsRow.js";
 import { shortSlotName } from "./stages.js";
 
 const P = getPlatform("audi-40t");
@@ -42,7 +42,10 @@ test("BUG-051: no build-map line in any state prints a slot or variant id, or ru
   let n = 0;
   for (const [slot, kind, line] of everyLine()) {
     n++;
-    assert.ok(line.length > 0 && line.length <= SUB_LINE_MAX, `${slot.id}/${kind}: "${line}" (${line.length})`);
+    // Planner lines wrap after the "·" (BUG-055), so each segment fits 34;
+    // every other map line fits 34 whole.
+    const pieces = kind === "plan" ? line.split(" · ") : [line];
+    assert.ok(line.length > 0 && pieces.every(p => p.length <= SUB_LINE_MAX), `${slot.id}/${kind}: "${line}" (${line.length})`);
     for (const t of tokens(line)) {
       assert.ok(!VARIANT_IDS.has(t), `${slot.id}/${kind}: "${line}" prints variant id ${t}`);
       assert.ok(!SLOT_IDS.has(t) || SHORT_WORDS.has(t), `${slot.id}/${kind}: "${line}" prints slot id ${t}`);
@@ -76,7 +79,7 @@ test("BUG-051: every Planner map line, for any slot of the catalog, names its pa
     for (const tail of PLAN_TAILS) {
       const line = buildMapSubLine(slot, { kind: "plan", variantId, tail }, deps);
       n++;
-      assert.ok(line.length > 0 && line.length <= SUB_LINE_MAX, `${slot.id}: "${line}"`);
+      assert.ok(line.length > 0 && line.split(" · ").every(p => p.length <= SUB_LINE_MAX), `${slot.id}: "${line}"`);
       // A known part is always named; the reason may give way to the name.
       if (getVariantById(slot.id, variantId)) assert.notEqual(line, tail, `${slot.id}/${variantId}: lost its name`);
       for (const t of tokens(line)) {
@@ -87,9 +90,9 @@ test("BUG-051: every Planner map line, for any slot of the catalog, names its pa
   }
   assert.ok(n > 300, `walked ${n}`);
   const line = (slotId, variantId, tail) => buildMapSubLine(getSlotById(slotId), { kind: "plan", variantId, tail }, deps);
-  // Too long with any name plus the reason: the name stays (the longest that
-  // fits alone) and the row's ORPH marker says why.
-  assert.equal(line("turbo_upgrade", "ts1", "replaced at the goal"), "Turbosmart TS1 Hybrid");
+  // BUG-055: the reason is kept; the line wraps after the "·" if it must.
+  assert.equal(line("turbo_upgrade", "ts1", "replaced at the goal"), "Turbosmart TS1 Hybrid · replaced at the goal");
+  assert.equal(line("downpipe", "arm_dp", "survives end-state"), "ARM Motorsports Catless Race DP · survives end-state");
   assert.equal(line("ecu_custom", "ds1_srm", "survives end-state"), "DS1 · survives end-state");
   assert.equal(line("ecu_custom", "ds1_srm", "buy once, at the goal"), "DS1 · buy once, at the goal");
   assert.equal(line("cai", undefined, "survives end-state"), "survives end-state");
@@ -101,4 +104,21 @@ test("BUG-051: the Planner screen reads its map lines from buildMapSubLine", () 
   assert.ok(pl.includes('buildMapSubLines(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }'));
   assert.ok(pl.includes('{ kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }'));
   assert.ok(!/\{r\.varId\} ·|variant\?\.id \|\| nextRec\.slot\} ·/.test(pl), "no raw id left in the Planner map");
+});
+
+test("BUG-055: Planner candidates keep the reason with a shorter name before dropping it", () => {
+  const lines = (slotId, variantId, tail) => buildMapSubLines(getSlotById(slotId), { kind: "plan", variantId, tail }, deps);
+  const ts1 = getVariantById("turbo_upgrade", "ts1");
+  assert.deepEqual(lines("turbo_upgrade", "ts1", "replaced at the goal"), [
+    `${ts1.brand} ${ts1.label} · replaced at the goal`, `${ts1.short} · replaced at the goal`,
+    `${ts1.brand} ${ts1.label}`, ts1.short, "replaced at the goal",
+  ]);
+  // Every Planner list: all "{name} · {reason}" lines come before any name-only
+  // line, and the reason alone is last.
+  for (const slot of SLOTS) for (const v of slot.variants) for (const tail of PLAN_TAILS) {
+    const l = buildMapSubLines(slot, { kind: "plan", variantId: v.id, tail }, deps);
+    const firstBare = l.findIndex(x => !x.endsWith(` · ${tail}`));
+    assert.ok(l.slice(firstBare).every(x => !x.endsWith(` · ${tail}`)), `${v.id}: ${l.join(" | ")}`);
+    assert.equal(l.at(-1), tail);
+  }
 });

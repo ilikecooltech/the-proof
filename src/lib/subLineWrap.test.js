@@ -32,7 +32,8 @@ test("BUG-053: alternatives start with today's line and only ever shorten the na
     // Each fallback's name is shorter than the one before it.
     const nameLen = l => Math.max(0, ...namesOf(slot, v.id, getVariantById).filter(n => l.startsWith(n)).map(n => n.length));
     for (let i = 1; i < pl.length; i++) assert.ok(nameLen(pl[i]) < nameLen(pl[i - 1]) || nameLen(pl[i]) === 0, `${v.id}: ${pl.join(" | ")}`);
-    for (const st of [{ kind: "inst" }, { kind: "open", pct: 30 }, { kind: "plan", tail: "survives end-state" }]) {
+    // (Planner lines have their own order, BUG-055: see buildMap.test.js.)
+    for (const st of [{ kind: "inst" }, { kind: "open", pct: 30 }]) {
       const bl = buildMapSubLines(slot, { ...st, variantId: v.id }, { getVariantById });
       assert.equal(bl[0], buildMapSubLine(slot, { ...st, variantId: v.id }, { getVariantById }));
       for (let i = 1; i < bl.length; i++) assert.ok(nameLen(bl[i]) < nameLen(bl[i - 1]) || nameLen(bl[i]) === 0, `${v.id}/${st.kind}: ${bl.join(" | ")}`);

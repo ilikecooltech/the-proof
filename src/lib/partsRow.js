@@ -127,8 +127,9 @@ function partsLine(slot, { installed, enabler, missing, runPct, fuelInert }, { g
 //   open       "{name} · {pct}% of builds" for the path's popular pick,
 //              else "{pct}% of builds"
 //   plan       the Planner map: "{name} · {tail}" ("survives end-state",
-//              "replaced at the goal", "buy once, at the goal"), else "{name}"
-//              (the row's KEEPS / ORPH marker carries the reason), else "{tail}"
+//              "replaced at the goal", "buy once, at the goal") with the
+//              longest name whose segment fits, then the name alone, then
+//              "{tail}" (BUG-055: see planLines)
 
 /**
  * @param slot   the catalog slot
@@ -141,7 +142,29 @@ export function buildMapSubLine(slot, state, deps) {
 
 /** buildMapSubLine with ever shorter names, as partsSubLines (BUG-053). */
 export function buildMapSubLines(slot, state, deps) {
-  return alternatives(namesOf(slot, state.variantId, deps.getVariantById), names => buildMapLine(state, names));
+  const names = namesOf(slot, state.variantId, deps.getVariantById);
+  if (state.kind === "plan") return planLines(names, state.tail);
+  return alternatives(names, n => buildMapLine(state, n));
+}
+
+/**
+ * Planner rows (BUG-055): keep the reason with a shorter name before dropping
+ * the reason. Order: {full} · {reason}, {short} · {reason}, {brand} · {reason},
+ * then {full}, {short}, {brand} alone, then the reason alone.
+ *
+ * Unlike the Parts rows these lines aren't held to SUB_LINE_MAX as a whole:
+ * SubLine wraps them after the "·", so the reason goes to a second line rather
+ * than being dropped. Each segment still fits SUB_LINE_MAX, and SubLine shows
+ * the first line whose segments fit the measured column.
+ */
+function planLines(names, reason) {
+  const out = [];
+  const add = line => { if (line && !out.includes(line)) out.push(line); };
+  const ok = n => n.length <= SUB_LINE_MAX;
+  for (const n of names) if (ok(n) && ok(reason)) add(join([n, reason]));
+  for (const n of names) if (ok(n)) add(n);
+  add(reason);
+  return out;
 }
 
 function buildMapLine({ kind, pct, clears, tail: planTail }, names) {
