@@ -18,6 +18,17 @@ html {
   color-scheme: dark;
 }
 
+/* Form controls don't inherit the page font by default, so any button without
+   its own font-family fell back to the browser default (Arial on Windows):
+   the "Your goal" card, Profile rows, the build map's × button. Class rules
+   in App.jsx that set a font are more specific and still win. */
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 body {
   margin: 0;
   background: #0a0a0c;
