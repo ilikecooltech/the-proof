@@ -209,3 +209,26 @@ Method: the same headless-Chrome harness (`qa/harness/visual-v4/`, port 5182, de
 **Code note:** the worktree has an untracked `outputs/team/` directory (not mine, not in the commits). Tracked files are clean at `6ccb7fb`.
 
 New shots: `30-b008-board-sheet-chips-seed17-375` · `31-b007-board-unchecked-group-seed17-375` · `32-b007-board-held-notime-you-source-seed17-375` · `33-b008-board-seed17-1280` · `34-b008-builds-sheet-cards-seed17-375` · `35-b007-builds-unchecked-held-cards-seed17-375` · `36-b007-board-demo-375` · `37-b007-builds-demo-375`.
+
+---
+
+# BUG-027 RE-TEST at `d35411e` (2026-11-30, Sofia, 1 commit on `6ccb7fb`, tracked files clean, 66 tests)
+
+## Verdict: **PASS.** "N MORE" belongs to the ranked list. It's a real toggle and it never sits below an unranked row. No regressions and no new bugs.
+
+Method: the same two harnesses (5182 demo board, 5183 17-row live seed) at 375×812 and 1280×900. The driver now sends real Enter/Space key events (CDP `keyDown` with text), so the keyboard toggle is tested natively.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Order, collapsed (seed17) | **PASS** | 01 Level · 02 Romero · 03 FE · **[4 MORE RANKED]** · YOU 08 · NOT RANKED: Clayton, Emm, Trombley, Jones, Calin, Hickey (held) · NO 60–130 TIME: Menon, Kasaraneni, Cao, Arendt · source · CTA. Shot 38. |
+| Order, expanded (seed17) | **PASS** | 01–03, then 04 Otis 4.96, 05 Maroney 5.04, 06 Jarnet 6.38, 07 Fdot 8.22, then **[SHOW LESS]**, then YOU 08, then the same unranked groups. Shots 40, 41, 44 (1280). |
+| Demo | **PASS** | "3 MORE RANKED" → 04 Otis, 05 Jones, 06 Maroney; YOU 07. Big single "2 MORE RANKED" (Otis, Jones), YOU 06. OEM turbo: no button (1 ranked + YOU 02). Shot 43. |
+| Filters | **PASS** | seed17: Big single "1 MORE RANKED" (Otis #4), YOU 05; OEM turbo 3 ranked, no button, Calin under NOT RANKED, YOU 04. A filter change while expanded collapses the list, and so does going back to Full weight. |
+| Button never below an unranked row | **PASS** | Index check on 14 orderings (both data sets: collapsed, expanded, after Space, each filter, after a held save). Button index is always less than the first unchecked/held/no-time row. |
+| Keyboard + focus + SR | **PASS** | Tab from the last filter through 3 ranked rows lands on the button. Focus ring `:focus-visible` solid 2px #FFF, offset 2px (shot 39). Enter → "SHOW LESS", `aria-expanded=true`, focus stays. Space → collapses. Native `<button>` + `aria-expanded`; AX name "4 MORE RANKED" / "SHOW LESS". 44px tall, label orange `rgb(255,106,22)`. |
+| Your held row | **PASS** | After saving 4.30 s: "YOU · REYNER_S6 4.3 ▲ HELD" sits under NOT RANKED after Skip Hickey. No pinned YOU row and Profile rank "—" (BUG-046, unchanged, still open). Shot 42. |
+| 375 / 1280, BUG-048 | **PASS** | `scrollWidth` = viewport; `scrollHeight` 812 / 900 collapsed, expanded and after scrolling to the end; nav fixed. 28-state BUG-048 sweep on the demo: all 812, `scrollY` 0. |
+| axe · console · tests | **PASS** | axe 0 collapsed, expanded and after the held save, both widths and both data sets. 0 console errors. Tests **66/66**, build OK, lint 6 (baseline). |
+| Regression | **PASS** | BUG-007/008: SHEET / SHEET · UNCHECKED / ▲ HELD chips, 0 green on the board, header lines unchanged. BUG-022: Builds `#1–#7` (seed) / `#1–#6` (demo) on SHEET cards only; tooltips match. BUG-038/045: hero 8.92 after the held save, "No verified run yet" after deleting, Trap tab "Your best (8.92s)" / no YOU point. BUG-047: "—". |
+
+New shots: `38-b027-collapsed-4-more-ranked-seed17-375` · `39-b027-keyboard-focus-ring-seed17-375` · `40-b027-expanded-show-less-seed17-375` · `41-b027-expanded-scrolled-to-end-seed17-375` · `42-b027-held-you-under-not-ranked-seed17-375` · `43-b027-collapsed-3-more-ranked-demo-375` · `44-b027-expanded-seed17-1280`. (The white box at the bottom of some shots is the QA probe output, not the app.)
