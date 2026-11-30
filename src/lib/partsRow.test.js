@@ -120,5 +120,5 @@ test("P1-19: Theo's sample lines", () => {
   assert.equal(line("ecu_custom", "ds1_srm", gates), `DS1 · gates turbo +${toWhpGain(280)}`);
   assert.equal(line("fuel_lines", "10an", { installed: true }), "R/E -10AN · installed");
   assert.equal(line("ecu_s1", "srm_s1", { runPct: 10 }), `SRM · 10% run this · ${getSlotById("ecu_s1").variants.length} options`);
-  assert.equal(line("port_inj_full", "nos_port", { installed: true }), "NOS · installed");
+  assert.equal(line("port_inj_full", "nos_port", { installed: true }), "Nitrous Outlet · installed");
 });
