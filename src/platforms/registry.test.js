@@ -229,9 +229,11 @@ test("ids: slot ids are unique within a platform, and fitment/community refer to
 });
 
 test("4.0T: catalog, fitment, tune gains and community stats are byte-for-byte what shipped at d35411e", () => {
-  // The catalog was 75fa6373f292e141 at d35411e (120 variants). R-MR1 then
-  // removed the one duplicate entry (catback_full's milltek_res), nothing else.
-  assert.equal(hash(p.catalog), "165cd7c15edec5ea");
+  // The catalog was 75fa6373f292e141 at d35411e (120 variants). R-MR1 removed
+  // the one duplicate entry (catback_full's milltek_res): 165cd7c15edec5ea.
+  // P1-19 (Theo) then added `short` names to 38 variants on the launch branch;
+  // this equals feat/visual-v4's catalog minus that duplicate, checked at merge.
+  assert.equal(hash(p.catalog), "ee419349ac8b2164");
   assert.equal(p.catalog.length, 32);
   assert.equal(p.catalog.reduce((n, s) => n + s.variants.length, 0), 119);
   assert.equal(hash(p.variantFit), "2db62bc94ca9ed0f");

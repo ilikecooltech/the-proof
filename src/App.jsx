@@ -6107,7 +6107,10 @@ Fields to extract:
           mounted so the change is announced. */}
       <div className="lb-result" aria-live="polite">
         {lbClass !== "all"
-          ? `${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD`
+          // Theo: the only break is after the "·". Each half keeps its spaces
+          // unbreakable, so a narrow screen never splits "RANKED RUNS" or strands the dot.
+          ? [`${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUN${boardAll.ranked.length === 1 ? "" : "S"}`,
+             "RANKS ARE FOR THE WHOLE BOARD"].map(h => h.replace(/ /g, "\u00a0")).join("\u00a0· ")
           : ""}
       </div>
 
