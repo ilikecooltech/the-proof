@@ -9,7 +9,7 @@ import { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } from "./units.js";
 import { SLOTS, buildCrankTotal } from "./catalog.js";
 import { trapOffset, judgeTime } from "./integrity.js";
 import {
-  likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, resolveCalibration,
+  likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, inShownRange, resolveCalibration,
   FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
 } from "./timeModel.js";
 
@@ -266,6 +266,17 @@ test("ET hidden outside the reference curve", () => {
 test("bad calibration JSON falls back to the compiled-in constants", () => {
   assert.deepEqual(resolveCalibration({ b: "x" }), FALLBACK_CALIBRATION);
   assert.deepEqual(resolveCalibration(null), FALLBACK_CALIBRATION);
+});
+
+test("R3: nearest 0.1, and in_range is judged on the displayed bounds", () => {
+  assert.equal(rangeText({ p25: 4.96, p75: 5.24 }).text, "5.0–5.2");
+  const t = { p25: 4.96, p75: 5.24 };
+  assert.equal(inShownRange(t, 5.0), true);    // exactly at the shown low end
+  assert.equal(inShownRange(t, 5.2), true);    // exactly at the shown high end
+  assert.equal(inShownRange(t, 5.22), false);  // inside raw p75, outside what was shown
+  assert.equal(inShownRange(t, 4.97), false);
+  assert.equal(inShownRange(t, "x"), false);
+  assert.equal(inShownRange(null, 5.1), false);
 });
 
 test("rangeText never collapses to one number", () => {

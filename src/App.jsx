@@ -17,7 +17,7 @@ import {
   TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
   getSlotById, getVariantById, calcTotals, buildCrankTotal, usesBlockBase,
 } from "./lib/catalog.js";
-import { likelyTimes, rangeText } from "./lib/timeModel.js";
+import { likelyTimes, rangeText, inShownRange } from "./lib/timeModel.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -4657,7 +4657,7 @@ export default function TheProof() {
         whp_bucket: Math.floor(likely.whp / 50) * 50,
         p50: +likely.p50.toFixed(2), p25: +likely.p25.toFixed(2), p75: +likely.p75.toFixed(2),
         actual,
-        in_range:   actual >= likely.p25 && actual <= likely.p75,
+        in_range:   inShownRange(likely, actual),   // R3: the displayed bounds; raw p25/p75 above
         wide:       likely.wide,
       });
     }

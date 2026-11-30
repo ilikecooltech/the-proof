@@ -159,3 +159,15 @@ export function rangeText(t) {
   if (lo === hi) { lo = tenth(lo - 0.1); hi = tenth(hi + 0.1); }
   return { lo: lo.toFixed(1), hi: hi.toFixed(1), text: `${lo.toFixed(1)}–${hi.toFixed(1)}` };
 }
+
+/**
+ * Did a run land inside the range the user was SHOWN (ruling R3)? Measured
+ * against the displayed, rounded bounds, endpoints included, so the metric
+ * measures the number on screen rather than the raw P25/P75.
+ */
+export function inShownRange(t, actual) {
+  const r = rangeText(t);
+  const a = Number(actual);
+  if (!r || !Number.isFinite(a)) return false;
+  return a >= Number(r.lo) && a <= Number(r.hi);
+}
