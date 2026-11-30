@@ -12,6 +12,10 @@ import { SHEET_SOURCE, LEADERBOARD } from "./board.js";
 import { MODELS } from "./models.js";
 import { TRAP_TABLE } from "./trapTable.js";
 import { BOARD_CLASSES, classifyRun } from "./classes.js";
+import { SLOTS } from "./catalog.js";
+import { VARIANT_FIT } from "./fit.js";
+import { TUNE_GAINS } from "./tuneGains.js";
+import { MOD_PATH, MOD_PATH_TOTAL } from "./community.js";
 
 export const AUDI_40T = {
   // ── Identity (MP-1 → A: "{Make} {engine} board"; plan §4.3 slugs) ──────────
@@ -24,7 +28,8 @@ export const AUDI_40T = {
   boardName: "Audi 4.0T board",      // MP-1; not rendered until the switcher (MP-2)
   short: "AUDI 4.0T",                // header switcher text and the board heading
   makes: ["Audi"],
-  modelsLine: "S6 · S7 · RS6 · RS7 · A8 · S8",   // picker line 2; not rendered yet
+  modelsLine: "S6 · S7 · RS6 · RS7 · A8 · S8",   // picker line 2 and the About card
+  chassis: "C7, D4",                 // About card (D-4); no years, they differ per model
 
   // ── What the board ranks (design §6) ─────────────────────────────────────
   metric: { primary: "60-130mph", secondary: [] },
@@ -61,8 +66,24 @@ export const AUDI_40T = {
   // Board `car` tokens → model id, for the calibration fit (was lib/calibration.js).
   carTokens: { RS6: "rs6", RS7: "rs7", S6: "s6", S7: "s7", S8: "s8", A8: "a8" },
   // Non-RS blocks are normalised to the S6/S7 stock level once tuning parts are
-  // fitted (was lib/catalog.js NON_RS_4OT / NORMALIZED_4OT_BASE).
-  normalisation: { models: ["s6", "s7", "a8", "s8"], baseHp: 450 },
+  // fitted (was lib/catalog.js NON_RS_4OT / NORMALIZED_4OT_BASE). Tune and turbo
+  // gains on a normalised block are read from the reference model's figures.
+  normalisation: { models: ["s6", "s7", "a8", "s8"], baseHp: 450, refModel: "s6" },
+
+  // ── Parts (slice 2) ─────────────────────────────────────────────────────────
+  // Slot ids are a shared vocabulary across platforms; variant ids must be
+  // globally unique (part_likes, builds.installed_map), and a test holds that.
+  catalog: SLOTS,                    // was lib/catalog.js SLOTS
+  variantFit: VARIANT_FIT,           // was App.jsx VARIANT_FIT
+  tuneGains: TUNE_GAINS,             // was App.jsx TUNE_GAINS
+
+  // ── Community stats (plan §4.2 communityStats; was App.jsx MOD_PATH) ──────
+  // Real 4.0T usage data. A new platform has none, and hides "% run" until it does.
+  communityStats: {
+    total: MOD_PATH_TOTAL,           // "63 logged builds"
+    modPath: MOD_PATH,
+    yearShare: { year: 2016, label: "86% of members" },   // the setup year-pill note
+  },
 
   // ── Vehicle setup options (was App.jsx SETUP_YEARS / SETUP_STAGES / SETUP_FUELS)
   setup: {

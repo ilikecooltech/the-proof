@@ -97,7 +97,7 @@ test("4.0T: moved data is byte-for-byte what boardData.js shipped", () => {
 test("4.0T: loss, normalisation and time-model refs equal the old constants", () => {
   assert.deepEqual(p.drivetrains, [{ id: "awd", label: "AWD" }]);
   assert.deepEqual(p.loss, { awd: { pct: 0.10, fixedHp: 30, basis: "Mustang-dyno basis" } });
-  assert.deepEqual(p.normalisation, { models: ["s6", "s7", "a8", "s8"], baseHp: 450 });
+  assert.deepEqual(p.normalisation, { models: ["s6", "s7", "a8", "s8"], baseHp: 450, refModel: "s6" });
   assert.deepEqual(p.boardModels, ["s6", "s7", "a8", "s8", "rs6", "rs7"]);
   assert.deepEqual(p.carTokens, { RS6: "rs6", RS7: "rs7", S6: "s6", S7: "s7", S8: "s8", A8: "a8" });
   assert.equal(p.defaultModelId, "s7");
@@ -171,4 +171,59 @@ test("App.jsx: the 4.0T copy that moved to tokens is not hard-coded any more", (
     assert.ok(!app.includes(s), s);
   }
   assert.ok(/const PLATFORM\s+= getPlatform\(\);/.test(app), "App reads one current platform");
+});
+
+// ── Slice 2: the catalog, fitment, tune gains and community stats ─────────────
+// Known duplicate, not fixed here: the same Milltek resonated cat-back is listed
+// in both `catback` and `catback_full` under one id. part_likes is keyed by
+// variant id alone, so the two cards share a like count. Renaming it would touch
+// stored builds and likes, so it waits for a ruling (eng/notes.md §9).
+const KNOWN_DUPLICATE_VARIANTS = new Set(["milltek_res"]);
+
+test("ids: variant ids are unique across every platform's catalog (part_likes, installed_map)", () => {
+  const seen = new Map();
+  for (const x of PLATFORMS) for (const s of x.catalog) for (const v of s.variants) {
+    assert.match(v.id, /^[a-z0-9_]+$/, `${x.id}/${s.id}: ${v.id}`);
+    const where = `${x.id}/${s.id}`;
+    if (seen.has(v.id)) {
+      const first = seen.get(v.id);
+      assert.ok(KNOWN_DUPLICATE_VARIANTS.has(v.id) && first.startsWith(`${x.id}/`),
+        `variant id ${v.id} in ${where} already used in ${first}`);
+    } else seen.set(v.id, where);
+  }
+  // The allow-list can only shrink: each entry must still be a real duplicate.
+  for (const id of KNOWN_DUPLICATE_VARIANTS) {
+    const n = PLATFORMS.flatMap(x => x.catalog.flatMap(s => s.variants)).filter(v => v.id === id).length;
+    assert.ok(n > 1, `${id} is no longer duplicated: drop it from KNOWN_DUPLICATE_VARIANTS`);
+  }
+});
+
+test("ids: model ids are unique across every platform (profiles.car)", () => {
+  const ids = PLATFORMS.flatMap(x => x.models.map(m => m.id));
+  assert.equal(new Set(ids).size, ids.length);
+  ids.forEach(id => assert.match(id, /^[a-z0-9_]+$/));
+});
+
+test("ids: slot ids are unique within a platform, and fitment/community refer to real variants", () => {
+  for (const x of PLATFORMS) {
+    const slots = x.catalog.map(s => s.id);
+    assert.equal(new Set(slots).size, slots.length, `${x.id}: slot ids`);
+    const variants = new Set(x.catalog.flatMap(s => s.variants.map(v => v.id)));
+    for (const id of Object.keys(x.variantFit)) assert.ok(variants.has(id), `${x.id}: variantFit.${id}`);
+    for (const m of x.communityStats.modPath) {
+      assert.ok(slots.includes(m.slot), `${x.id}: modPath slot ${m.slot}`);
+      assert.ok(x.catalog.find(s => s.id === m.slot).variants.some(v => v.id === m.pick), `${x.id}: modPath pick ${m.pick}`);
+    }
+  }
+});
+
+test("4.0T: catalog, fitment, tune gains and community stats are byte-for-byte what shipped at d35411e", () => {
+  assert.equal(hash(p.catalog), "75fa6373f292e141");
+  assert.equal(p.catalog.length, 32);
+  assert.equal(p.catalog.reduce((n, s) => n + s.variants.length, 0), 120);
+  assert.equal(hash(p.variantFit), "2db62bc94ca9ed0f");
+  assert.equal(hash(p.tuneGains), "56be19e3e001bd5d");
+  assert.equal(hash(p.communityStats.modPath), "ee2e9251a55ff783");
+  assert.equal(p.communityStats.total, 63);
+  assert.deepEqual(p.communityStats.yearShare, { year: 2016, label: "86% of members" });
 });
