@@ -819,3 +819,15 @@ Before → after (stock build):
 - The Planner screen's map still prints ids: `{r.varId} · {r.reason}` and `{nextRec.variant?.id || nextRec.slot} · buy once, at the goal` in App.jsx. It's the same fix with `buildMapSubLine`; it needs its own ticket.
 - Tag chips still clip at their own `max-width:96px` ("LEADERBOARD…", "CONTACT PAT…"). This is pre-existing. Now that the chip has its own line, it could drop the cap.
 - The Garage map's price floats right after the text rather than right-aligned. Pre-existing, and more visible now that the names are longer.
+
+**Follow-up `5b3a5f3` (Planner map, same branch):**
+- The Planner's rows and its "buy once, at the goal" line use `buildMapSubLine` with a new `plan` kind.
+- Rule: the name outranks the reason, because the row's KEEPS / ORPH marker already says why. Order: "{name} · {reason}", then "{name}", then the reason alone.
+- Before → after:
+  - "ie_cai · buy once, at the goal" → "IE · buy once, at the goal"
+  - "ts1 · replaced at the goal" → "Turbosmart TS1 Hybrid"
+  - "ds1_srm · survives end-state" → "DS1 · survives end-state"
+- The no-id walk now covers every Planner line (every slot × variant / none / stale id × 3 reasons).
+- Tests 121/121. Build OK. Lint: the same 6.
+- Page text vs `e92b358`: Garage map (18 lines), Planner map (1 line on the stock build); Parts only reordered (chip before sub-line); everything else identical.
+- The 96px chip cap and the map price alignment are left for later tickets.
