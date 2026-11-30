@@ -910,3 +910,26 @@ The Garage map is unchanged at both widths. The Milltek shorts don't show on the
 - Times, Builds, Profile: identical.
 
 **Tests:** 125/125. Build OK. Lint: the same 6. The intermediate commit `4ac01e6` also passes on its own (124/124).
+
+**BUG-057 (`de5673c`, same branch):**
+- Planner content gets 24px of bottom padding.
+- At ≤359px: card gap 6px, price 10.5px, and the stacked Planner marker is 32px.
+- SubLine re-measures on `document.fonts.ready` and on `loadingdone`.
+
+**Measurement lesson:** the offline demo build doesn't load IBM Plex Mono or Titillium Web. Its `demo/fonts.css` embeds Barlow and Share Tech Mono, so the app falls back to system fonts. My earlier counts were taken that way. Sofia's harness adds the Google Fonts link. With it added (real fonts), I reproduce her numbers before the fix: Garage 59.8%, Planner clearance −0.4px, and 5 rows wrapped at 320.
+
+After the fix, real fonts:
+
+| | 375 | 320 |
+|---|---|---|
+| Planner clearance to the nav | 24.0px | 23.8px |
+| Garage clearance | 54.5px | 55.0px |
+| Min name column, Garage | 62.6% | 61.4% |
+| Min name column, Planner | 58.8% | 64.9% |
+| Planner rows wrapped | 3 of 13 | 4 of 13 (ARM Catless DP, 034 Motorsport, Michelin PS4S, Turbosmart TS1) |
+
+Rows are at least 51px. Prices don't wrap.
+
+**Tests:** 126/126. Build OK. Lint: the same 6.
+
+**Follow-up worth a ticket:** update `demo/fonts.css` to the v4 fonts, so the demo renders and measures like production.
