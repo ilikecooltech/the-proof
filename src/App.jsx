@@ -1586,7 +1586,7 @@ const SLOTS = [
         torque:{a6_20t:22,a6_30t:20,a7_20t:22,a7_30t:20,s6:45,s7:45,a8:45,s8:50,rs6:55,rs7:55},
         notes:"ID1050x injectors in a custom port setup. High-quality injectors with excellent data. Works with any manifold and tuner.", difficulty:"Professional",
         pros:["High quality injectors","Tuner agnostic","Good data/logging"],cons:["Custom fitting required","More shop time than SRM kit"] },
-      { id:"nos_port", buyUrl:"https://nitrousoutlet.com/products/x-series-core-efi-nitrous-kit",      brand:"NOS / Nitrous Outlet", label:"Wet Nitrous + Port Combo", price:900, rating:4.5,
+      { id:"nos_port", buyUrl:"https://nitrousoutlet.com/products/x-series-core-efi-nitrous-kit",      brand:"Nitrous Outlet", label:"Wet Nitrous + Port Combo", price:900, rating:4.5,
         hp:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:50,s7:50,a8:50,s8:55,rs6:60,rs7:60},
         torque:{a6_20t:30,a6_30t:27,a7_20t:30,a7_30t:27,s6:60,s7:60,a8:60,s8:65,rs6:70,rs7:70},
         notes:"Leaderboard #1 (Miguel Romero) runs Port+NOS combo. Wet shot provides both fuel and charge cooling. High peak numbers but requires management.", difficulty:"Professional",
