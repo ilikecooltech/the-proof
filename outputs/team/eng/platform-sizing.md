@@ -118,3 +118,15 @@ What the maths in `lib/calibration.js` does:
 - **D-2 (Priya): `requestable[]` ids.** I made up ids for the §1.4 families (`b58`, `audi-25t`, `nissan-vr38`, …, `other`), because they become `platform_requested {family}` values. Please confirm or rename them before L-17 ships.
 - **D-3 (Priya/Sofia): per-drivetrain offset** (§5), before the S58 beta.
 - **D-4 (Priya): About-card copy.** "Platform: C7 / C7.5 (2013–2018) · S6 · S7 · RS6 · RS7" disagrees with the setup years (2012–2019) and leaves out the A8/S8 that the model list and board include. I haven't changed it. Copy call.
+
+---
+
+## Priya's rulings (2026-11-30)
+
+Full text in `specs/platform-expansion-plan.md` §4.5 (D-1, D-2, D-4) and §2.3 "Mixed-drivetrain integrity" (D-3). BACKLOG L-12, L-13, L-14, L-15, L-17 updated.
+
+- **D-1 → registry id.** `platform` in the DB, `car_snapshot` and PostHog = `audi-40t`. Slugs are URL-only (PX-5). id = folder = DB = analytics; `{make}-{engine}`, lower-case, hyphens; immutable once stored. Backfill: add nullable → `update … set platform='audi-40t' where platform is null` → default + not null → `admin_picks` unique `(platform, slot_id)`; check `platform is null` = 0 and row counts unchanged. Client reads a missing value as `audi-40t`. Drop the default once platform 2 writes rows.
+- **D-2 → renamed to the D-1 scheme**, make = engine maker: add `bmw-s58` (until its beta); `b58` → `bmw-b58`; `amg-m177-m178` → `mercedes-m177-m178`; `kia-genesis-33t` → `hyundai-33t`; `vw-audi-ea888` → `vw-ea888`. Unchanged: `audi-25t`, `nissan-vr38`, `porsche-992-turbo` (exception, noted), `ford-coyote`, `gm-lt`, `nissan-vr30`, `subaru-fa24`, `other` (last, reserved). Labels unchanged. Frozen from the first event; add the id-format registry test.
+- **D-3 → accepted as proposed**, slice 3. Group offset when ≥4 qualifying trap rows, else pooled. Drivetrain from the `car_snapshot` model only. Qualifying rows exclude rows held under the pooled offset (two passes, anti-poisoning). Guard: if a group offset is > 0.6 s from pooled, use pooled and flag. Optional C per drivetrain at ≥5 ET + trap rows, ET estimate only. Sofia's A1–A10 gate phase 3. The 4.0T must stay byte-identical.
+- **D-4 → `Platform: 4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8`.** No years (they differ per model). Slice 2 builds it as `Platform: {engine} ({chassis}) · {modelsLine}` with a new `chassis: "C7, D4"` field. Leave the rest of the About card alone ("Proof.Build" is P1-07).
+- **Side note, not a ruling:** setup's comment says 2012–2019 is the "full C7/D4 4.0T production span". Nobody has verified the 2019 end; it's an open item for Marcus to source (low priority). It doesn't block anything because the About line no longer states years.

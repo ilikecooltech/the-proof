@@ -3,6 +3,7 @@
 Owner: Priya · Builder: Jun · Tester: Sofia · Research: Marcus (market, catalog), Dani (community) · Copy: Theo · Status: **Plan, not started. Nothing here starts before the v1 4.0T launch (gate G0)**, except the desk research and design Darrell approved early (Marcus's catalogs, Theo's multi-platform spec).
 Darrell's ask (2026-11-29): "start a plan to add other platforms. Research the current platforms with lots of active people modding and large user base, for example BMW M series." Follow-up (2026-11-30): "Go with S58 second" (PX-1), then "update the S58 plan".
 **Revision 2026-11-30 (Priya):** the whole plan now assumes **S58 → B58 → 2.5T**. Changed: §1, §2 (re-scored, new §2.3 S58 rulings), §4.2/§4.4 (small), §5 extras and S58 kit status, §7 phases and risks, §8, §9.
+**Revision 2026-11-30 (Priya, later):** registry rulings D-1..D-4 on Jun's `eng/platform-sizing.md` (new §4.5); mixed-drivetrain integrity AC and cases A1–A10 in §2.3, gating phase 3; stored id is `audi-40t` throughout §4.2/§6.
 Inputs: `bizdev/platform-expansion-research.md` (Marcus), **`bizdev/catalog-s58.md`, `bizdev/catalog-25t.md`** (Marcus, 2026-11-30), `growth/platform-community-research.md` incl. **§6 browser results** (Dani), **`ux/multi-platform-design.md`** (Theo, referenced, not edited), `growth/funnel.md`, `growth/social-growth-plan.md` §4/§6, `eng/notes.md`, `specs/whp-and-likely-times-model.md` (P1-10, referenced only), and the code at `e402fda` plus the working tree.
 
 ---
@@ -121,6 +122,27 @@ Smaller corrections, now closed:
 - Labels never say "Stage" (Theo rule 5); a vendor's "Stage 2" turbo shows only as the part's name.
 - **Revisit trigger:** at G3, if `upgraded` and `big` overlap almost entirely on verified times (Sofia checks the medians), merge or re-cut them. Below 3 rows a class chip is hidden anyway (K5).
 
+**Mixed-drivetrain integrity (D-3, §4.5).** The S58 is the first board that mixes RWD and xDrive, so a pooled plausibility offset would sit near the majority drivetrain and be off-centre for the other: honest minority runs held, or fakes passed. The offset is per drivetrain with a pooled fallback below 4 trap rows (§4.5).
+
+*Acceptance criterion (slice 3, L-13):* on a board with two drivetrains, each run is judged against its own drivetrain's offset when that drivetrain has ≥4 qualifying trap rows, otherwise against the pooled offset; the held set is identical with any filter on or off; and on a single-drivetrain board (the 4.0T) the offset, the held set and the board order are byte-identical to before.
+
+*Adversarial cases Sofia runs before the S58 beta* (`qa/integrity-s58.md`, K4; all must pass to enter phase 3). Fixture: 10 xDrive + 4 RWD trap rows unless stated.
+
+| # | Case | Expected |
+|---|---|---|
+| A1 | Honest minority run: RWD run at the RWD group's median | Not held (show it *was* held under the pooled offset, to prove the fix) |
+| A2 | Minority fake: RWD run too fast for the RWD band but inside the pooled band | Held |
+| A3 | Thin group: 3 RWD trap rows | Pooled offset; result identical to the pooled-only code |
+| A4 | Mislabelled drivetrain: an xDrive car saved as an RWD configuration (the §5 K4 case) | Judged on the RWD offset from `car_snapshot`; outcome recorded. Re-saving the car afterwards does not re-judge the run |
+| A5 | Filter invariance: drivetrain, trans, chassis, class filters on and off | Held set and rank numbers identical (MP-3) |
+| A6 | Offset poisoning: add 2 implausibly fast RWD rows to a 4-row RWD group | A previously held RWD run stays held; group offset unchanged or the 0.6 s guard falls back to pooled |
+| A7 | Unknown drivetrain (swap / "other" chassis) | Pooled offset |
+| A8 | Cross-platform: an S58 run alongside 4.0T rows | Never judged with the 4.0T offset or calibration (§6 AC 4) |
+| A9 | Per-drivetrain C: 4 then 5 RWD ET + trap rows | Board C at 4, RWD C at 5; held set and ranks identical in both |
+| A10 | 4.0T regression | Offset, held set and board byte-identical to `feat/visual-v4` |
+
+Plus the existing K4 cases: a km/h screen, the wrong metric (100-200 km/h), a run from another platform.
+
 **Loss constants.** Two drivetrains means two `loss` entries (rwd, xdrive), both shown as starting assumptions until each has a crank/wheel dyno pair (Theo §4 copy, §6.4). Never import the 4.0T constants or its MAG-vs-owner offset (−0.94 s on the 4.0T, −0.6 s on the RS3 8V; Marcus §3).
 
 **The stock-anchor gap, and what K3 needs for the S58.** There is **no clean owner Dragy stock 60-130 for any S58 model** (Marcus §3); his judgement is that the S58's anchors are no better than the 2.5T's. K3 for the S58 is ticked when:
@@ -204,7 +226,7 @@ One folder per engine family, e.g. `src/platforms/<id>/`. It holds pure JSON plu
 
 **Recommendation: keep the registry in the repo as JSON, not in Supabase.** Every change is reviewable in a PR, `node --test` can check it (the P1-10 test file is the place), and nobody needs a new admin surface or RLS policy. Board *rows* stay in Supabase with a `platform` column.
 
-**Data changes in Supabase (Darrell runs them, Jun writes them):** a `platform` column on `leaderboard`, `runs` (or inside P0-04's `car_snapshot`), `builds` and `profiles`, backfilled to `40t`. `admin_picks` gets a unique key on `(platform, slot_id)`.
+**Data changes in Supabase (Darrell runs them, Jun writes them):** a `platform` column on `leaderboard`, `runs` (or inside P0-04's `car_snapshot`), `builds` and `profiles`, backfilled to the registry id `audi-40t` (D-1, §4.5). `admin_picks` gets a unique key on `(platform, slot_id)`.
 
 **Analytics:** a `platform` super-property on every event, plus `platform` on `vehicle_setup_saved`, `run_logged`, `run_verified`, `run_held` and `projection_compared`. Every funnel in `funnel.md` §7 gets broken down by platform.
 
@@ -226,6 +248,40 @@ One folder per engine family, e.g. `src/platforms/<id>/`. It holds pure JSON plu
 7. km/h `unit` in the OCR response (`eng/notes.md` Q5): did it land in P0-01? The B58 needs it.
 8. The bundle is 937 KB (L-02). Do per-platform catalogs force code-splitting before platform 3?
 9. **New for the S58:** is the P1-10 time model's `{b, σ, C}` fitted per board, or per board × drivetrain? My default is **per board, with loss per drivetrain**, because a per-drivetrain fit splits an already thin calibration set (§2.3). Tell me if the maths says otherwise.
+
+**Answered** by Jun in `eng/platform-sizing.md` (2026-11-30). Rulings below.
+
+### 4.5 Registry rulings (Priya, 2026-11-30, on Jun's D-1..D-4)
+
+**D-1: stored id = registry id, never the slug.** `platform` in every Supabase table, in `car_snapshot`, and in every PostHog property stores the registry `id` (`audi-40t`). The slug (`40t`) is URL-only, mapped to the id through the registry, and stays Darrell's under PX-5. Rules: id = folder name under `src/platforms/` = DB value = analytics value; format `{make}-{engine}`, lower-case ASCII, hyphens, no dots; **immutable** once any row or event carries it (a rename is a data migration, not a PR). Theo's `src/platforms/40t/` (design §7.3) is superseded by `audi-40t/`.
+- **Backfill (slice 5, Jun writes, Darrell runs):** per table (`leaderboard`, `runs`/`car_snapshot`, `builds`, `profiles`, `admin_picks`): add `platform text` nullable → `update … set platform = 'audi-40t' where platform is null` → `set default 'audi-40t'`, `set not null` → `admin_picks` unique `(platform, slot_id)`. Verify with a per-table count of `platform is null` = 0 and row counts unchanged. The client reads a missing `platform` as `audi-40t` until the migration has run (edge case 8). Drop the default only when a second platform starts writing rows, so no write can silently land on the 4.0T.
+
+**D-2: `requestable[]` ids use the D-1 scheme**, so `platform_requested.family` joins straight to `platform` the day that family gets a board. Make = the engine's maker (the B58 is BMW's engine, so `bmw-b58`, label still "BMW/Toyota B58"). **`bmw-s58` is added** until the S58 goes `beta`: S58 owners who arrive before then would otherwise pick "Something else" and dilute the signal, and its count sizes the beta invite list.
+
+| Jun's id | Ruled id | Label (Theo §1.4, unchanged) |
+|---|---|---|
+| — | **`bmw-s58`** (new; removed at S58 `beta`) | BMW S58 (M3, M4, M2, X3 M, X4 M) |
+| `b58` | **`bmw-b58`** (trigger) | BMW/Toyota B58 |
+| `audi-25t` | `audi-25t` (trigger) | Audi 2.5T |
+| `amg-m177-m178` | **`mercedes-m177-m178`** | Mercedes-AMG M177/M178 |
+| `nissan-vr38` | `nissan-vr38` | Nissan VR38 (GT-R) |
+| `porsche-992-turbo` | `porsche-992-turbo` (exception: no single public engine code is unambiguous; chassis + trim is the family) | Porsche 992 Turbo |
+| `kia-genesis-33t` | **`hyundai-33t`** (Hyundai builds the Lambda 3.3T) | Kia/Genesis 3.3T |
+| `vw-audi-ea888` | **`vw-ea888`** | VW/Audi EA888 |
+| `ford-coyote`, `gm-lt`, `nissan-vr30`, `subaru-fa24` | unchanged | unchanged |
+| `other` | `other` (reserved; never a registry id) | Something else |
+
+Free to rename now (L-17 hasn't shipped, no events exist). **Frozen from the first `platform_requested` event.** A registry test asserts every `requestable` id matches the id format, none equals a `live`/`beta` platform id, and `other` is last.
+
+**D-3: plausibility offset per drivetrain, with pooled fallback.** Accepted as Jun proposed (sizing §5); it tightens verification and lands in slice 3 (L-13).
+- The offset for a run = the median offset of that board's rows **with the same drivetrain**, when that group has ≥ `MIN_CALIBRATION_SAMPLE` (4) trap rows; otherwise the board's pooled offset.
+- A run's drivetrain comes from its `car_snapshot` model in the registry. Never from a board filter, never from a field on the run form. Unknown drivetrain (swap, "other" chassis): pooled offset.
+- Rows that feed a group offset are the same row set `trapOffset` uses today, minus rows held under the pooled offset (two passes, so a few fast fakes can't drag their own group's centre).
+- **Guard (*my threshold*):** if a group offset differs from the pooled offset by more than `TRAP_TOLERANCE_S` (0.6 s, one band width), use the pooled offset and flag the board for Sofia. A gap that large means bad data, not a drivetrain effect.
+- **C per drivetrain:** optional, used only when that drivetrain has ≥ 5 ET + trap rows, else the board C. C feeds the ET/trap estimate only, never rank or held.
+- AC and adversarial cases: §2.3 "Mixed-drivetrain integrity". They gate phase 3.
+
+**D-4: About card "Platform:" line.** Exact string: **`Platform: 4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8`**. No years: the US model years differ per model (and from setup's 2012–2019), so a range on one line can't be true for all six; setup already shows the years. "C7, D4" covers the facelifts. Token form for slice 2: `Platform: {engine} ({chassis}) · {modelsLine}`, with a new registry field `chassis: "C7, D4"`. 56 characters; at 375px it may wrap once, which is fine. Theo checks voice; no other About text changes here (the "Proof.Build" name is P1-07).
 
 ---
 
@@ -256,7 +312,7 @@ No board goes to private beta until every row below is ticked, and each artefact
 | K1 | Not started | No live list with a maintainer. SpoolStreet Record Book unopened; t-7745 last page Sep 2024. Tuner-seeded customer cars are the fallback (PX-4). |
 | K2 | **Draft** (`catalog-s58.md` §4, ~25 variants) | **0 of ~25 links pass `vendor-link-qa.md`** (all search-only). Known fixes: the ARM downpipe URL is the S55 product; Akrapovič downpipe "same item" unconfirmed; Pure Stage 2+ price spread $3,995–$6,495; JB4 gain sources disagree; MHD price missing. Gaps: ZF8 TCU software, HPFP, intercoolers other than Wagner. |
 | K3 | **Gap** | See §2.3: one magazine-derived 60-130 and one uphill owner run, across six configurations. |
-| K4 | Not started | Sofia, `qa/integrity-s58.md`, after K1/K3 rows exist. Add adversarial cases: an xDrive run filed as RWD, a 100-200 km/h screen from SpoolStreet's mixed posts. |
+| K4 | Not started | Sofia, `qa/integrity-s58.md`, after K1/K3 rows exist. Cases A1–A10 (§2.3 "Mixed-drivetrain integrity") plus a 100-200 km/h screen from SpoolStreet's mixed posts. Gates phase 3. |
 | K5 | **Ruled** (§2.3) | Theo to confirm labels. Class lists go into the registry with sources. |
 | K6 | Not started | Dragy screens first. JB4/MHD logs are common on SpoolStreet, so the S58 is where L-18 parsers get decided (PX-7). |
 | K7 | Not started | Dani, `growth/seed-s58.md`: rules quoted, SpoolStreet-first plan (§7.1). |
@@ -279,17 +335,18 @@ No board goes to private beta until every row below is ticked, and each artefact
 5. **A platform in `beta` with an empty board.** "No verified runs yet. Yours could be the first," and never a fake or placeholder row.
 6. **Fewer than 5 calibration rows.** Fallback constants, the range always "wide", and the ET/trap estimate hidden (P1-10 decision 5).
 7. **Two cars on different platforms.** Out of scope: one car per profile, as today. Multi-car garage is Later.
-8. **Old rows with no `platform`.** Read as `40t`.
+8. **Old rows with no `platform`.** Read as `audi-40t` (the registry id, D-1).
 
 **Acceptance criteria (refactor, before any platform 2 data is added):**
 - [ ] With the registry holding only `40t`, Sofia's `qa/launch-checklist.md` passes in full at 375px and desktop, and the stock whp table, likely-times table and board order are byte-identical to before (P1-10 tables).
-- [ ] `grep -n "NON_RS_4OT\|NORMALIZED_4OT_BASE\|const CEILINGS\|const MODELS\|const LEADERBOARD" src/App.jsx` returns nothing. Those facts live under `src/platforms/40t/`.
+- [ ] `grep -n "NON_RS_4OT\|NORMALIZED_4OT_BASE\|const CEILINGS\|const MODELS\|const LEADERBOARD" src/App.jsx` returns nothing. Those facts live under `src/platforms/audi-40t/`.
 - [ ] A test-only fixture platform (1 model, 3 slots, 6 board rows) renders Garage, Parts and the board with no code edits outside `src/platforms/` and the test.
 - [ ] With two platforms loaded, each board's `trapOffset` is computed only from its own rows, and a run from platform B is never judged with A's offset or calibration (unit test).
 - [ ] Variant ids are unique across every catalog (unit test), and existing `part_likes` and saved builds still resolve.
 - [ ] `/40t` and `/` both open the 4.0T board. `/xyz` shows the neutral not-found state. `/@handle` is unaffected.
-- [ ] Every PostHog event carries `platform`. No PII is added (`funnel.md` §3 rules).
-- [ ] The migration backfills `platform = '40t'` on every existing row, and rows written before the migration still read.
+- [ ] Every PostHog event carries `platform` = the registry id (`audi-40t`), never the slug. No PII is added (`funnel.md` §3 rules).
+- [ ] The migration backfills `platform = 'audi-40t'` on every existing row (`platform is null` count = 0 per table, row counts unchanged), and rows written before the migration still read.
+- [ ] On a single-drivetrain board the per-drivetrain offset changes nothing: offset, held set and board order byte-identical (D-3, §2.3).
 
 **Platform 2 (the S58) public-beta exit (G3), and the same bar for every later board:** ≥10 verified runs on that board, held rate < 20%, `projection_compared.in_range` between 30% and 75% (or "wide" on every projection, stated), zero open integrity bugs for that platform, and the K1 permission on file.
 
@@ -307,7 +364,7 @@ No board goes to private beta until every row below is ticked, and each artefact
 | **0. Launch** | — | v1 4.0T only. No platform work. (Darrell's optional 30-min browser check, §8.) | G0: all six v1 checks pass |
 | **1. Listen** | G0 | `platform_requested` (L-17), with B58 and 2.5T in `requestable[]`. Jun sizes §4.4 (incl. Q9). Darrell's §8 check if not already done. Marcus closes the `catalog-s58.md` gaps and hands the link list for human QA. Dani drafts `growth/seed-s58.md` with the Bimmerpost and SpoolStreet rules quoted. | G1 (§3) met |
 | **2. Refactor** | G1 | Registry refactor with the 4.0T as entry #1 (L-12), the platform column migration and routing (L-14), per-board calibration/offset (L-13) | §6 refactor AC pass, with 2 weeks in prod and no 4.0T regression |
-| **3. S58 private beta** (platform 2) | Refactor exit + S58 K1–K9 ticked + PX-4 for its seed + **PX-6 answered** + both forums' promo rules quoted in K7 | `status: beta` at `/s58`. Invite-only: consenting SpoolStreet t-7745 posters, tuner customers from K1, and any 4.0T owner who also has an S58 (social plan §5 consent). No public posts anywhere. **At least 4 weeks**, even if G3 is met sooner (§7.1). | G3 (§6) + 4 weeks + no P0/P1 integrity bug opened in the last 2 weeks |
+| **3. S58 private beta** (platform 2) | Refactor exit + S58 K1–K9 ticked + PX-4 for its seed + **PX-6 answered** + both forums' promo rules quoted in K7 + **mixed-drivetrain cases A1–A10 pass** (§2.3, D-3) | `status: beta` at `/s58`. Invite-only: consenting SpoolStreet t-7745 posters, tuner customers from K1, and any 4.0T owner who also has an S58 (social plan §5 consent). No public posts anywhere. **At least 4 weeks**, even if G3 is met sooner (§7.1). | G3 (§6) + 4 weeks + no P0/P1 integrity bug opened in the last 2 weeks |
 | **4. S58 public, in two steps** | Phase 3 exit + Darrell go | **4a. SpoolStreet** founder post (smaller, BMW-turbo, already posts in our format), within its rules. **4b. Bimmerpost** only after 2 weeks of 4a with no P0/P1 integrity bug, and only in the form its rules allow (PX-8 if they require sponsorship). | 30 days after 4b, guardrail metric held |
 | **5. B58** (platform 3) | S58 public exit + km/h OCR live + per-body weight in the registry + B58 K1–K9 | Same pattern as 3–4: private beta, then SpoolStreet / SupraMKV, then Bimmerpost G20 | Same G3-style exit |
 | **6. Audi 2.5T** (platform 4) | B58 public exit + a §1.1 trigger (or a recorded decision to launch it empty) + 2.5T K1–K9 | Same pattern; Audizine, where we're already known | Same. **No trigger by B58 public exit → watch list.** |
@@ -368,7 +425,7 @@ These go into `DECISIONS.md` as D-numbers when phase 1 opens. I'm parking them h
 
 | Doc | Owner | Change needed |
 |---|---|---|
-| `ux/multi-platform-design.md` | Theo | Header "platform-generic / PX-1 still Darrell's call": PX-1 is resolved (S58 second). §5.1 Transmission row "open": **closed, `manual` / `auto`, no DCT.** §10.3: drop the S58 transmission and PX-1 dependencies. §5.1: the S58 needs drivetrain, transmission, chassis and fuel; no weight filter. §2.5 line 3 (two loss lines) applies to the S58 at beta. Confirm the S58 class labels in plan §2.3. §1.4 `requestable[]`: keep the B58 and Audi 2.5T until each is `beta`. His §10.2 questions are answered in plan §4.2 (fields, N ≥ 20); `installed_map` stays with Jun Q4. Board names (§2.1) and MP-1..3 already match this plan; no conflict. |
+| `ux/multi-platform-design.md` | Theo | Header "platform-generic / PX-1 still Darrell's call": PX-1 is resolved (S58 second). §5.1 Transmission row "open": **closed, `manual` / `auto`, no DCT.** §10.3: drop the S58 transmission and PX-1 dependencies. §5.1: the S58 needs drivetrain, transmission, chassis and fuel; no weight filter. §2.5 line 3 (two loss lines) applies to the S58 at beta. Confirm the S58 class labels in plan §2.3. §1.4 `requestable[]`: keep the B58 and Audi 2.5T until each is `beta`. His §10.2 questions are answered in plan §4.2 (fields, N ≥ 20); `installed_map` stays with Jun Q4. Board names (§2.1) and MP-1..3 already match this plan; no conflict. **New (§4.5):** §7.3 folder is `src/platforms/audi-40t/` (D-1); §8.3 and AC 12 read old rows as `audi-40t`; §1.4 list gains "BMW S58" until its beta, ids per D-2 (labels unchanged); please voice-check the D-4 About line. |
 | `bizdev/catalog-s58.md` §6 | Marcus | "The S58 stays #3" is stale (it's #2). Add `turbo_class` to the turbo rows per §2.3 (Pure1000 = `big`). Fix the ARM S58 downpipe URL. |
 | `bizdev/catalog-25t.md` §6 | Marcus | "The 2.5T stays #2" is stale (it's #4, return path §1.1). |
 | `growth/platform-community-research.md` §3 | Dani | The 29 Nov ranking still shows RS3/TTRS #1; mark it superseded by §6 and PX-1. Start `growth/seed-s58.md` in phase 1. |
