@@ -1,0 +1,719 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>The Proof · Visual direction v4 · mockups (proposal)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ── v4 tokens (ux/visual-direction-v4.md §3) ─────────────────────────── */
+:root{
+  color-scheme: dark;
+  --bg:#0A0A0C; --surface:#101017; --surface-raised:#14141A; --nav:#0D0D12;
+  --line:#22222E; --line-strong:#2C2C3C; --line-dashed:#34344A; --line-control:#60607E; --track:#3A3A54;
+  --readout:#FFFFFF; --text-hi:#FFFFFF; --text:#DEDEEA; --text-2:#B4B4CC; --text-3:#9494B0;
+  --verify:#00E887; --verify-bg:rgba(0,232,135,.10); --verify-bd:rgba(0,232,135,.40);
+  --caution:#FFD000; --caution-bg:rgba(255,208,0,.08); --caution-bd:rgba(255,208,0,.45);
+  --model:#5CC8FF; --model-bg:rgba(92,200,255,.08); --model-bd:rgba(92,200,255,.45);
+  --action:#FF6A16; --on-action:#0A0A0C; --action-bg:rgba(255,106,22,.12);
+  --danger:#FF3B5C; --focus:#FFFFFF;
+  --font-ui:'Titillium Web', system-ui, sans-serif;
+  --font-mono:'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --r-chip:3px; --r-row:6px; --r-card:8px; --r-pill:22px; --r-sheet:16px;
+}
+@media (prefers-contrast: more){
+  :root{ --text-3:#B4B4CC; --line:#60607E; }
+  .chip{border-width:1.5px}
+}
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%;overflow-x:hidden}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+p{margin:0}
+h1,h2,h3{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ── page chrome (not part of the app) ── */
+.doc{max-width:1400px;margin:0 auto;padding:28px 18px 8px}
+.doc-wm{font:600 14px/1 var(--font-mono);letter-spacing:.06em;color:#fff}
+.doc-wm b{color:var(--action);font-weight:600}
+.doc h1{font:700 26px/1.15 var(--font-ui);color:var(--text-hi);margin:14px 0 6px}
+.doc .lede{color:var(--text-2);max-width:760px}
+.doc .status{display:inline-block;margin-top:10px;font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);border:1px solid var(--line-control);border-radius:3px;padding:2px 6px}
+.doc h2{font:700 17px/1.3 var(--font-ui);color:var(--text-hi);margin:28px 0 10px}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.sw{display:grid;grid-template-columns:36px 1fr;gap:10px;align-items:start;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:10px}
+.sw i{display:block;width:36px;height:36px;border-radius:4px;border:1px solid var(--line-strong)}
+.sw b{display:block;font:600 11px/1.3 var(--font-mono);color:var(--text-hi);letter-spacing:.04em}
+.sw span{display:block;font:400 11px/1.4 var(--font-mono);color:var(--text-3)}
+.sw em{display:block;font-style:normal;font-size:12px;color:var(--text-2);line-height:1.4;margin-top:2px}
+.rule-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px}
+.rule-row .k{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-right:4px}
+
+.screens{display:flex;flex-wrap:wrap;justify-content:center;gap:44px 28px;max-width:1660px;margin:0 auto;padding:24px 0 56px}
+.screen{width:375px;max-width:100%;margin:0}
+.screen figcaption{padding:0 18px 12px}
+.cap-n{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.cap-t{font:700 17px/1.3 var(--font-ui);color:var(--text-hi);margin:2px 0 4px}
+.cap-s{font-size:12px;color:var(--text-2);line-height:1.45}
+.cap-s code{font-family:var(--font-mono);font-size:11px;color:var(--text)}
+.phone{width:100%;background:var(--bg);border:1px solid var(--line-strong);border-radius:18px;overflow:hidden;position:relative}
+@media (max-width:420px){ .phone{border-radius:0;border-left:0;border-right:0} }
+
+/* ── app chrome ── */
+.hdr{height:40px;display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line)}
+.wm{font:600 14px/1 var(--font-mono);letter-spacing:.06em;color:#fff}
+.wm b{color:var(--action);font-weight:600}
+.slugchip{font:600 10px/1.4 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text);border:1px solid var(--line-dashed);border-radius:3px;padding:2px 7px}
+.sheet-top{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 18px;border-bottom:1px solid var(--line)}
+.sheet-top .t{font:700 15px/1 var(--font-ui);color:var(--text-hi)}
+.x{width:44px;height:44px;display:grid;place-items:center;color:var(--text-2)}
+.x svg{width:14px;height:14px}
+.bd{padding:16px 18px 20px}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);background:var(--nav);border-top:1px solid var(--line);height:56px}
+.tabs span{display:grid;place-items:center;font:600 10px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.tabs span.on{color:var(--action);box-shadow:inset 0 2px 0 var(--action)}
+
+/* ── type ── */
+.lbl{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.meta{font:400 11px/1.4 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.h1{font:700 26px/1.15 var(--font-ui);color:var(--text-hi)}
+.h2{font:700 22px/1.2 var(--font-ui);color:var(--text-hi)}
+.h3{font:600 15px/1.3 var(--font-ui);color:var(--text-hi)}
+.sm{font-size:12px;line-height:1.5;color:var(--text-2)}
+.body13{font-size:13px;line-height:1.5;color:var(--text)}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.est{color:var(--model)}
+.hi{color:var(--text-hi)}
+.t2{color:var(--text-2)}
+.t3{color:var(--text-3)}
+.cau{color:var(--caution)}
+.mt4{margin-top:4px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt20{margin-top:20px}.mt24{margin-top:24px}
+.lnk{color:var(--action);text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;min-height:44px}
+.tlink{color:var(--text-2);text-decoration:underline;text-underline-offset:2px;font-size:12px;display:inline-flex;align-items:center;min-height:44px}
+
+/* ── readouts ── */
+.ro{font-family:var(--font-mono);font-weight:600;color:var(--readout);font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-.01em}
+.ro .u{font-weight:500;color:var(--text-2);margin-left:2px}
+.ro-xl{font-size:64px}.ro-xl .u{font-size:24px}
+.ro-l{font-size:40px}.ro-l .u{font-size:16px}
+.ro-m{font-size:22px;white-space:nowrap}
+.ro-s{font-size:17px}
+.ro.claim{color:var(--text-2)}
+.ro.held{color:var(--text-3)}
+.ro.est{color:var(--model)}
+.tick{color:var(--verify);font-size:.6em;margin-left:3px;vertical-align:.25em}
+.tick svg{width:.9em;height:.9em}
+
+/* ── chips (v4 §9.1) ── */
+.chip{display:inline-flex;align-items:center;gap:4px;font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:var(--r-chip);border:1px solid transparent;white-space:nowrap;vertical-align:middle}
+.chip svg{width:8px;height:8px;flex:none}
+.c-log{color:var(--verify);border-color:var(--verify-bd)}
+.c-log.hero{background:var(--verify-bg)}
+.c-held{color:var(--caution);border-color:var(--caution-bd);background:var(--caution-bg)}
+.c-sheet{color:var(--text-2);border-color:var(--line-dashed)}
+.c-claim{color:var(--text-2);border:1px dashed var(--line-control)}
+.c-est{color:var(--model);border:1px dotted var(--model-bd)}
+.c-neutral{color:var(--text-2);border-color:var(--line)}
+.c-link{min-height:44px;display:inline-flex;align-items:center;text-decoration:none}
+
+/* ── cards ── */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:14px}
+.card.raised{background:var(--surface-raised);border-color:var(--line-strong)}
+.card.claim{background:transparent;border:1px dashed var(--line-control)}
+.card.held{background:var(--caution-bg);border:1px solid var(--caution-bd)}
+.card.model{background:var(--model-bg);border:1px dotted var(--model-bd)}
+
+/* ── buttons ── */
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:var(--r-row);font:700 15px/1.2 var(--font-ui);text-align:center;padding:6px 14px}
+.btn-p{background:var(--action);color:var(--on-action)}
+.btn-s{background:transparent;border:1px solid var(--line-control);color:var(--text-hi)}
+.btn-t{min-height:44px;color:var(--text-2);text-decoration:underline;text-underline-offset:2px;font:600 13px/1 var(--font-ui);width:100%;display:flex;align-items:center;justify-content:center}
+.btn-sub{display:block;font:400 10px/1.3 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;margin-top:2px;opacity:1}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:359px){ .btn-row{grid-template-columns:1fr} }
+
+/* ── garage ── */
+.tiles{display:grid;grid-template-columns:1fr 1.3fr .9fr;gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 8px;min-width:0}
+.tile .lbl{margin-bottom:6px}
+.tile .sub{font:600 10px/1.35 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-top:6px;overflow-wrap:anywhere}
+.loss{font:400 10px/1.5 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-top:10px}
+.loss summary{display:inline;color:var(--text-2);text-decoration:underline;cursor:pointer;list-style:none}
+.loss summary::-webkit-details-marker{display:none}
+.pbar-wrap{position:relative;margin:30px 0 30px}
+.pbar{position:relative;height:8px;background:var(--track);border-radius:2px}
+.pbar .now{position:absolute;left:0;top:0;bottom:0;width:35.8%;background:var(--model);border-radius:2px 0 0 2px}
+.pbar .plan{position:absolute;left:35.8%;top:0;bottom:0;width:7.8%;background:repeating-linear-gradient(45deg,rgba(92,200,255,.6) 0 2px,transparent 2px 5px)}
+.pbar .goal{position:absolute;left:46.4%;top:-3px;width:2px;height:14px;background:var(--text-hi)}
+.pl{position:absolute;font:600 10px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+.pl.now-l{left:0;top:16px;color:var(--text-hi)}
+.pl.plan-l{left:35.8%;top:16px;color:var(--model);padding-left:4px}
+.pl.goal-l{left:46.4%;top:-17px;color:var(--text-hi);transform:translateX(-50%)}
+.pl.top-l{right:0;top:-17px;color:var(--text-3);font-weight:400}
+.bmap{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.bmap li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px}
+.bmap .n{font:600 14px/1.3 var(--font-ui);color:var(--text-hi)}
+.bmap .s{font:400 10px/1.4 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.mk{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.mk.inst{color:var(--text-hi)}
+.mk.plan{color:var(--model)}
+.mk.pick{color:var(--text-2)}
+.dismiss{position:absolute;top:0;right:0}
+.importcard{position:relative;padding-right:44px}
+
+/* ── run form ── */
+.d13{border-left:2px solid var(--line-control);padding:2px 0 2px 10px;font-size:12px;line-height:1.5;color:var(--text-2)}
+.shot{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center}
+.shot .thumb{width:56px;height:72px;border-radius:4px;background:repeating-linear-gradient(0deg,#16161e 0 6px,#1b1b25 6px 12px);border:1px solid var(--line-strong);display:grid;place-items:center;font:600 9px/1 var(--font-mono);color:var(--text-3)}
+.field{margin-top:12px}
+.field label{display:block;font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:4px}
+.inp{height:44px;border:1px solid var(--line-control);border-radius:var(--r-row);background:var(--surface);display:flex;align-items:center;padding:0 12px;font:600 15px/1 var(--font-mono);color:var(--text-hi)}
+.inp .ph{color:var(--text-3);font-weight:400}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.hint{font:400 10px/1.4 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-top:4px}
+.cons{margin-top:16px;background:var(--surface-raised);border:1px solid var(--caution-bd);border-radius:var(--r-card);padding:14px}
+.cons .lbl{color:var(--caution)}
+.cons p{font-size:13px;line-height:1.5;color:var(--text);margin-top:6px}
+.cons .num{font-family:var(--font-mono);font-weight:600;color:var(--text-hi)}
+.cons .num.est{color:var(--model)}
+.underline{font:400 10px/1.45 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-top:8px}
+
+/* ── moment ── */
+.moment{animation:fadein 150ms ease-out}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion: reduce){ .moment{animation:none} }
+.how summary{list-style:none;cursor:pointer;color:var(--text-2);text-decoration:underline;text-underline-offset:2px;font-size:12px;min-height:44px;display:inline-flex;align-items:center}
+.how summary::-webkit-details-marker{display:none}
+.how p{font-size:12px;color:var(--text-2);line-height:1.5;padding:0 0 8px}
+.bul{margin:6px 0 0;padding:0;list-style:none;font-size:12px;line-height:1.5;color:var(--text-2)}
+.bul li{padding-left:12px;position:relative}
+.bul li::before{content:"·";position:absolute;left:2px;color:var(--text-3)}
+
+/* ── board ── */
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line-strong);border-radius:var(--r-row);overflow:hidden}
+.seg span{min-height:40px;display:grid;place-items:center;font:600 12px/1 var(--font-ui);color:var(--text-2)}
+.seg span.on{background:var(--action-bg);color:var(--action);box-shadow:inset 0 0 0 1px var(--action)}
+.runcard{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.lbh{font:400 10px/1.5 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.lb{list-style:none;margin:8px 0 0;padding:0}
+.lb li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-row);margin-top:4px;min-height:52px}
+.lb .rk{font:600 13px/1.3 var(--font-mono);color:var(--text-2);padding-top:1px}
+.lb .nm{font:600 14px/1.3 var(--font-ui);color:var(--text-2)}
+.lb .nm i{font-style:normal;font-weight:400;color:var(--text-3)}
+.lb .sp{font:400 10px/1.45 var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--text-3);margin-top:1px}
+.lb .rt{text-align:right;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.lb li.held{background:var(--caution-bg);border-color:var(--caution-bd)}
+.lb li.held .rk{color:var(--caution)}
+.lb li.held .why{font:600 10px/1.45 var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--caution);margin-top:3px}
+.lb li.you{border-color:var(--model-bd);background:var(--surface)}
+.lb li.you .nm{color:var(--text-hi)}
+.lb li.you .wp{font:600 10px/1.45 var(--font-mono);letter-spacing:.05em;text-transform:uppercase;color:var(--text-2);margin-top:3px}
+.lb li.you .wp b{color:var(--text-hi)}
+.lb li.unc{background:transparent;border:1px dashed var(--line-control)}
+.gapline{display:flex;align-items:center;gap:8px;margin:10px 0 2px}
+.gapline::before,.gapline::after{content:"";flex:1;height:1px;background:var(--line)}
+.ref{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line-dashed)}
+
+/* ── activation ── */
+.acthero{padding:12px 18px 0;border-bottom:1px solid var(--line)}
+.acth{display:flex;align-items:baseline;gap:6px;margin-top:4px}
+.acth .unit{font:400 11px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.acth .ready{margin-left:auto;font:400 11px/1 var(--font-mono);color:var(--model);white-space:nowrap}
+.mark{font-family:var(--font-mono);color:var(--text-2);font-weight:600}
+.steps{list-style:none;margin:8px 0 0;padding:0}
+.steps li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;min-height:44px;border-bottom:1px solid var(--line);font-size:14px;color:var(--text)}
+.steps li .m{font:600 12px/1 var(--font-mono);color:var(--text-3)}
+.steps li.now .m{color:var(--text-hi)}
+.steps li .w{font:400 11px/1 var(--font-mono);color:var(--text-3)}
+.steps li .g{font:600 11px/1 var(--font-mono);color:var(--model);white-space:nowrap}
+
+/* ── builds shelf ── */
+.shelf{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding:0 18px;padding:2px 18px 6px;margin:0 -18px;scrollbar-width:none}
+.shelf::-webkit-scrollbar{display:none}
+.fcard{flex:0 0 236px;scroll-snap-align:start;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px;min-width:0}
+.fcard .chips{display:flex;gap:6px;flex-wrap:wrap}
+.split{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.split > div{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:10px}
+.split > div.model{background:var(--model-bg);border:1px dotted var(--model-bd)}
+
+/* ── profile + share card ── */
+.stats3{display:grid;grid-template-columns:1.25fr 1fr .75fr;gap:8px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 8px;min-width:0}
+.ptabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--line);margin-top:16px}
+.ptabs span{min-height:44px;display:grid;place-items:center;font:600 13px/1 var(--font-ui);color:var(--text-2)}
+.ptabs span.on{color:var(--text-hi);box-shadow:inset 0 -2px 0 var(--action)}
+.rcpt{aspect-ratio:4/5;background:var(--bg);border:1px solid var(--line-strong);border-radius:12px;padding:18px 18px 16px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.rcpt .top{display:flex;justify-content:space-between;align-items:center}
+.rcpt .wm{font-size:13px}
+.rcpt .rhero{font:600 76px/1 var(--font-mono);color:var(--readout);margin-top:26px;letter-spacing:-.02em}
+.rcpt .rhero .u{font-size:28px;color:var(--text-2);font-weight:500}
+.rcpt .who{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:14px}
+.rcpt .foot{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:8px}
+.rcpt .url{font:600 11px/1.3 var(--font-mono);color:var(--action);overflow-wrap:anywhere}
+.sticky-cta{border-top:1px solid var(--line);padding:10px 18px 14px;background:var(--nav)}
+.banner{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);text-align:center;padding:6px 0;border-bottom:1px solid var(--line)}
+</style>
+</head>
+<body>
+
+<!-- glyphs as SVG (v4 C8): Google Fonts' latin subset has no U+2713 / U+25B2 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="g-check" viewBox="0 0 8 8"><path d="M1 4.2 3.1 6.2 7 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="g-tri" viewBox="0 0 8 8"><path d="M4 .8 7.6 7.2H.4Z" fill="currentColor"/></symbol>
+  <symbol id="g-x" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="1.6"/></symbol>
+</svg>
+
+<header class="doc">
+  <div class="doc-wm" aria-label="The Proof">the<b>/</b>proof</div>
+  <h1>Visual direction v4: colour as evidence</h1>
+  <p class="lede">Eight key screens at 375px, for Darrell's approval before anyone changes app code. White is the readout, green is checked, yellow is a flag, blue is the model, orange is what you can press. Anything without evidence gets no colour. Spec: <code class="mono" style="font-size:12px;color:var(--text)">ux/visual-direction-v4.md</code>.</p>
+  <span class="status">Proposal · 2026-11-30 · Theo · not built</span>
+
+  <h2>Token legend</h2>
+  <div class="legend">
+    <div class="sw"><i style="background:#FFFFFF"></i><div><b>--readout #FFFFFF</b><span>19.78:1 on --bg</span><em>Every measured number, headings</em></div></div>
+    <div class="sw"><i style="background:#00E887"></i><div><b>--verify #00E887</b><span>12.15:1 on --bg</span><em>✓ and the verified chip. Nothing else.</em></div></div>
+    <div class="sw"><i style="background:#FFD000"></i><div><b>--caution #FFD000</b><span>13.45:1 on --bg</span><em>▲ flags: held, will be held, edited</em></div></div>
+    <div class="sw"><i style="background:#5CC8FF"></i><div><b>--model #5CC8FF</b><span>10.51:1 on --bg</span><em>Computed for your car: est. whp, ranges, gains, YOU</em></div></div>
+    <div class="sw"><i style="background:#FF6A16"></i><div><b>--action #FF6A16</b><span>6.90:1 on --bg · on-action 6.90:1</span><em>Buttons, links, selected, the slash</em></div></div>
+    <div class="sw"><i style="background:#FF3B5C"></i><div><b>--danger #FF3B5C</b><span>5.68:1 on --bg</span><em>Errors only. Never a held run.</em></div></div>
+    <div class="sw"><i style="background:#B4B4CC"></i><div><b>--text-2 #B4B4CC</b><span>9.74:1 on --bg</span><em>Claims, SHEET, secondary text</em></div></div>
+    <div class="sw"><i style="background:#9494B0"></i><div><b>--text-3 #9494B0</b><span>6.71:1 on --bg · floor</span><em>Meta, labels, held times</em></div></div>
+    <div class="sw"><i style="background:#60607E"></i><div><b>--line-control #60607E</b><span>3.27:1 on --bg (non-text)</span><em>Inputs, outlined buttons, claim dashes</em></div></div>
+    <div class="sw"><i style="background:#0A0A0C"></i><div><b>--bg #0A0A0C</b><span>surface #101017 · raised #14141A</span><em>Dark-first. No light theme for launch.</em></div></div>
+  </div>
+  <div class="rule-row" aria-label="Border language">
+    <span class="k">Solid = checked</span>
+    <span class="chip c-log"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span>
+    <span class="chip c-held"><svg aria-hidden="true"><use href="#g-tri"/></svg>HELD · DRAGY</span>
+    <span class="chip c-sheet">SHEET</span>
+    <span class="k">Dashed = nothing to check it with</span>
+    <span class="chip c-claim"><svg aria-hidden="true"><use href="#g-tri"/></svg>CLAIM</span>
+    <span class="chip c-claim"><svg aria-hidden="true"><use href="#g-tri"/></svg>CLAIM · EDITED</span>
+    <span class="chip c-claim"><svg aria-hidden="true"><use href="#g-tri"/></svg>CLAIM · UNCHECKED</span>
+    <span class="chip c-claim">SHEET · UNCHECKED</span>
+    <span class="k">Dotted = computed</span>
+    <span class="chip c-est">EST</span>
+    <span class="k">Curation (neutral)</span>
+    <span class="chip c-neutral">FEATURED</span>
+    <span class="chip c-neutral">OUR PICK</span>
+  </div>
+</header>
+
+<main class="screens">
+
+<!-- ═════════ 1. GARAGE ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">01 · Garage · after setup, no runs</div>
+    <div class="cap-t">WHP and the estimate, in the model colour</div>
+    <p class="cap-s">Demo persona (<code>demo/seed.js</code>), 2016 S6, Stage 2. Est. whp and the 60–130 range are blue with a dotted <code>EST</code>. The goal tick is white, not green. One dismissible import card, no progress meter. Range values are illustrative until <code>timeModel.js</code> runs.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><span class="slugchip">S6 · Stage 2</span></div>
+    <div class="bd">
+      <div class="lbl">Alex Reyner's build</div>
+      <h2 class="h1 mt4">2016 Audi S6</h2>
+      <p class="sm">APR → ET Spec · 93 octane · 9 parts installed</p>
+
+      <div class="tiles mt16">
+        <div class="tile">
+          <div class="lbl">Est. WHP</div>
+          <div class="ro ro-m est">501</div>
+          <div class="sub">+126 from parts</div>
+        </div>
+        <div class="tile" aria-label="Estimated 60 to 130 between 6.1 and 6.6 seconds.">
+          <div class="lbl">60–130</div>
+          <div class="ro ro-m est" aria-hidden="true">6.1–6.6</div>
+          <div class="mt8" aria-hidden="true"><span class="chip c-est">EST</span></div>
+        </div>
+        <div class="tile">
+          <div class="lbl">¼ mile</div>
+          <div class="ro ro-m t3">—</div>
+          <div class="sub">Not enough real runs at this power</div>
+        </div>
+      </div>
+      <div class="loss">Crank less 10% and 30 hp · Mustang-dyno basis ·
+        <details style="display:inline"><summary>How we estimate ›</summary></details>
+      </div>
+
+      <div class="pbar-wrap" role="img" aria-label="Your build: 501 wheel horsepower estimated. Planned parts take it to 610. Goal 650.">
+        <span class="pl top-l">1400+ top end</span>
+        <span class="pl goal-l">Goal 650</span>
+        <div class="pbar"><div class="now"></div><div class="plan"></div><div class="goal"></div></div>
+        <span class="pl now-l">501 whp now</span>
+        <span class="pl plan-l">+109 planned</span>
+      </div>
+
+      <div class="card importcard">
+        <p class="h3">Your build is on here. Your time isn't yet.</p>
+        <a class="lnk" href="#s2">Import a Dragy screenshot ›</a>
+        <div class="lbl">An old one counts</div>
+        <button type="button" class="x dismiss" aria-label="Dismiss the import reminder"><svg aria-hidden="true"><use href="#g-x"/></svg></button>
+      </div>
+
+      <div class="lbl mt20">Build map</div>
+      <ul class="bmap mt8">
+        <li><div><div class="n">Intake</div><div class="s">AWE AirGate · +12 whp est</div></div><span class="mk inst">● Installed</span></li>
+        <li><div><div class="n">Downpipes</div><div class="s">ARM · catted</div></div><span class="mk inst">● Installed</span></li>
+        <li><div><div class="n">Turbos</div><div class="s">TS1 hybrid · in your plan</div></div><span class="mk plan">○ Planned</span></li>
+      </ul>
+    </div>
+    <nav class="tabs" aria-label="Main"><span class="on">Garage</span><span>Parts</span><span>Plan</span><span>Times</span><span>Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 2. RUN FORM + PRE-SAVE BUILD CHECK ═════════ -->
+<figure class="screen" id="s2">
+  <figcaption>
+    <div class="cap-n">02 · Run form · pre-save build check (P0-12)</div>
+    <div class="cap-t">The flag before the save, with two real exits</div>
+    <p class="cap-s">An owner's 2015 RS7 entered as custom tune + E85 only (the GP-1 test shape). The closed-course line opens the form. The screenshot read has no ✓. Yellow ▲ is the only flag; whp and the range inside the sentence are blue.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="sheet-top"><span class="t">Log a run</span><button type="button" class="x" aria-label="Cancel"><svg aria-hidden="true"><use href="#g-x"/></svg></button></div>
+    <div class="bd">
+      <p class="d13">Log runs made at a drag strip, a sanctioned roll-race event or a closed course. Never on public roads.</p>
+
+      <div class="lbl mt16">To verify: Dragy screenshot or datalog</div>
+      <div class="card mt8 shot">
+        <div class="thumb" aria-hidden="true">DRAGY</div>
+        <div>
+          <div class="lbl">Screenshot read</div>
+          <div class="mono hi" style="font-weight:600;font-size:15px;margin-top:2px">60–130 · 4.30 s</div>
+          <div class="meta mt4">147.8 mph · 14 Nov 2026</div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="field"><label for="f-t">Time (s)</label><div class="inp" id="f-t">4.30</div></div>
+        <div class="field"><label for="f-m">Exit speed (mph)</label><div class="inp" id="f-m">147.8</div></div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Surface</label><div class="inp" style="font-family:var(--font-ui);font-weight:600;font-size:14px">Prepped strip ▾</div></div>
+        <div class="field"><label>DA (ft)</label><div class="inp">620</div></div>
+      </div>
+      <div class="field"><label>Video link (optional)</label><div class="inp"><span class="ph">https://</span></div><div class="hint">Supporting only · doesn't verify a run</div></div>
+
+      <div class="cons" role="status">
+        <div class="lbl"><svg aria-hidden="true" style="width:8px;height:8px;vertical-align:0"><use href="#g-tri"/></svg> Will be held · check your build</div>
+        <p>Your Garage has this car at <span class="num est">520 whp</span>. We'd estimate <span class="num est">6.4–7.0s</span> for that, so <span class="num">4.30s</span> would save as held. If the car has more (turbos, tune, fuel), add it first. The check uses the build you've entered, and it's saved with the run.</p>
+      </div>
+      <div class="btn-row mt12">
+        <button type="button" class="btn btn-p">Add my parts</button>
+        <button type="button" class="btn btn-s" aria-describedby="sa-note">Save anyway</button>
+      </div>
+      <p class="underline" id="sa-note">Save anyway saves it as held. To re-check it later, import the same screenshot again (up to 3 times).</p>
+      <button type="button" class="btn-t mt8">Cancel</button>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 3. VERIFIED MOMENT ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">03 · Verified-run moment (P1-15)</div>
+    <div class="cap-t">A calm peak. The chip is the only green.</div>
+    <p class="cap-s">The demo S6's first unedited Dragy run. White 64px readout, conditions line, a neutral placement card ("would place", never "ranked"), what goes public listed above the one orange button. 150ms fade, none under reduced motion. No confetti, no "record".</p>
+  </figcaption>
+  <div class="phone moment" role="dialog" aria-modal="true" aria-labelledby="vm-h">
+    <div class="sheet-top" style="border-bottom:0"><span></span><button type="button" class="x" aria-label="Close"><svg aria-hidden="true"><use href="#g-x"/></svg></button></div>
+    <div class="bd" style="padding-top:12px">
+      <span class="chip c-log hero"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY<span class="sr">Verified. Unedited Dragy screenshot, passes the plausibility check.</span></span>
+      <h2 class="h2 mt12" id="vm-h" tabindex="-1">Verified</h2>
+      <div class="ro ro-xl mt8" aria-hidden="true">6.31<span class="u">s</span></div>
+      <div class="meta mt8">60–130 · 28 Nov 2026 · DA 410 ft</div>
+      <details class="how"><summary>How we verify ›</summary><p>Verified means an unedited Dragy screenshot, or a datalog that matches the time, and the time passes a plausibility check against the car's power or its exit speed.</p></details>
+
+      <div class="card mt8">
+        <p class="h3">Would place <span class="mono">#10</span> on the 60–130 board</p>
+        <p class="sm mt4">Unranked: user runs don't rank yet.</p>
+        <p class="lbl mt8">Checked against: S6 · <span class="est">501 whp est.</span><br>Saved with the run</p>
+      </div>
+
+      <p class="sm mt20">Anyone with your link will see:</p>
+      <ul class="bul">
+        <li>your name and handle</li>
+        <li>your car, tuner and installed parts</li>
+        <li>your verified and held runs, labelled</li>
+      </ul>
+      <p class="sm mt4">Never shown: your email.</p>
+      <p class="meta mt12" style="text-transform:none;letter-spacing:0;font-family:var(--font-ui);font-size:11px">Log runs made at a drag strip, a sanctioned roll-race event or a closed course. Never on public roads.</p>
+
+      <button type="button" class="btn btn-p mt16">Make it public and copy my link</button>
+      <button type="button" class="btn-t">Not now</button>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 4. HELD, NOT REJECTED ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">04 · Held moment (P1-15 · P0-12)</div>
+    <div class="cap-t">"Held, not rejected": a fair ending</div>
+    <p class="cap-s">Same RS7 after <em>Save anyway</em>. Yellow ▲ chip, the time in grey (quieter than verified, never green), the R12 reason quoting the blue range, the fix path, a real submission count. No red, no share ask, no placement.</p>
+  </figcaption>
+  <div class="phone moment" role="dialog" aria-modal="true" aria-labelledby="hm-h">
+    <div class="sheet-top" style="border-bottom:0"><span></span><button type="button" class="x" aria-label="Close"><svg aria-hidden="true"><use href="#g-x"/></svg></button></div>
+    <div class="bd" style="padding-top:12px">
+      <span class="chip c-held"><svg aria-hidden="true"><use href="#g-tri"/></svg>HELD · DRAGY<span class="sr">Held, not ranked.</span></span>
+      <h2 class="h2 mt12" id="hm-h" tabindex="-1">Held, not rejected</h2>
+      <div class="ro ro-xl held mt8" style="font-size:48px" aria-hidden="true">4.30<span class="u" style="font-size:20px">s</span></div>
+      <div class="meta mt8">60–130 · 14 Nov 2026 · DA 620 ft</div>
+
+      <p class="body13 mt16">Your run is saved and you can see it. It won't place on the board until it checks out.</p>
+      <div class="card held mt12">
+        <p class="body13"><span class="mono hi" style="font-weight:600">2.1s</span> quicker than the <span class="mono est" style="font-weight:600">6.4–7.0s</span> estimate for <span class="mono est" style="font-weight:600">520 whp</span>.</p>
+      </div>
+      <p class="body13 mt12">If the car has more than your Garage shows (turbos, tune, fuel), add it, then re-check this run with the same screenshot.</p>
+      <p class="lbl mt8">Screenshot submissions: 1 of 3 used</p>
+
+      <button type="button" class="btn btn-p mt20">Fix my build</button>
+      <button type="button" class="btn-t">Back to my runs</button>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 5. TIMES + BOARD ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">05 · Times · your runs + the 60–130 board</div>
+    <div class="cap-t">Would place #10 (unranked), next to the real board</div>
+    <p class="cap-s">Board = the 60–130 rows in <code>LEADERBOARD</code>. Nobody is in the consent log, so every row is "Driver (unclaimed)" with car and tuner (D4). The S8 at 4.71 is the one row Sofia's re-test reports as held. YOU is outlined in blue (your car), not yellow. The last strip shows row states that aren't on today's board.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><span class="slugchip">S6 · Stage 2</span></div>
+    <div class="bd">
+      <h2 class="h1" style="font-size:22px">Times</h2>
+
+      <div class="lbl mt12">Your best · 60–130</div>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin-top:6px">
+        <div class="ro ro-l">6.31<span class="u">s</span></div>
+        <a href="#" class="chip c-log hero c-link" style="min-height:28px"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY ›<span class="sr">Verified. Open run detail.</span></a>
+      </div>
+      <p class="sm mt4">would place <span class="mono hi">#10</span> (unranked)</p>
+      <p class="lbl mt8" style="font-weight:400"><svg aria-hidden="true" style="width:8px;height:8px"><use href="#g-tri"/></svg> 1 quicker claim in your runs · claims don't rank</p>
+
+      <div class="lbl mt20">Your runs</div>
+      <div class="card mt8 runcard">
+        <div><div class="ro ro-s">6.31<span class="u" style="font-size:12px">s</span></div><div class="meta mt4">60–130 · 28 Nov · DA 410 ft</div></div>
+        <span class="chip c-log"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span>
+      </div>
+      <div class="card claim mt8 runcard">
+        <div><div class="ro ro-s claim">5.98<span class="u" style="font-size:12px">s</span></div><div class="meta mt4">60–130 · 02 Nov · typed by hand</div></div>
+        <span class="chip c-claim"><svg aria-hidden="true"><use href="#g-tri"/></svg>CLAIM<span class="sr">Claim. No screenshot or datalog, so it doesn't rank.</span></span>
+      </div>
+
+      <div class="lbl mt24" style="color:var(--text-hi)">60–130 · Audi 4.0T</div>
+      <p class="lbh">Ranked = Dragy, datalog or sheet time that passes the check · <span style="color:var(--text-2);text-decoration:underline">How we verify ›</span></p>
+      <p class="lbh">Runs from a strip, a sanctioned roll-race or a closed course</p>
+
+      <ol class="lb" aria-label="60 to 130 board">
+        <li><span class="rk">1</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">C7.5 RS6 · Level Performance · G30-990a · VP Race</div></div><div class="rt"><span class="ro ro-s">4.03</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">2</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">B8.5 S5 · Unknown / ET Spec · XR5756 · E75</div></div><div class="rt"><span class="ro ro-s">4.10</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">3</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">D4 S8 · C4 / Slavov · G42 · Pump E85</div></div><div class="rt"><span class="ro ro-s">4.33</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">4</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">C7 RS7 · C4 / ET Spec · Xona 6564 · E65</div></div><div class="rt"><span class="ro ro-s">4.49</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">5</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">D4 A8L · C4 / ET Spec · G45-1500 · Pump E85</div></div><div class="rt"><span class="ro ro-s">4.80</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">6</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">C7.5 RS7P · C4 / Slavov · XR5756 · Pump E85</div></div><div class="rt"><span class="ro ro-s">4.91</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">7</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">D4.5 A8L · Self Tuned · XRC5357S · E78</div></div><div class="rt"><span class="ro ro-s">4.96</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">8</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">C7.5 RS7 · C4 · XR5756 · E77</div></div><div class="rt"><span class="ro ro-s">4.97</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">9</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">C7.5 RS7 · Kyle / Unknown · TS1 · E38</div></div><div class="rt"><span class="ro ro-s">5.04</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">10</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">B8 S5 · DS1 Stg 2 / Self · Stock turbos · E30</div></div><div class="rt"><span class="ro ro-s">6.38</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">11</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">D4.5 A8 · DS1 Stg 4X / Leistune · Stock turbos</div></div><div class="rt"><span class="ro ro-s">8.02</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li><span class="rk">12</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">D4 A8 · DS1 Stg 2 / Jackal · Stock turbos · E25</div></div><div class="rt"><span class="ro ro-s">8.22</span><span class="chip c-sheet">SHEET</span></div></li>
+        <li class="held"><span class="rk" aria-hidden="true"><svg style="width:10px;height:10px"><use href="#g-tri"/></svg></span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">D4.5 S8 · Load Logic / ET Spec · 71mm · E45</div><div class="why">Held · quicker than its 140.6 mph exit supports</div></div><div class="rt"><span class="ro ro-s held">4.71</span><span class="chip c-held"><svg aria-hidden="true"><use href="#g-tri"/></svg>HELD</span></div></li>
+        <li class="you"><span class="rk t3" aria-hidden="true">—</span><div><div class="nm">You · Alex Reyner</div><div class="sp">S6 · APR → ET Spec · Stock turbos</div><div class="wp">Would place <b>#10</b> · unranked · user runs don't rank yet</div></div><div class="rt"><span class="ro ro-s">6.31</span><span class="chip c-log"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span></div></li>
+      </ol>
+
+      <p class="lbh mt12"><svg aria-hidden="true" style="width:8px;height:8px"><use href="#g-tri"/></svg> 1 of your times is a claim · not shown</p>
+      <p class="lbh">Sheet times: Audi 4.0T Drag Racing Leaderboard ↗ · <span style="text-decoration:underline">Remove my name</span></p>
+
+      <button type="button" class="btn btn-p mt16" style="flex-direction:column">Log a run<span class="btn-sub">Dragy screenshot or datalog to verify</span></button>
+
+      <div class="ref">
+        <div class="lbl">State reference · not on today's board</div>
+        <ol class="lb" aria-label="Row state reference">
+          <li class="unc"><span class="rk t3" aria-hidden="true">—</span><div><div class="nm">Driver <i>(unclaimed)</i></div><div class="sp">Sheet row with no trap and no stock time</div></div><div class="rt"><span class="ro ro-s claim">x.xx</span><span class="chip c-claim">SHEET · UNCHECKED</span></div></li>
+          <li class="unc"><span class="rk t3" aria-hidden="true">—</span><div><div class="nm" style="color:var(--text-2)">Your run</div><div class="sp">Couldn't be checked (R23)</div></div><div class="rt"><span class="ro ro-s claim">x.xx</span><span class="chip c-claim"><svg aria-hidden="true"><use href="#g-tri"/></svg>CLAIM · UNCHECKED</span></div></li>
+        </ol>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Main"><span>Garage</span><span>Parts</span><span>Plan</span><span class="on">Times</span><span>Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 6. ACTIVATION "OUR PICK" ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">06 · Activation card · honest stats (P0-13, outcome B)</div>
+    <div class="cap-t">"Our pick", said plainly, with no invented count</div>
+    <p class="cap-s">A new owner, stock 2016 S7. No "builds like yours", no "63", no "solved problem". A neutral <code>OUR PICK</code> chip and the reason it's editorial. The price is white (it was green), the gain is blue, and there's no ★ or ✓.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><span class="slugchip">S7 · Stock</span></div>
+    <div class="acthero">
+      <div style="display:flex;justify-content:space-between;align-items:center"><span class="lbl">Your build · S7</span><a class="tlink" href="#">Edit car</a></div>
+      <div class="acth"><span class="ro" style="font-size:30px">375</span><span class="unit">whp · factory</span><span class="ready">+12 whp est. ready today</span></div>
+      <div class="pbar-wrap" style="margin:26px 0 30px" role="img" aria-label="Stock 375 wheel horsepower. One part takes this to 387.">
+        <span class="pl top-l">Daily safe</span>
+        <div class="pbar"><div class="now" style="width:26.8%"></div><div class="plan" style="left:26.8%;width:1.2%"></div></div>
+        <span class="pl now-l">375 whp</span>
+      </div>
+    </div>
+    <div class="bd">
+      <h2 class="h3" style="font-size:17px"><span class="mark" aria-hidden="true">[→]</span> A good first mod</h2>
+      <div class="card raised mt12">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span class="lbl" style="color:var(--text-2)">AWE</span>
+          <span class="chip c-neutral">OUR PICK</span>
+        </div>
+        <p class="h3 mt8" style="font-size:17px">Cold Air / High-Flow Intake</p>
+        <div class="mono hi" style="font-weight:600;font-size:16px;margin-top:2px">$449</div>
+        <p class="body13 mt8"><strong style="color:var(--text-hi)">Our pick for a first mod.</strong> AWE AirGate Intake. DIY Friendly install. Worth reading the part notes first.</p>
+        <p class="lbh mt8">DIY friendly install · <span class="est">+12 whp est</span></p>
+        <details class="how"><summary>Why this pick ›</summary><p>We pick by fit for your model, what the board's cars run, and price. It's our call, not a survey.</p></details>
+        <div class="btn-row">
+          <button type="button" class="btn btn-p">Start my build</button>
+          <button type="button" class="btn btn-s">+1 option</button>
+        </div>
+      </div>
+
+      <h2 class="h3 mt24" style="font-size:17px">Our suggested order</h2>
+      <ol class="steps">
+        <li class="now"><span class="m" aria-hidden="true">[→]</span><span>Intake <span class="w">· first</span></span><span class="g">+12 whp</span></li>
+        <li><span class="m" aria-hidden="true">[ ]</span><span>Stage 1 tune <span class="w">· next</span></span><span class="g">est</span></li>
+        <li><span class="m" aria-hidden="true">[ ]</span><span>Downpipes <span class="w">· with Stage 2</span></span><span class="g">est</span></li>
+      </ol>
+      <a class="lnk mt8" href="#s7">See real 4.0T builds ›</a>
+    </div>
+    <nav class="tabs" aria-label="Main"><span class="on">Garage</span><span>Parts</span><span>Plan</span><span>Times</span><span>Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 7. FEATURED BUILDS ═════════ -->
+<figure class="screen" id="s7">
+  <figcaption>
+    <div class="cap-n">07 · Builds · featured shelf + detail (P1-13)</div>
+    <div class="cap-t">Real cars, each time keeps its own label</div>
+    <p class="cap-s">No shop-owned cars (D11 item 3), so Level Performance and FE Performance are out. Uncleared drivers appear as "Driver (unclaimed)" only to reach the minimum of 3. One stock-turbo build. <code>FEATURED</code> is never ✓. Their time is white + <code>SHEET</code>; your estimate is blue and illustrative.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><span class="slugchip">S6 · Stage 2</span></div>
+    <div class="bd">
+      <h2 class="h1" style="font-size:22px">Featured builds</h2>
+      <p class="sm mt4">Picked for how complete the build is. Each time keeps its own label.</p>
+      <div class="shelf mt12" role="list" aria-label="Featured builds">
+        <div class="fcard" role="listitem">
+          <div class="chips"><span class="chip c-neutral">FEATURED</span></div>
+          <p class="nm mt8" style="font:600 15px/1.3 var(--font-ui);color:var(--text-2)">Driver <span style="font-weight:400;color:var(--text-3)">(unclaimed)</span></p>
+          <p class="sm">C7 RS7 · C4 / ET Spec</p>
+          <p class="lbh mt4">Xona 6564 · E65 · port · SRM · catless</p>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="ro ro-s" style="font-size:22px">4.49</span><span class="chip c-sheet">SHEET</span></div>
+          <p class="lbh">60–130</p>
+        </div>
+        <div class="fcard" role="listitem">
+          <div class="chips"><span class="chip c-neutral">FEATURED</span></div>
+          <p class="nm mt8" style="font:600 15px/1.3 var(--font-ui);color:var(--text-2)">Driver <span style="font-weight:400;color:var(--text-3)">(unclaimed)</span></p>
+          <p class="sm">D4.5 A8L · Self Tuned</p>
+          <p class="lbh mt4">XRC5357S · E78 · port · FRA · stock trans</p>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="ro ro-s" style="font-size:22px">4.96</span><span class="chip c-sheet">SHEET</span></div>
+          <p class="lbh">60–130</p>
+        </div>
+        <div class="fcard" role="listitem">
+          <div class="chips"><span class="chip c-neutral">FEATURED</span></div>
+          <p class="nm mt8" style="font:600 15px/1.3 var(--font-ui);color:var(--text-2)">Driver <span style="font-weight:400;color:var(--text-3)">(unclaimed)</span></p>
+          <p class="sm">D4.5 A8 · DS1 Stg 4X / Leistune</p>
+          <p class="lbh mt4">Stock turbos · Pump E85 · DI only</p>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:10px"><span class="ro ro-s" style="font-size:22px">8.02</span><span class="chip c-sheet">SHEET</span></div>
+          <p class="lbh">60–130</p>
+        </div>
+      </div>
+
+      <div class="card raised mt16">
+        <div class="lbl">Featured · detail</div>
+        <p class="h3 mt4" style="font-size:17px">C7 RS7 · C4 / ET Spec</p>
+        <p class="sm">Driver (unclaimed)</p>
+        <div class="split mt12">
+          <div><div class="lbl">Their time</div><div class="ro ro-s mt4" style="font-size:22px">4.49</div><div class="mt4"><span class="chip c-sheet">SHEET</span></div></div>
+          <div class="model" aria-label="Estimated on your S6 with this build: between 4.8 and 5.3 seconds."><div class="lbl">Est. on your S6</div><div class="ro ro-s est mt4" style="font-size:22px" aria-hidden="true">4.8–5.3</div><div class="mt4" aria-hidden="true"><span class="chip c-est">EST</span></div></div>
+        </div>
+        <p class="body13 mt12">What this car runs, not a guarantee for yours. Your estimate is above.</p>
+        <button type="button" class="btn btn-p mt12">Copy to my plan</button>
+        <p class="underline">Goes to your planned parts, not installed. You see what's copied first, and you can undo it.</p>
+      </div>
+    </div>
+    <nav class="tabs" aria-label="Main"><span>Garage</span><span>Parts</span><span>Plan</span><span>Times</span><span class="on">Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 8. PUBLIC PROFILE + SHARE CARD ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">08 · Public profile (visitor view) + receipt card</div>
+    <div class="cap-t">The card does the arguing</div>
+    <p class="cap-s">Demo persona's public page. Best is the verified run in white with its green chip and "would place #10 (unranked)". Claims aren't shown, and the footer says so. The receipt card uses the same readout and chip, in Plex Mono, at 4:5. A real person needs a <code>consent_ref</code>; without one it renders "Driver (unclaimed)" and no handle.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><span></span></div>
+    <div class="bd">
+      <div class="lbl" style="text-transform:none">@reyner_s6</div>
+      <h2 class="h1 mt4">Alex Reyner's S6</h2>
+      <p class="sm">2016 Audi S6 · APR → ET Spec · Daytona Grey</p>
+
+      <div class="stats3 mt16">
+        <div class="stat">
+          <div class="lbl">Best 60–130</div>
+          <div class="ro ro-m mt4" style="font-size:24px">6.31</div>
+          <div class="mt8"><span class="chip c-log"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span></div>
+          <div class="sub lbh mt4" style="text-transform:none;letter-spacing:0;font-family:var(--font-ui);font-size:11px;color:var(--text-2)">would place #10 (unranked)</div>
+        </div>
+        <div class="stat"><div class="lbl">WHP</div><div class="ro ro-m est mt4" style="font-size:24px">501</div><div class="lbh mt8">est.</div></div>
+        <div class="stat"><div class="lbl">Mods</div><div class="ro ro-m mt4" style="font-size:24px">9</div></div>
+      </div>
+
+      <div class="ptabs" role="tablist"><span role="tab" aria-selected="false">Build</span><span role="tab" aria-selected="true" class="on">Runs (1)</span></div>
+      <div class="card mt12 runcard">
+        <div><div class="ro ro-s">6.31<span class="u" style="font-size:12px">s</span></div><div class="meta mt4">60–130 · 28 Nov 2026 · DA 410 ft</div></div>
+        <span class="chip c-log"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span>
+      </div>
+      <p class="lbh mt8">1 claimed time not shown</p>
+      <p class="sm mt8">Times marked ✓ LOG were checked by The Proof. <span style="text-decoration:underline">How we verify ›</span></p>
+
+      <div class="lbl mt24">Receipt card · 1080 × 1350 export, shown at 339px</div>
+      <div class="rcpt mt8" role="img" aria-label="Receipt card: 6.31 second 60 to 130, verified from an unedited Dragy screenshot. 2016 S6, APR to ET Spec. Would place 10 on The Proof's 60 to 130 board.">
+        <div class="top"><span class="wm">the<b>/</b>proof</span><span class="lbh" style="font-size:9px;line-height:1">60–130 · Audi 4.0T</span></div>
+        <div class="rhero">6.31<span class="u">s</span></div>
+        <div class="mt12"><span class="chip c-log hero" style="font-size:11px;padding:3px 8px"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span></div>
+        <p class="lbh mt8" style="color:var(--text-2)">DA 410 ft · 93 octane</p>
+        <div class="who">
+          <p style="font:700 16px/1.25 var(--font-ui);color:#fff">Alex Reyner</p>
+          <p class="sm">2016 S6 · APR → ET Spec · Stock turbos</p>
+          <p class="lbh">AWE intake · ARM DP · IE FMIC · APR Stage 2</p>
+        </div>
+        <p class="mono" style="font-weight:600;font-size:11px;letter-spacing:.06em;color:#fff;margin-top:12px;text-transform:uppercase">Would place #10 on the 60–130 board</p>
+        <div class="foot"><span class="url">theproof.build/@reyner_s6</span><span class="lbh" style="white-space:nowrap">28 Nov 2026</span></div>
+      </div>
+    </div>
+    <div class="sticky-cta"><button type="button" class="btn btn-p">Plan your own 4.0T build →</button></div>
+  </div>
+</figure>
+
+</main>
+
+<footer class="doc" style="padding-bottom:40px">
+  <h2>Notes</h2>
+  <ul class="bul" style="max-width:820px;font-size:13px">
+    <li>Board data: the 60–130 rows of <code class="mono">LEADERBOARD</code> (<code class="mono">src/App.jsx:159-175</code>). Placement #10 counts the 9 ranked rows quicker than 6.31; the build uses <code class="mono">myPlacement()</code>. The held reason's gap comes from <code class="mono">judgeTime</code> at build time, so it isn't quoted here.</li>
+    <li>Names: nobody is in the consent log, so no real driver is named. The owner on screens 1, 3, 5 and 8 is the fictional demo persona.</li>
+    <li>Estimates (screens 1, 2, 4, 7) are illustrative until <code class="mono">src/lib/timeModel.js</code> produces them.</li>
+    <li>Desktop: the same components in a 720px column (480px for the moment dialogs), with the header bar scaling to 1400px. See spec §6.</li>
+    <li>Static mockup: buttons do nothing, and nothing is sent anywhere. The only external requests are the Google Fonts stylesheet and font files.</li>
+  </ul>
+</footer>
+</body>
+</html>

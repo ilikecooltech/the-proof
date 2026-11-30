@@ -1,0 +1,180 @@
+# Visual direction v4 ("colour as evidence"): QA verification
+
+Tester: Sofia · 2026-11-30 · Branch `feat/visual-v4` @ `09589a9` (12 commits on `fce3610`, worktree `agent-a5452d407555e4cf8`, clean)
+Specs: `ux/visual-direction-v4.md` §12 (10 checks) and §3.4 migration map · reference `ux/mockups/psych-ux-v4.html` · Jun's notes `eng/visual-v4-notes.md`
+
+## Verdict: **PASS with conditions.** Ready to merge as a styling change. 7 of 10 §12 checks pass outright, 3 pass in part (§12.3, §12.7, §12.10), and the integrity behaviour is identical to `2ba957c`.
+
+- **Integrity regression: none.** Held, claim and verified sets, board rows and pre-save verdicts are byte-identical to the base build (see "Regression" below). The only logic-adjacent change is `UNCHECKED_CONSEQUENCE.tone` "warn"→"claim", and that value is only used as a CSS class suffix (`rf-cons-${c.tone}`).
+- **Conditions (none of them blocks the merge):** BUG-040 to BUG-044 are all P3. The three partial checks need a decision or a later component (the EST chip, the SHEET chip and the remaining text glyphs), not a fix to what Jun built.
+- **First visual check:** Jun couldn't open a browser, so this is the first time anyone has seen the build. Nothing is broken. No horizontal scroll, axe 0 everywhere, 0 console errors.
+
+## How I tested
+- **Harness:** `qa/harness/visual-v4/` serves the worktree's `App.jsx` through the demo stubs (in-memory Supabase, PostHog stub, network guard), with axe-core 4.12.1 and a probe script (`probe.js`: colour audit, overflow, row metrics, control-border contrast, motion, axe). The same harness, pointed at an export of `fce3610`, gave me a **base build to diff against**. Both ran on localhost only.
+- **Browser:** headless Chrome over CDP at 375×812 (DPR 2, mobile) and 1280×900. Media emulation covered `prefers-reduced-motion`, `forced-colors` and `prefers-contrast`. Keyboard focus was driven by real key events, and I dumped the accessibility tree for the screen-reader check. The fonts were the real IBM Plex Mono 400/600 and Titillium Web 400/600/700, confirmed loaded.
+- **Test data:** all in the in-memory stub, reset on reload. I typed into Log a run and saved 8.50 s and 4.30 s runs with an `example.com` slip URL. I made no real accounts and sent no network writes.
+
+## §12 acceptance checks
+
+| # | Check | Result | Evidence |
+|---|---|---|---|
+| 1 | `--verify` only on evidence chips / ✓ suffix; no green price, gain, installed mark, toast, switch or DA | **PASS** | `grep "var(--verify"` → `.gh-verified`, `.proof-log`, `.proof-link.proof-log`, `.cmt-proven`, `.lb-log` only (§3.4 B). F greps: no legacy `--measure/--yellow/--relevant/--blue/--green`, and raw rgba only in `:root`. The computed-colour audit of every rendered element on every tab and sheet at 375 found green only on the ProofBadge, the LOG chips, PROVEN (Builds) and the Garage ✓ suffix. The toast "8.5S LOGGED ✓", "[✓]" installed marks, prices, the `✓ DATALOG GATED` slug and DA are all neutral now. |
+| 2 | No yellow on a measured number or estimate; yellow only with ▲ | **PASS** (one documented exception) | Yellow found only on: health chips `▲ MAXED`, held board row (▲ in the rank cell, HELD line, REVIEW chip), pre-save `▲ WILL BE HELD`, Garage `▲ CHECK` card, Profile `▲ THIS DEVICE ONLY`. Every hit has a ▲ in the same row. Base had yellow on the Times hero, the YOU row, mph/trap, est. WHP and the Garage times; all are gone. **Exception:** `.v-alert.warn` fitment warnings use ⚠, not ▲ (Jun skipped item 4). Needs Theo's call: swap the glyph or go neutral. |
+| 3 | Every estimate on Garage, Parts, Planner is blue with EST or in an "estimate" sentence | **PARTIAL** | Blue is applied everywhere: est. WHP 569, the `est 6.8–8.3` range, +194, part gains, `+74`/`+95`, `0.9s quicker`, the planned hatch and label, setup hero 569 and +194, planner 645, the model curve. **Missing:** the label on Parts gains. The list rows show `+74` / `+0` and the part card shows `+WHP +74` with no "est" (its neighbour `+EST WTQ` has it). The `EST` chip doesn't exist on this branch. → BUG-043. |
+| 4 | Claims dashed, `--text-2`, no colour, opacity 1; axe color-contrast passes with a claim | **PASS** | Claim card: `1px dashed rgb(96,96,126)`, time `rgb(180,180,204)` 17px Plex Mono, transparent fill, **effective opacity 1.00** (base: 0.75, with green or blue numbers). Claim chip: dashed `#60607E`, text-2, SVG ▲. Pre-save claim outcomes (`▲ WON'T RANK`, `▲ SAVES AS A CLAIM`) are dashed and uncoloured. axe WCAG 2.0/2.1 A+AA on Times with 3 claim cards: **0** (375) / **0** (1280). With a held pre-save block open: **0**. Board with the held row: **0**. |
+| 5 | Focus ring white and visible on primary, inputs, chips | **PASS** | Keyboard-modality focus, `:focus-visible` true, `outline: solid 2px rgb(255,255,255)`, offset 2px on: `Log a run` (orange primary), the ProofBadge link, the sort select, **all 12 run-form fields** (date, type select, time, mph, surface select, fuel, tune-type select, DA, air temp, tires, video, notes), and the trap lookup input. Focused border goes `--text-hi`. Shots 10, 11, 14. |
+| 6 | Input borders ≥ 3:1 | **PASS** | Measured composite: run-form inputs/selects `#60607E` on `#101017` **3.13:1**. Sort select, segmented pills and refresh on `--bg` **3.27:1**. Cancel 3.13:1. These match §3.2 exactly. |
+| 7 | ✓/▲ render identically (SVG); no glyph read aloud | **PARTIAL** | Chips, the hero badge, LOG, PROVEN, the held rank cell, CHECK, HEADS UP, THIS DEVICE ONLY and the pre-save labels are 8px SVG, `aria-hidden`, `focusable=false`. AX tree: run cards read "VERIFIED BY DATALOG" / "CLAIM — ONLY 60–130 RUNS…", the board reads "4.03 LOG", the held row reads "REVIEW Held, not ranked…". No glyph is read on any chip. **Still read aloud (text glyphs):** `▲ MAXED` (health chips, a yellow flag), `…clears fuel sys ▲` (Garage build map), `8.92 ✓ DA -260ft` (YOU row), `✓ DATALOG GATED` (header). → BUG-042. **Not tested:** real Android Chrome / iOS Safari and VoiceOver/TalkBack (no devices here). Rendering is font-independent by construction (inline SVG, `currentColor`). Needs a 10-minute device pass before launch. |
+| 8 | Reduced motion: no fade, no fill animation; no count-up anywhere | **PASS** | Under `reduce`: `document.getAnimations()` = **0** on Garage, Times and straight after saving a run. Toast `animation-name: none`, progress-fill `transition-duration: 0s`. The **spinner is static**: `.draggy-spin` → none, and the inline `animation: spin` on "Loading your runs…" also → none, because `!important` in the stylesheet beats an inline normal declaration. Without reduce the inline spinner still spins. No count-up: no rAF/interval counters in `App.jsx`. Keyframes are opacity-only (`fadeIn`, `toastIn`). **Static spinner: acceptable.** Both spinners sit beside words ("Loading your runs…", "Reading screenshot…"), so the state is still conveyed, and §7 says "None". Minor: a still ⟳ can read as a refresh icon. Theo could swap it for "…" under reduce later. |
+| 9 | 375×812: no horizontal scroll; Garage range one line (R11) | **PASS** | `scrollWidth = 375` on Garage, Parts, part sheet, Times (My runs / Trap chart / Leaderboard), run form, Builds, Profile, setup, setup on Stock, planner, share card, public sheet + Runs tab. Same at 1280. **R11:** the live range "6.8–8.3" (S6 with a held best) is 1 line, 74.1px, ends 5.4px inside the tile. Synthetic strings in the live tile: 6.3–7.3 / 4.7–5.1 (22px) and 10.9–11.3 / 10.4–12.7 / 11.2–13.7 (17px) all fit on 1 line at 375 (tightest margin 3.2px). Jun left the Garage tiles in Titillium (skipped item 5), so this is unchanged from `2709772`. FYI: at 360 the 9-char ranges overflow by 1.5px, and at 320 everything does. That's outside the acceptance width and pre-existing. **Times hero** 40px Plex Mono "8.92s" is 108px wide (ends x=126), and the ✓ PROVEN badge sits right with no wrap. **Board times** right-align at x=343 with the LOG/REVIEW chip under them. |
+| 10 | Greyscale Times: verified / held / claim / sheet distinguishable by glyph, word, border | **PARTIAL (3 of 4)** | Shots 05 and 06. Verified: solid ✓ LOG chip, white time. Held: ▲ in the rank cell, "HELD — … OUTSIDE THE VERIFIED BAND", REVIEW chip, grey time. Claim: dashed card + dashed ▲ CLAIM chip, grey time. All three separate cleanly without colour. **Sheet: not testable.** No row on this branch renders `SHEET`. Board sheet rows still show `✓ LOG` (BUG-008, P0-04 scope), and the §9.1 chip family isn't built (Jun skipped item 3). Note that held and verified rows have the same *solid* border (correct per §3.1: "solid = we checked it"), so the ▲ and the words do the separating there. |
+
+### The things Jun asked me to look at
+- **White focus ring on run-form inputs, select and trap lookup:** passes, see §12.5. The `outline:none` removals work.
+- **17px Plex Mono times, row heights:** board rows are **unchanged** (73.0 / held 86.0 / YOU 57.0 px at 375; held 73.0 at 1280; all ≥ 52). Run cards are **3.6px shorter** (verified 138.0 → 134.4, claim 115.0 → 111.4) because 24px Titillium became 17px mono. Nothing reflows or clips.
+- **Reduced-motion spinner static:** acceptable, see §12.8.
+- **Garage range on one line at 375 (R11):** passes, see §12.9.
+- **Claims dashed + grey with axe passing:** passes, see §12.4.
+- **Greyscale Times:** verified, held and claim are distinguishable. Sheet can't be tested yet (§12.10).
+- **Setup fuel row on Stock:** the three fuel buttons are `disabled`, text `--text-3` on `--surface-raised` (6.22:1), opacity 1, border `--line`. Readable, no opacity on text. axe 0. (They're native-`disabled` rather than `aria-disabled` + `aria-describedby` per §9.6. That's pre-existing and fine for now.)
+- **Trap chart:** the model curve, legend swatch, lookup output and "4.4 mph below" are blue. Real runs are `--text-3`. The "you" dot is white. axe 0.
+
+### §3.4 migration map spot-checks (computed styles, 375)
+- **B (stays green):** exactly the five selectors. **C:** prices white; installed `[✓]` neutral; toggle and selected stripe orange; toast neutral (`--surface-raised`, white); `.rf-cons-ok` (WILL RANK) `--line-strong` + white label, no ✓; public/share best time white with no inline style; DA neutral; mtbtn installed/wishlist orange. **D:** Times hero, run-card time/mph/ET/trap and board times are white; YOU row `--surface` + `--model-bd` outline, time white, rank `--text-3`; held row solid `--caution-bd` on `--caution-bg` (was dashed, .04); claim chip/card dashed `--line-control`; focus per spec. **E:** wishlist dot blue; "For your build" / POPULAR / FEEL IT chips neutral.
+- **Jun's three deviations from the map:** I agree with all three (`.hdr-slug-verify` kept and neutral because it *is* used; `.pbar-ceiling-lbl` white; `.tcmp-col.custom .tcmp-big` white because it's a measured time). Class-name substitutions (`.gh-model`, `.pfx-model/readout/claim`) are fine.
+- **§3.2 spot-check (5 rows, ±0.05):** verify on `--verify-bg` 10.45 (10.47) · text-2 on surface 9.33 (9.33) · model on surface 10.07 (10.07) · line-control on bg 3.27 (3.27) · text-2 claim on bg 9.74 (9.74). **Doc note for Theo:** the held rows in §3.2 were computed with a `.06` fill, but `--caution-bg` is `.08`. Built values are caution on held fill **11.13** (table 11.58) and text-3 on held fill **5.55** (table 5.78). Both still pass comfortably; the table just needs updating.
+- **`prefers-contrast: more`:** `--text-3` → `#B4B4CC` and `--line` → `#60607E` apply. **The 1.5px chip border does not** (BUG-041). **`forced-colors: active`:** chips keep a 1px border in the system colour; claims stay *dashed* and verified stay solid, so the border language survives.
+
+## Regression: integrity behaviour vs the P1-10 PASS at `2ba957c`
+**Identical. PASS.**
+- **Code:** `git diff 2ba957c 09589a9 -- src/lib src/components api demo` → only `Glyph.jsx` (new, presentational) and the one-word `runChecks.js` tone change. `tone` is read in one place, `className={`rf-cons rf-cons-${c.tone}`}`. The test still asserts `c === UNCHECKED_CONSEQUENCE`. Every non-CSS hunk in `App.jsx` is a class name, an inline-colour removal, a `<Glyph>` swap or a comment. The class conditionals that were added (`gh-claim`, `grun-claim`, `tm-claim`, `pfx-claim`) read the existing `myProof()` and change no data. `dl-error` went `role="status"` → `role="alert"` as briefed.
+- **Node (R9 held table, same script as the P1-10 passes):** v4 output vs base `fce3610` output → **byte-identical** (127 lines). Board: 12 ranked, **Skip Hickey the only held row**, unchecked rows unchanged, demo S6 runs ok/slow-note as at `2709772`, the GP-1 fixture identical.
+- **UI, same steps on v4 and base:** board rows, order, held row and YOU row "10" are identical. Pre-save verdicts are identical (8.50 no datalog → WON'T RANK; + slip → WILL RANK #10; 4.30 → WILL BE HELD; 1/4 Mile → SAVES AS A CLAIM). Only the colours and glyph rendering differ. Saving 8.50 s → hero 8.5s ✓ PROVEN. Saving 4.30 s → Garage `▲ CHECK` card, and the 60-130 tile drops to the range. Run-card sets: 3 claims, 5 verified + saved runs, the same as base.
+- **Tests · build · lint:** 53/53 · build OK (the existing >500 kB chunk warning) · lint 6 problems (5 errors, 1 warning), the same as the `feat/whp-likely-times` baseline. Jun added none.
+- **Console:** 0 errors/warnings across every flow above (375 and 1280).
+
+**Pre-existing and unchanged, worth Darrell seeing:** BUG-038 (P1) still reproduces identically. After saving a held 4.30 s run, the Times hero reads "YOUR BEST 4.3s ✓ PROVEN" and the run card "✓ LOG" while the Garage shows ▲ CHECK. Under v4 that run now wears exactly the verified look (white number, green solid chip), which v4 reserves for verified. It isn't a v4 regression; it's the same bug with clearer styling. BUG-037: the public Runs-tab dot is now neutral grey (no longer false green), but claims and verified runs remain indistinguishable there. BUG-017: the "850 PLANNED" / "1400+ TOP END" collision and the flush-left board requirement line are unchanged (the label is now blue, so it's a little more visible).
+
+## Bugs filed this pass (details in `qa/bugs.md`)
+| ID | Sev | Title |
+|---|---|---|
+| BUG-040 | P3 | Field-band caption still says "YELLOW LINE = YOUR 8.92"; the marker is now blue, and isn't drawn at all in the top band |
+| BUG-041 | P3 | `prefers-contrast: more` 1.5px chip border never applies (later `border:` shorthands win on source order) |
+| BUG-042 | P3 | Text ✓/▲ still read aloud: `▲ MAXED`, `clears fuel sys ▲`, YOU row `✓ DA`, `✓ DATALOG GATED` |
+| BUG-043 | P3 | Parts gains are blue but carry no "est" (`+74`, `+WHP +74`), §12.3 |
+| BUG-044 | P3 | Border language leftovers: Draggy import button is dashed orange, and the 📷 emoji remains (§8); measured times display at 1 dp ("8.5s") |
+
+## Screenshots for Darrell (375×812, `qa/visual-v4-shots/`)
+`01-garage-375` · `02-times-myruns-375` · `03-times-runcards-claim-vs-verified-375` · `04-times-board-verified-held-you-375` · `05-times-board-GREYSCALE-375` · `06-times-runcards-GREYSCALE-375` · `07-runform-top-375` · `08-runform-presave-wontrank-claim-375` · `09-runform-presave-willrank-375` · `10-runform-focus-ring-input-375` · `11-runform-focus-ring-select-375` · `12-runform-presave-held-375` · `13-verified-moment-after-save-375` · `14-trap-lookup-focus-ring-375` · `15-garage-after-verified-save-375`.
+The "verified moment" screen from the mockup (§10 screen 3, `verified-moment.md`) **isn't built on this branch**. Shot 13 is what a user actually sees after saving a verified run: the neutral toast "8.5S LOGGED ✓", a white 8.5s hero and the green ✓ PROVEN badge as the only green.
+
+## Housekeeping
+Nothing saved outside the in-memory stub. No `src/` or `api/` edits, no commits. The harness lives in `qa/harness/visual-v4/`. I added two temporary entries to `.claude/launch.json` and restored it afterwards. The preview servers on :5182/:5183 may still be running; there's no stop tool in this session. `npm run build` wrote the gitignored `dist/` in the worktree.
+
+---
+
+# BUG-038 RE-TEST at `99251cf` (2026-11-30, Sofia, 1 commit on `09589a9`, worktree clean, 55 tests)
+
+## Verdict: **CONDITIONAL PASS.** All five things asked for are fixed. One surface Jun didn't list still calls a held run "Your best" (BUG-045, P2, a one-line change). Integrity is unchanged and the v4 §12 results still hold.
+
+Same harness and data as above (localhost demo stubs, headless Chrome 375×812). Repro: S6 demo seed, Times → Log a run → 60-130 **4.30 s** + slip URL → Save (held: "3.2s quicker than the 6.8–8.3 s estimate"). For state C I then deleted the five verified runs from the in-memory stub.
+
+| # | Check | Result | Evidence (375) |
+|---|---|---|---|
+| 1 | Times hero never shows a held run as ✓ PROVEN; with no verified run it reads "No verified run yet" | **PASS** | After the held save: "Your best **8.92s** ✓ Proven › · faster than 0% of field" (the next verified run, not 4.3). State C (only held + claims): "Your best **No verified run yet**", no badge, no percentile, no field-band marker, no "—s". Shots 16, 19. axe 0 in both states. |
+| 2 | Held run cards show ▲ HELD (yellow), not ✓ LOG | **PASS** | 4.3 card: `run-held`, solid `--caution-bd` border on `--caution-bg`, time `--text-3`, chip `proof-held` "▲ HELD" (SVG ▲, `aria-hidden`), accessible name "HELD, NOT RANKED: OUTSIDE THE VERIFIED BAND". The other cards are unchanged (5 verified ✓ LOG, 3 dashed claims). Shot 17. |
+| 3a | Profile 60-130 stat | **PASS** | Initial 8.92 → after held **8.92** → state C the blue `6.8–8.3` "60–130 est". At `09589a9` this would have taken the held 4.3. |
+| 3b | Share card "Best run" | **PASS** | 8.92s → after held **8.92s** → state C **"—"**. |
+| 3c | Profile rank gated on not-held | **PASS** (see BUG-046) | Initial "#11" → after held **"—"**. It never ranks the held 4.3. It also drops the verified 8.92's placement, because the gate follows the board (below). "#11" here vs "10" on the board is BUG-003's formula; Jun flagged it as not fixed. |
+| 3d | Public page best time | **PASS** | 8.92s → after held **8.92s** → state C **"—"**. |
+| 3e | Community build cards: ✓ PROVEN only for verified; sort follows | **PASS** (user builds) | No community user build shows ✓ PROVEN now. Their seeded runs carry no datalog, slip or splits, so they were hand-typed claims shown as proven at `09589a9` (that was the leak). They now show "—s" (BUG-047), and Fastest sort follows (all null, order unchanged). **Not covered:** the "From the leaderboard" cards in the same tab still show held Skip Hickey as "4.71 s ✓ PROVEN #5" and stored ranks. That's BUG-022 (P1, open), outside this fix. |
+| — | **Other "your best" surfaces** | **FAIL → BUG-045 (P2)** | After the held save, the **Trap chart tab** and the held run's own detail both read "**Your best 60–130 (4.3s)** projects to ~155.5 mph trap" with YOU plotted at 4.3, while the hero says 8.92. `App.jsx` ≈5519 still passes `bestRun60130` (held included); ≈5126 labels any proven opened run "Your best". Shot 20. |
+| — | Garage (unchanged on purpose) | **as designed** | After the held save: 60-130 tile drops to the blue range, and the run card reads "4.3s · ▲ CHECK · 3.2s quicker than… · Attach datalog to verify". |
+
+**New finding, needs a ruling (BUG-046, P2):** when the fastest proven run is held, the board's YOU row becomes that held row ("YOU · … HELD — 4.3s… REVIEW"), Profile rank goes to "—", and the user's verified 8.92 is placed nowhere, while the hero calls 8.92 their best. This is pre-existing board logic (`myBoardRuns.proven` picks the fastest proven run, held or not), and `99251cf` made Profile consistent with it. Priya to rule on whether an implausible run should cost a real placement.
+
+## Regression vs the v4 pass at `09589a9`: none
+- **Code:** `runChecks.js` is additive only (new `bestVerifiedRun`; `bestCountableRun`, `judgeRunFor`, `isUncheckedRun` untouched). The `App.jsx` changes are confined to the headline surfaces above, the held run-card class/chip, the Profile rank gate, and CSS for `.run-held` / `.proof-held` / `.tm-hero-none`.
+- **Node, R9 held table:** at `99251cf` it is **byte-identical** to `09589a9` and `fce3610`. 12 ranked, Skip Hickey the only held board row, GP-1 fixture and demo runs unchanged.
+- **UI:** board rows 01-03, the held Skip row and the YOU row "10 · 8.92" are identical before any save. Claim and verified run sets are unchanged (3 claims, 5 ✓ LOG). Pre-save verdicts are unchanged.
+- **Tests · build · lint:** **55/55** · build OK · lint 6 problems (baseline).
+- **v4 §12 still holds:** I re-ran the probes. Run cards 134.4 / 111.4 px, board rows 73 / 86 / 57 px, times 17px Plex Mono, hero 40px. No horizontal scroll and axe 0 on Garage, Parts, Times (runs / trap / board, also with the held card open), Builds and Profile. 0 console errors. The colour audit is unchanged, plus the held card and ▲ HELD chip in yellow, which correctly sit beside a ▲. The ▲ HELD chip is SVG and isn't read aloud. Builds green now appears only on the leaderboard cards' PROVEN (×10, BUG-022 as above).
+
+## New shots (`qa/visual-v4-shots/`)
+`16-b038-times-hero-after-held-375` · `17-b038-held-run-card-375` · `18-b038-board-after-held-375` · `19-b038-no-verified-run-yet-375` · `20-b038-trap-tab-says-held-4.3-is-your-best-375`
+
+## What turns this into a full PASS
+BUG-045: pass `verifiedBest` to the Trap chart tab (≈5519), and give a held run's detail chart non-"best" wording (≈5126). It's a two-line change, and I'll verify it by diff plus a single repro.
+
+---
+
+# BUG-045 / BUG-047 RE-TEST at `ff027db` (2026-11-30, Sofia, 1 commit on `99251cf`, worktree clean, 56 tests)
+
+## Verdict: **PASS.** BUG-045 and BUG-047 are fixed, and BUG-038 is now closed: no surface calls a held run "your best". No regression.
+
+Repro (375×812, demo stubs on localhost): S6 seed → Times → Log a run → 60-130 4.30 s + slip URL → Save (held). For state C I then deleted the five verified runs.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Held run detail | **PASS** | "**This held** 60–130 (4.3s) projects to ~155.5 mph trap", legend "**You (held)**". Shot 21. |
+| Trap chart tab, verified best exists | **PASS** | After the held save: "**Your best** 60–130 (**8.92s**) projects to ~124.4 mph trap", legend "You (est)", 1 YOU point. Matches the hero (8.92s ✓ Proven). Shot 22. |
+| Trap chart tab, no verified run | **PASS** | State C: legend "Reference · Real runs (7)" only, **0 YOU points**, no "Your best" note. Hero "No verified run yet". Shot 23. |
+| Other run details ("Your best" only for the verified best) | **PASS** | 8.92 (verified best) → "Your best 60–130 (8.92s)". 10.41 (verified, not best) → "**This** 60–130 (10.41s)" (this was wrongly "Your best" before `ff027db`). 11.63 quarter-mile claim → no YOU point (no 60-130 time). |
+| BUG-047 build cards | **PASS** | Community cards with no verified run show "**—**" with no unit ("1,007whp / —", "951whp / —", …). Shot 24. |
+| Regression | **PASS** | R9 held table byte-identical to `09589a9`/`99251cf`. Board: 01 4.03 / 02 4.1 / 03 4.33 ✓ LOG, Skip 4.71 held, YOU "10 · 8.92", row heights 73/86/57. Run sets: 3 dashed claims + 5 ✓ LOG (134.4/111.4 px), plus the 4.3 ▲ HELD after the save. axe **0** on Garage, Parts, Times (runs / trap in both states / board), Builds, Profile. No horizontal scroll on any of them. 0 console errors. Tests **56/56**, build OK, lint 6 (baseline). |
+
+The diff `99251cf..ff027db` touches only `TrapChart`'s label (`kind`: best / claim / held / run), the two call sites, and the `CommunityBuildCard` unit, plus a test. There's no change to `runChecks.js` logic.
+
+**Still open, separate from BUG-038:** BUG-046 (P2, Priya ruling: a held fastest run replaces your verified placement on the board and Profile rank); BUG-022 (P1, the "From the leaderboard" cards in Builds still show held Skip Hickey as ✓ PROVEN #5 and stored ranks); the v4 P3s BUG-040 to BUG-044.
+
+New shots: `21-b045-held-detail-this-held-375` · `22-b045-trap-tab-verified-best-375` · `23-b045-trap-tab-no-verified-375` · `24-b047-build-cards-dash-375`.
+
+---
+
+# BUG-022 RE-TEST at `46fe5e2` (2026-11-30, Sofia, 1 commit on `ff027db`, worktree clean, 57 tests)
+
+## Verdict: **PASS for BUG-022, with one new P2 layout regression from the fix (BUG-048).** Integrity is unchanged. BUG-038/045/047 are still fixed.
+
+| Check (375×812, fresh demo) | Result | Evidence |
+|---|---|---|
+| Builds → "From the leaderboard": Skip Hickey | **PASS** | "4.71 s · **▲ HELD**" (caution chip, SVG ▲, sr "Held, not ranked: outside the verified band"), no rank, no ✓ PROVEN. Listed last, after the ranked rows. Shot 26. |
+| Checked rows "✓ PROVEN #N", N = board rank | **PASS** | Level #1, Romero #2, FE #3, Otis #7, Jones #8, Maroney #9. Matches the Times board top 3 (01 4.03 / 02 4.1 / 03 4.33) and an independent Node `rankBoard(DEMO_LEADERBOARD)` (offset −0.506) exactly. Stored ranks were 1/3/2/…/10 with Skip at 5; none appears. |
+| Unchecked sheet rows | **PASS** | Clayton #4, **Adam Emm #5**, Trombley #6: `SHEET · UNCHECKED`, dashed `#60607E`, text-2, no ✓, no green. |
+| Trap-chart tooltips | **PASS** | Trap tab and run detail, identical: "#1 Level Performance…", "#2 Miguel Romero…", "#3 FE Performance…", "#7 Neil Otis…", "#8 Matt Jones…", "#9 Marcus J. Maroney…", "**HELD** Skip Hickey: 4.71s → 140.57 mph". Never the stored rank. The no-trap unchecked rows aren't plotted. |
+| Known inconsistency (recorded, not failed) | **noted** | Times → Leaderboard still shows ✓ LOG on rows Builds calls SHEET · UNCHECKED (BUG-008, P0-04). Unchecked rows also keep a rank on both surfaces (BUG-007), although §9.1 says SHEET · UNCHECKED never ranks. |
+| **New: document scroll on Builds** | **FAIL → BUG-048 (P2)** | The held chip's `sr-only` span has no positioned ancestor, so it lays out ~2.7k px down against the page, outside `.lb-area`. `document.scrollHeight` 2768 (base 812). The window scrolls and the static bottom nav rides up mid-screen (shot 26). No horizontal scroll. Garage has the same pre-existing pattern (1508px on both `fce3610` and here). Fix: `position:relative` on `.cmt-card` (and the Garage build-map rows). |
+
+**Regression: none, apart from BUG-048.**
+- R9 held table byte-identical to `09589a9`/`99251cf`/`ff027db`.
+- Board rows: 01-03 ✓ LOG, Skip held, YOU "10 · 8.92", heights 73/86/57.
+- Run sets: 3 dashed claims + 5 ✓ LOG, at 134.4/111.4 px.
+- BUG-038/045 repro: hero 8.92 after the held save, then "No verified run yet". Held detail "This held… / You (held)". Trap tab "Your best (8.92s)", with no YOU point when no run is verified.
+- BUG-047: build cards still show "—".
+- axe 0 on Garage, Parts, Times (runs / trap / board), Builds, Profile. No horizontal scroll. 0 console errors.
+- Tests 57/57 · build OK · lint 6 (baseline).
+
+Diff `ff027db..46fe5e2`: the board judge/calibration hoisted unchanged; a new `boardAll`/`boardRows` built by the board's own `rankBoard`; Builds leaderboard cards and trap-chart tooltips read from it; tests. No `src/lib` logic change.
+
+New shots: `25-b022-builds-from-leaderboard-375` · `26-b022-builds-held-and-unchecked-375` (also the BUG-048 evidence: nav mid-screen).
+
+---
+
+# BUG-048 RE-TEST at `9f02ab7` (2026-11-30, Sofia, 1 commit on `46fe5e2`, worktree clean, 57 tests)
+
+## Verdict: **PASS.** The document never scrolls, the tab bar stays put, nothing visible moved, and BUG-022/038/045/047 still pass.
+
+Method: the same headless-Chrome harness at 375×812, run against both `9f02ab7` and a `46fe5e2` export side by side. For 15 states (5 tabs; Trap chart; Leaderboard; run form; after a held save; setup; planner; part sheet; share card; public page) I recorded the page scroll metrics, the rect of every positioned element plus every chip/badge/bar label/toast/sheet/nav, and a screenshot. Each state was captured at the top and again after scrolling every scroll area to its end and calling `window.scrollTo(0, 99999)`.
+
+| Check | Result | Evidence |
+|---|---|---|
+| `scrollingElement.scrollHeight` = 812 everywhere | **PASS** | 812 in all 15 states. `46fe5e2`: Garage **1508**, Builds **2768**, planner **1019** (the planner case wasn't in BUG-048; it's fixed too). |
+| Tab bar stays at the bottom after scrolling each view to its end | **PASS** | `scrollY` 0 and nav 737–812 in every state. `46fe5e2`: Garage nav at 41–116, Builds −1219, planner 530–605. Shots 27 (before) / 28, 29 (after). |
+| Nothing absolutely positioned moved | **PASS** | All 15 "top" screenshots are **byte-identical** to `46fe5e2`. The positioned-element geometry (bar labels incl. `735 BIG TURBO ✓`, proof chips, LOG/REVIEW, PROVEN, HELD, `run-del` ×, toast, sheets, nav, demo badge) is identical. Differences appear only in 1px `sr-only` spans, which now move with their scroll area (the intended change), and in "end" states where the old build's whole window had scrolled. |
+| BUG-022 | **PASS** | Builds leaderboard cards: #1–#3 and #7–#9 ✓ PROVEN, Clayton #4 / Adam Emm #5 / Trombley #6 SHEET · UNCHECKED (dashed), Skip Hickey ▲ HELD with no rank. Tooltips "#1…#3, #7…#9, HELD Skip Hickey". |
+| BUG-038 / 045 / 047 | **PASS** | After the held save, the hero reads 8.92; with no verified run, "No verified run yet". Held detail "This held… / You (held)". Trap tab "Your best (8.92s)", with no YOU point when no run is verified. 10.41 detail "This 60–130". Build cards "—". |
+| axe · overflow · console | **PASS** | axe **0** on Garage, Builds, Times (after a held save, in both trap states, board). No horizontal scroll. 0 console errors. |
+| Integrity | **PASS** | R9 held table byte-identical to every v4 build. Tests 57/57, build OK, lint 6 (baseline). |
+
+**New, P3:** BUG-049. On the Builds leaderboard cards the wider `SHEET · UNCHECKED` chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge (shot 28). Polish only.
+
+New shots: `27-b048-before-46fe5e2-builds-scrolled-to-end-375` · `28-b048-after-9f02ab7-builds-scrolled-to-end-375` · `29-b048-after-9f02ab7-garage-scrolled-to-end-375`. Shots 25-26 were re-captured on `9f02ab7` (same content as at `46fe5e2`, nav now in place).

@@ -1,0 +1,316 @@
+# QA bug log
+
+Owner: Sofia · Opened 2026-11-29 (session 1)
+
+**Environment for every "repro" below:** the working tree on `leaderboard-sync` (including Darrell's uncommitted `App.jsx` diff), served through the stubbed demo config at `http://127.0.0.1:5199` (in-memory Supabase stub, no `.env`, network guard on). "Code" means confirmed by reading source or running `src/lib/*` in Node, not reproduced in the UI. The harness can't drive the native file picker, and `api/parse-draggy.js` is excluded while Jun changes it. I can't save screenshots to disk from the preview tool, so evidence is the on-screen text, quoted verbatim.
+
+**Severity:** P0 = breaks the "board never lies" or another launch bar · P1 = wrong data or trust signal, or an AA failure on the core loop · P2 = degraded, workaround exists · P3 = polish.
+
+| ID | Sev | Area | Title | Status |
+|---|---|---|---|---|
+| BUG-001 | **P0** | Integrity | A 60-130 time of 0 (or negative) plus any URL verifies and ranks #1 | Open |
+| BUG-002 | **P0** | Integrity | A video or slip URL alone verifies and ranks ("Verified by time slip") | Open (P0-04 scope) |
+| BUG-003 | P1 | Integrity | Three different rank formulas: Profile #11 vs board #10, and a held run shows "#1 RANK" | Open |
+| BUG-004 | **P0** | Integrity | Any attached datalog, even one that failed to parse, verifies the run | Open |
+| BUG-005 | P1 | Integrity | Time edited after OCR or datalog keeps "proven"; no OCR-vs-split check | Open (P0-04 scope) |
+| BUG-006 | P1 | Integrity | OCR with null time keeps the stale typed time and attaches splits | Open |
+| BUG-007 | P1 | Integrity | Unchecked board rows (no trap) rank | Open (P0-04 scope) |
+| BUG-008 | P1 | Integrity/copy | Sheet rows show "✓ LOG", header says "DATALOG REQUIRED" / "✓ DATALOG GATED" | Open (P0-04 scope) |
+| BUG-009 | P2 | Integrity | Board times with a suffix ("5.03s") or extra decimals aren't normalised; malformed time is shown as "1/4 ONLY" | Open |
+| BUG-010 | P1 | Integrity | No duplicate-run detection | Open (P0-04 scope) |
+| BUG-011 | P1 | Integrity | Own runs re-judged against the current car (no car snapshot) | Open (P0-04 scope) |
+| BUG-012 | P2 | Data | Default run date is UTC (tomorrow in US evenings) | Open |
+| BUG-013 | P1 | A11y | C5: Draggy import not keyboard-reachable | Open (P0-10) |
+| BUG-014 | P1 | A11y | Datalog attach label shows no focus indicator | Open (P0-10) |
+| BUG-015 | P2 | A11y | Save toast and Draggy error aren't announced (S7 residual) | Open |
+| BUG-016 | P2 | A11y | Residual AA items: S8, M3, M5, M7, M9 | Open |
+| BUG-017 | P2 | Layout 375px | Garage trap suffix clipped; power-bar labels collide; board requirement line flush to edge | Open |
+| BUG-018 | P1 | OCR | km/h screens are stored as mph; no unit field | Open (re-test after P0-01) |
+| BUG-019 | P3 | Tooling | `npm run lint` fails (10 errors) and lints `.claude/worktrees/` | Open |
+| BUG-020 | P3 | Copy | Held reason rounds 0.61 s to "0.6s", which reads as inside the 0.6 s tolerance | Open |
+| BUG-021 | P2 | Test env | Demo stub serves `DEMO_LEADERBOARD`, so the synced sheet constant (quarter-mile-only rows, `board`) never renders on the demo | Open |
+| BUG-022 | **P1** | Integrity | Builds "From the leaderboard" and Trap Chart tooltips show the **stored** rank (4.33 "#2" above 4.10 "#3") and call a held row "✓ PROVEN #5" | **Fixed** @ `46fe5e2` on `feat/visual-v4` (verified 2026-11-30). Board still shows ✓ LOG on unchecked sheet rows (BUG-008) |
+| BUG-023 | P1 | Integrity | Null 60-130 read as 0 in "faster than N% of field" (and blank datalog cells read as 0) | Open (session 2) |
+| BUG-024 | P1 | Integrity | A hand-typed **claim** becomes "BEST RUN" on the share card, public sheet and Profile header | Open (session 2) |
+| BUG-025 | P1 | Integrity | Evidence can be forged through the `note` column (`__splits__:` / `__datalog__:` markers) on a direct insert | Open (session 2; P0-04/P0-07 scope) |
+| BUG-026 | P2 | Integrity | Splits survive a run-type change after import, so a 1/4-mile claim saves as "proven" | Open (session 2) |
+| BUG-027 | P2 | Integrity/UX | "N MORE" hides ranked rows 4–N with no way to view them | Open (session 2, question for Theo/Priya) |
+| BUG-028 | P3 | Share | Public-sheet "Copy link" writes `theproof.build/@…` with no `https://` and gives no confirmation | Open (session 2; P0-02 scope) |
+| BUG-029 | **P1** | Integrity | A real big-turbo 60-130 (4.3 s, no trap) is held when the parts aren't entered (GP-1) | Open: predates P1-10; P0-12 covers it (R13/R19). Re-run @ `2709772`: S6 with only a G40 at 4.30 is now held too |
+| BUG-030 | **P1** | Integrity | P1-10's fitted model basis changes who is held: the demo user's datalog-proven 8.92 s S6 run goes from ranked to held | **Fixed** @ `7836800` (R9, fast side only); verified @ `2709772` |
+| BUG-031 | P2 | Layout 375px | Garage 60-130 estimate range wraps at the en dash ("6.3–" / "7.3") | **Fixed** @ `2c2c8f3`; widths measured @ `2709772` (R22) |
+| BUG-032 | P3 | Copy | The held reason quotes the model as a lone 2-dp estimate ("the 6.77s model") | **Fixed** @ `46f7ce5` (R12); verified @ `2709772` |
+| BUG-033 | **P1** | Integrity | 2.0T/3.0T runs without a trap are never checked (null anchor): a 0.50 s 60-130 with a datalog becomes ✓ proven, best run and Profile #1 | **Fixed** @ `63afc49` (R23, unchecked = claim); verified in browser on A6 2.0T + A7 3.0T. Pre-save promise gap is BUG-036 |
+| BUG-034 | P3 | Copy | Swap cards name the fitted part without its brand ("than your Stage 2" could be SRM or Unitronic) | Open (P1-10, R10) |
+| BUG-035 | P3 | Copy | The held line measures the gap from the midpoint but quotes a range ("3.2s quicker than the 6.8–8.3 s estimate") | Open (P1-10, Theo copy) |
+| BUG-036 | P2 | Integrity/copy | Pre-save line promises "WILL RANK … enters the OEM turbo board at #1" for an unchecked run (A6 2.0T, 0.50 s); after save it is a claim and unplaced | **Fixed** @ `e76e64e`; verified in browser @ `2ba957c` (60-130 and 1/4 pre-save lines) |
+| BUG-037 | P2 | Evidence labels | Public page Runs tab shows every run with a `--verify` green dot and no claim label; a 0.5 s claim tops the list in "verified" green | Open (pre-existing since `d88c852`; P0-04 label pass) |
+| BUG-038 | **P1** | Integrity | Times hero shows a **held** run as "Your best 0.5s ✓ PROVEN · Verified by time slip" while Garage marks it ▲ CHECK; empty best renders "—s" | **Fixed on the listed surfaces** @ `99251cf` (hero, run cards, Profile stat and rank, share card, public page, community builds; verified 2026-11-30). Residual BUG-045 **fixed** @ `ff027db`. **Closed** (verified 2026-11-30) |
+| BUG-039 | P3 | Copy | Leaderboard footer counts unchecked claims as "no datalog"; save toast "LOGGED ✓" uses the verify glyph for "saved" | Open (Theo) |
+| BUG-040 | P3 | Copy (visual v4) | Field-band caption says "YELLOW LINE = YOUR 8.92"; the marker is now `--model` blue, and isn't drawn in the open-ended top band | Open (`feat/visual-v4` @ `09589a9`) |
+| BUG-041 | P3 | A11y (visual v4) | `prefers-contrast: more` 1.5px chip border never applies: later `border:` shorthands win on source order | Open (`feat/visual-v4` @ `09589a9`) |
+| BUG-042 | P3 | A11y (visual v4) | Text ✓/▲ still read aloud: `▲ MAXED`, `clears fuel sys ▲`, YOU row `✓ DA`, `✓ DATALOG GATED` (§12.7) | Open (Jun/Theo) |
+| BUG-043 | P3 | Evidence labels (visual v4) | Parts gains are blue but carry no "est" (`+74` in the list, `+WHP +74` on the card) (§12.3) | Open (Theo copy / EST chip) |
+| BUG-044 | P3 | Polish (visual v4) | Draggy import button is dashed orange (dashed = claims) with a 📷 emoji (§8); measured times shown at 1 dp ("8.5s") | Open |
+| BUG-045 | P2 | Integrity (BUG-038 residual) | Trap chart tab and the run-detail chart call a held run "Your best 60–130 (4.3s)" and plot it as YOU, while the hero shows the verified 8.92 | **Fixed** @ `ff027db` (verified 2026-11-30) |
+| BUG-046 | P2 | Integrity / ruling | A held fastest run removes your verified placement: the board YOU row becomes the held 4.3 and Profile rank goes to "—", although a verified 8.92 exists and the hero shows it | Open (needs a Priya ruling; pre-existing board logic) |
+| BUG-047 | P3 | Copy | Community build cards with no verified run render "—s" (unit after the dash), the same defect the hero just lost | **Fixed** @ `ff027db` (verified 2026-11-30) |
+| BUG-048 | P2 | Layout 375px | The Builds held chip `sr-only` escapes the scroll container: the document grows to 2768px, and the bottom nav can scroll up mid-screen (Garage has the same pre-existing pattern, 1508px) | **Fixed** @ `9f02ab7` (verified 2026-11-30; Garage and planner fixed too) |
+| BUG-049 | P3 | Layout 375px | Builds leaderboard cards with `SHEET · UNCHECKED`: the wider chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge | Open (`46fe5e2`+) |
+
+---
+
+### BUG-001 · P0 · A 60-130 time of 0 (or negative) plus any URL verifies and ranks #1
+**Steps (repro):** Times → "Log a run — attach datalog" → Run type `60-130` → 60-130 time `0` → Video / Slip URL `https://example.com/not-a-slip` → Save run.
+**Expected:** Rejected before save ("Enter a 60-130 time greater than 0"). In any case, never proven or ranked.
+**Actual:**
+- Pre-save status: **"WILL RANK · Datalog attached — enters the OEM turbo board at #1."**
+- Times: **"YOUR BEST 0s ✓ PROVEN ›"**, "faster than 100% of field", run card "0s · ✓ LOG · VERIFIED BY TIME SLIP".
+- Leaderboard: **"01 · YOU · REYNER_S6 · S6 · STAGE 2 · RELIABLE DAILY · FASTEST ON THE BOARD · 0"**, shown under Level Performance's "01".
+- Profile: "0 · 60–130 · **#1 RANK**". Share card: "**0s BEST RUN**".
+
+**Cause:** `addRun` validation only checks `timeVal == null`, so 0 passes. `judgeTime` → `asNumber(0)` gives null, which becomes `{noTime:true, held:false}`. `judgeMyRun` and the board treat "not held" as rankable. `runProof` treats any `videoUrl` as proof. This is the 0.00 s failure from `7235f17` coming back through the user path.
+**Fix direction:** reject `time <= 0` at save (and server-side later). Callers must treat `noTime` and `checked:false` as unrankable.
+
+### BUG-002 · P0 · A video or slip URL alone verifies and ranks
+**Steps (repro):** As BUG-001, with time 2.0 or 8.5 and only a URL.
+**Expected (D2 → A):** `▲ CLAIM · video`, not on the board, no "Verified" wording.
+**Actual:** "✓ LOG", "VERIFIED BY TIME SLIP", "✓ PROVEN", a YOU row on the board, and the pre-save copy says "**Datalog attached** — enters … at #N". Profile toggle copy says "Rank my proven runs · datalogged runs only", which is also untrue. **Cause:** `runProof()` (`App.jsx:3756`): `proven = hasDatalog || hasSlip`. `getRunConsequence()` has the same rule.
+
+### BUG-003 · P1 · Three rank formulas disagree; a held run gets a Profile rank
+**Steps (repro):**
+1. Fresh demo. Best proven run is 8.92. Leaderboard shows "**10 · YOU**". Profile shows "**#11 RANK**".
+2. Log time 2.0 with a URL. The form warns "▲ WILL BE HELD" and the board shows "HELD — 2s IS OUTSIDE THE VERIFIED BAND", but Profile shows "**#1 RANK**" and the share card shows "**2s BEST RUN**".
+
+**Expected:** One derived rank (ranked rows only, same pool) everywhere. A held run gets no rank anywhere.
+**Cause:** Profile `myRank` (`App.jsx:6662`) counts every `liveLeaderboard` row with a time, including held rows, and never checks `myRunVerdict.held`. The board uses `board.ranked` (class-filtered). The pre-save consequence uses `board.ranked` for the currently selected class. This is the `6ecb957` class of bug.
+
+### BUG-004 · P0 · Any attached datalog, even one that failed to parse, verifies the run
+**Steps (code):** Run form → Attach datalog → pick any non-log `.txt`. The UI shows "Attached, but no time and speed columns found — enter the time yourself." Type a time and Submit.
+**Expected:** Saves as a claim. A parsed datalog verifies only if its 60-130 matches the saved time within ±0.02 s.
+**Actual:** `attachDatalog` sets `runForm.datalog = {name, size, parsed:false, …}`. `runProof` uses `!!run.datalog`, so the run gets "✓ LOG · Verified by datalog" and ranks. The save button reads "Submit run".
+**Also:** a hand-written 51-line CSV gives `ok:true, t60130:2.19` with full splits (Node), so client-side datalogs are forgeable. Under spec step 4 they should be `datalog_unverified` until parsing moves server-side.
+
+### BUG-005 · P1 · Time edited after OCR or datalog keeps "proven"
+**Steps (code):** Import a Draggy screenshot (or a datalog that reads 9.24), change the 60-130 time by hand, and save.
+**Expected:** The warning appears before save, the run saves as `▲ CLAIM` with `edited_after_ocr`, and it doesn't rank. On OCR, if `time` and `splits.60_130` differ by >0.02 s, the split is used and the mismatch is flagged.
+**Actual:** No tracking. Splits or datalog remain, so the run is "proven" and ranks. Nothing compares `time` with `splits["60_130"]` or `datalog.t60130`.
+
+### BUG-006 · P1 · OCR with null time keeps the stale typed time
+**Steps (code):** Type 7.50, then import a screenshot whose parse returns `time:null` and some splits.
+**Actual:** `...(parsed.time && { time: … })` leaves 7.50 in place, and `splits` is overwritten with the OCR splits, so 7.50 shows as "Verified by datalog".
+**Expected:** Clear `time` (or take `splits.60_130`) on every import, so a run never mixes typed and parsed fields.
+
+### BUG-007 · P1 · Unchecked board rows rank
+**Steps (code/Node):** Board rows with `t60130` but `mph:null` (seed: Clayton 4.49, Emm 4.80, Trombley 4.91. The constant also has Jones 4.97 and Calin 8.02). `judgeBoardRow` passes no `modelTime`, so `checked:false, held:false`, and `rankBoard` ranks them. In Node, an unchecked row was ranked #5.
+**Expected (spec "Plausible"):** Shown unranked with "not enough data to check".
+
+### BUG-008 · P1 · Sheet rows labelled "✓ LOG"; header claims datalogs
+**Steps (repro):** Times → Leaderboard.
+**Actual:** Every sheet row shows "✓ LOG". The requirement line reads "60–130 · AUDI 4.0T · CATLESS DOWNPIPES · DATALOG REQUIRED". The header slug reads "✓ DATALOG GATED". We hold no log for any sheet row.
+**Expected:** `SHEET` plus a source link (D4), with a header that is true for both sources.
+
+### BUG-009 · P2 · Board times not normalised
+**Steps (Node):** A row with `t60130:"5.03s"` goes to the NO 60–130 TIME bucket and renders "1/4 ONLY" (even with no ET). A row with `4.205` ranks unrounded. On the user form, `5.034` is stored unrounded.
+**Expected:** Strip units and round to 2 dp before compare and display. Only show "1/4 ONLY" when an ET exists. Otherwise show "no 60–130 time".
+
+### BUG-010 · P1 · No duplicate-run detection
+**Steps (code):** Save the same run (or import the same screenshot) twice. Both save and both count. **Expected:** "This screenshot is already on your runs" (image hash per user). An identical date, time and type should at least trigger a warning.
+
+### BUG-011 · P1 · Own runs re-judged against the current car
+**Steps (code):** Save a plausible run, then edit the car or power. `judgeMyRun` uses the current `speeds.t60130` and the class comes from the current turbo, so old runs can flip between held and ranked and between classes. **Expected:** Judge against `car_snapshot` taken at submit.
+
+### BUG-012 · P2 · Default run date is UTC
+**Steps (repro):** Open the run form on 2026-11-29 in the evening (US time). Date shows **11/30/2026**. **Cause:** `new Date().toISOString().slice(0,10)` (`addRun` reset and initial state). **Expected:** Local date.
+
+### BUG-013 · P1 · C5: Draggy import not keyboard-reachable
+**Steps (repro):** Open the run form and Tab or Shift+Tab through it. Focus goes datalog input → Date. `#draggy-file` is never focused (`style={{display:"none"}}`, `App.jsx` ~6452). The "Change" label has the same problem. **Expected:** Focusable, visually hidden input with a visible focus ring on the label (P0-10 AC 3).
+
+### BUG-014 · P1 · Datalog attach label shows no focus indicator
+**Steps (repro):** Shift+Tab to `#…-datalog` (focus logger confirms the active element). The "↥ Attach datalog (.csv / .txt)" box looks unchanged in a zoomed screenshot, because the outline is drawn on the 1×1 clipped `sr-only` input. Fails 2.4.7, and axe can't see it. **Fix:** `input:focus-visible + .dl-attach { outline: … }`. Use the same pattern for Draggy.
+
+### BUG-015 · P2 · Status messages not announced (S7 residual)
+`.save-toast` (`App.jsx:6367`: "⚠ Enter a time before saving…", "… logged ✓", "Link copied ✓") and `.draggy-error` (`App.jsx:6472`) have no `role="status"`/`"alert"` and aren't inside a live region. **Expected:** Polite status for the toast, alert for the Draggy error, with the container always rendered.
+
+### BUG-016 · P2 · Residual AA items
+- **S8:** `<svg class="tc-svg">` has no `role="img"` or name.
+- **M3:** `.admin-search:focus{outline:none}` (`App.jsx:2584`).
+- **M5:** `--line #22222E` gives a control boundary of 1.15–1.26:1 (needs 3:1).
+- **M7:** "📷" in the Draggy label and "📹" in "View Slip / Video" are exposed to screen readers.
+- **M9:** `View at vendor ↗` is identical across ~100 links, with no new-tab notice (`App.jsx:4124`). The Scorpion source link has the same problem.
+
+Details are in `a11y-recheck.md`.
+
+### BUG-017 · P2 · 375px layout
+**Steps (repro, 375×812):**
+1. Garage hero 1/4-mile card: the trap suffix "@123.9" is clipped past the card edge.
+2. Power bar: the "831 PLANNED" and "1400+ TOP END" labels run into each other.
+3. Leaderboard: the requirement line "60–130 · AUDI 4.0T · …" starts flush at x=0 with no gutter and overflows.
+
+The demo badge (bottom-left) also covers content, but that's demo-only.
+
+### BUG-018 · P1 · OCR km/h stored as mph
+**Code:** The parse prompt has no `unit`, and `cleanNum` strips "km/h" while keeping the number, so a 100-200 km/h screen can save `mph: 200` and may be typed `60-130` with splits, which counts as proven. **Expected (spec E3):** OCR returns `unit` and the run saves as that metric, never as a 60-130. Re-test with real screenshots once P0-01 lands (P1-05 accuracy set).
+
+### BUG-019 · P3 · Lint fails
+`npm run lint` gives 12 problems (10 errors). In `src/App.jsx`: unused `PerfBar` (3420), empty block (4881), setState in effect (5383), unused `time_val` (5725). In `api/parse-draggy.js:12`: `process` not defined (needs a node globals override). ESLint also walks `.claude/worktrees/agent-*/`, which duplicates errors from Jun's worktree, so `.claude/` should be ignored. `npm run build` passes (939 KB chunk warning, L-02).
+
+### BUG-020 · P3 · Held-reason rounding
+`heldReason` with delta −0.61 against a 0.6 s tolerance renders "0.6s faster than its own … implies", which reads as inside the band. Show 2 dp, or say "outside the ±0.6 s band".
+
+### BUG-021 · P2 · Demo can't show the synced sheet
+The demo stub's `leaderboard` table is non-empty (`DEMO_LEADERBOARD`, 10 rows, no `board`, no quarter-mile-only rows), and the app prefers the table over the `LEADERBOARD` constant (`App.jsx:5373`). So Darrell's synced constant never renders on the demo, and P0-06 AC 4 ("four quarter-mile-only rows show ET/trap, no rank") **can't be verified on the demo build as-is**. This mirrors the prod risk Jun is documenting in P0-06. Fix: seed the stub from `LEADERBOARD`, or empty the stub table. Separately, `outputs/the-proof-demo.html` (built Aug 9) is stale, and `.claude/launch.json` has no demo config.
+
+---
+
+## Session 2 additions (2026-11-29, independent pass)
+
+**Environment:** the same working tree, served by the QA harness `outputs/team/qa/harness/` (`.claude/launch.json` → `demo-qa`, `http://localhost:5180`). It uses the demo entry and stubs with no `.env`, and axe-core 4.12.1 is loaded from the local `node_modules`. Network log: every request went to `localhost`. Console: no errors or warnings across all flows. This pass independently reproduced BUG-001, -002 (pre-save copy), -003 (#11 vs #10), -012 (saved `2026-11-30`), -013, -014 and -016 (M3 live in the admin panel).
+
+### BUG-022 · P1 · Stored rank is still shown on Builds and in Trap Chart tooltips (`6ecb957` regression)
+**Steps (repro, desktop and 375px):** Fresh demo → Builds → scroll to "From the leaderboard · 10".
+**Actual:** "FE Performance … 4.33 s ✓ PROVEN **#2 on the board**", then "Miguel Romero … 4.1 s ✓ PROVEN **#3 on the board**". Also "Skip Hickey … 4.71 s **✓ PROVEN #5 on the board**", while Times → Leaderboard shows Skip as "HELD — 4.71s IS OUTSIDE THE VERIFIED BAND" with no rank. Every later card is off by one against the board (Emm "#6" vs board #5).
+**Expected:** Rank text comes from `rankBoard(...).ranked`, the same as the board. Held rows say held, with no "#N" and no "PROVEN". Card order follows the derived rank, not `.order("rank")`.
+**Cause:** `lbAsBuilds` (`App.jsx` ≈7221) renders `r.rank` from `liveLeaderboard`, which in prod is the Supabase table ordered by the stored `rank` column (`App.jsx` ≈5373). The Trap Chart point `<title>` (`App.jsx` ≈3507) also prints `#${d.rank}`. The uncommitted diff's comment says `rank` is "kept only for the Builds cross-link and the Trap Chart tooltip" and "stored in agreement with the times", but prod's table and the demo seed both still have 4.33 = #2.
+**Fix direction:** derive these from `board.ranked` and drop the stored column from every rendered surface.
+
+### BUG-023 · P1 · Null 60-130 read as 0 in the field percentile; blank datalog cells read as 0 (`7235f17` class)
+**Steps (Node, using the `App.jsx` expression on real `integrity.js`):** rows `[4.03, null, null, 5.04]` → `verifiedField` = `[4.03, 0, 0, 5.04]`. For a 4.50 run, "faster than **25%** of field" (correct over the timed rows: 50%).
+**Cause:** `verifiedField` (`App.jsx` ≈6289) filters `!held` (null rows are `noTime`, not held), then `Number(r.t60130)` gives 0, which passes `Number.isFinite`. This is latent on the demo (seed has no null rows, BUG-021). It goes live as soon as the P0-06 sync (4 quarter-mile-only rows) reaches the board, either through the constant or the table.
+**Also:** `lib/datalog.js` reads every cell with `Number(String(cell ?? "").replace(",", "."))`, so a blank time or speed cell becomes a 0 sample. A blank speed mid-pull reads as "lifted" (false "no 60 to 130 pull"). A blank time at the 130 crossing makes `t60130` tiny or negative, which `asNumber` then treats as no time, so the run is unchecked and placeable (see BUG-001).
+**Expected:** use `asNumber`-style reads everywhere: skip `null`/`""`/≤0.
+
+### BUG-024 · P1 · A hand-typed claim becomes the public "best run"
+**Steps (repro, 375px):** Times → Log a run → 60-130 time `7.5`, no evidence → "Save as claim — no datalog, no rank".
+**Actual:** Times hero "YOUR BEST **7.5s** ▲ CLAIM" (labelled, but it displaces the proven 8.92). Profile header "**7.5** 60–130" next to "#11 RANK" (the rank belongs to 8.92). Share card "**7.5s BEST RUN**" in verify-green with no claim marker. Public-page sheet "**7.5s BEST 60-130**", which is what other people see.
+**Expected (proposed, for Priya):** public and shareable "best" uses evidence-backed, plausible runs only. If a claim is shown at all, it is labelled `▲ CLAIM` and never in `--verify` green.
+**Cause:** `best` (Profile, `App.jsx` ≈6656), `best60130` (PublicPageSheet ≈4809) and `bestRun60130` (≈5915) filter on type and time only.
+
+### BUG-025 · P1 · Evidence forgeable through the `note` column (direct insert)
+**Steps (code):** Insert a `runs` row with the anon key, `note: "hi\n__splits__:{\"60_130\":4.0}"` (or `__datalog__:{…}`).
+**Actual:** `unpackNote` turns the marker lines into `splits`/`datalog`, and `runProof` then marks the run "✓ LOG · Verified by datalog". The UI's Notes field is a single-line `<input>`, so the UI blocks this path; a direct insert does not.
+**Expected:** evidence is never parsed out of free text. Covered by the P0-04 schema (real columns, server-set `evidence_kind`). Please add this payload to Jun's P0-07 `rls-test.mjs`.
+
+### BUG-026 · P2 · Splits survive a run-type change
+**Steps (code):** Import a Draggy 60-130 (splits set), then change Run type to `1/4 Mile` and save.
+**Actual:** `runForm.splits` is untouched by the type change, so the 1/4 run is "proven" and the consequence line says "Datalog attached". **Expected:** changing type after import clears the OCR evidence (claim), or locks the type.
+
+### BUG-027 · P2 · "N MORE" hides ranked rows with no way to see them
+**Steps (repro):** Times → Leaderboard. Rows 01–03 show, then the held row, then a "6 MORE" divider, then YOU (#10). The divider is a `div`, and ranks 4–9 can't be viewed anywhere in the app.
+**Why it matters:** "every ranked number backed by something they could inspect" (P0-04 spec). A user placed at #10 can't see who #4–#9 are. Theo/Priya: intended (#4e), or should the divider expand?
+
+### BUG-028 · P3 · Public-sheet "Copy link" has no scheme and no confirmation
+`PublicPageSheet` copies `theproof.build/@<name>/<model>` (no `https://`) inside an empty `catch {}` (also lint `no-empty`, `App.jsx` ≈4881) with no "Link copied" feedback. Profile's copy writes `https://theproof.build/@…` and shows a toast. Make both identical once P0-02 settles the handle.
+
+## P1-10 pass additions (2026-11-29, Sofia, branch `feat/whp-likely-times` @ `84b2f5a`)
+
+**Environment:** worktree `.claude/worktrees/agent-a7c6a5800c1a9b165` served through `qa/harness/p1-10/vite.qa.p110.config.mjs` (demo stubs, port 5181), plus Node runs of the worktree's `src/lib/*`. Baseline is the `demo-qa` harness on the main checkout (≈ `d88c852`). Full report: `qa/p1-10-verification.md`.
+
+### BUG-029 · P1 · A real big-turbo run is held when the parts aren't entered (GP-1, Dani)
+**Steps (code, the exact `judgeTime` call `judgeMyRun` and the pre-save consequence make):** a car with no parts entered, or only Edit car's "Custom" tune (`ecu_custom`, 0 hp). Log a 60-130 of 4.30 s with no trap.
+**Actual @ `84b2f5a`:** held for every 4.0T. RS7 Δ −4.1 s vs tolerance 2.52 s (the model is the stock 8.40 s), S8 Δ −4.7 vs 2.70, A8 Δ −7.2 vs 3.45, and S6/S7/RS6 the same. The not-held window for a no-parts RS7 is 5.88–10.92 s. With a G40-1150 entered (± custom tune, nothing else): RS6/RS7/S6 are not held, but **S7, S8 and A8 are still held** (Δ −1.98/−2.12/−2.39 vs 1.88/1.93/2.01). A full G45 build is never held at 4.30–4.96. With a trap entered (4.3 @ 150) the trap basis takes over (Δ −0.18) and nothing is held.
+**Expected:** a real fast run isn't held just because the owner hasn't entered parts. That is exactly the board drivers (GP-1).
+**Not a P1-10 regression:** at stock, the old and new models both return `t60130`. The fitted b lowers p50 on partial builds, though, which narrows the fast side of the window. Once P0-04 freezes `car_snapshot`, adding parts later won't release the run.
+**Options for Priya:** (a) a pre-save build check ("this time needs ~N whp; add your turbo?"), as in GP-1; (b) on the model basis, hold only when no evidence is attached, and send the rest to review; (c) widen `modelTolerance` on the fast side when the build has ≤ 1 power part.
+
+### BUG-030 · P1 · P1-10 changes who is held (user runs, model basis)
+**Steps (repro, UI):** the demo seed (2016 S6: CAI, DP, APR Stage 2, FMIC, cat-back, resx; 665 crank). The Garage run log shows the user's 8.92 s 60-130 with Draggy splits and no trap.
+**Baseline (`d88c852`):** the Garage tile reads `8.92 ✓` and the run is ranked. `calcSpeeds` model 7.60 s, tolerance max(1.2, 0.3 × 7.60) = 2.28, Δ +1.32: not held.
+**Actual @ `84b2f5a`:** "▲ CHECK · 2.1s slower than the 6.77s model for 569 whp — verify units or attach a datalog" and "ATTACH DATALOG TO VERIFY". p50 6.77, tolerance 2.03, Δ +2.15: **held**. The tile falls back to `6.3–7.3 est`.
+**Why it matters:** spec §3 says `TRAP_TOLERANCE_S`/`modelTolerance` are "not changed here" because "changing who is held is a board-visible change and needs its own item". Switching `modelTime` to the fitted p50 changes the held set anyway, here on the **slow** side, for a datalog-backed run. Sheet rows are unaffected because they use the trap basis (Skip is still the only held row).
+**Options (Darrell/Priya):** (a) accept the change and ship it as its own board-visible item with a before/after table; (b) keep the old model time as the held basis until a `modelTolerance` item lands; (c) on the model basis, hold only the fast side (a slow run isn't the units error the band exists to catch).
+
+### BUG-031 · P2 · Garage 60-130 range wraps at 375px
+**Steps (repro):** 375 × 812, Garage, any build without a ranked run (seed S6: `6.3–7.3`; RS7 at 1,000 crank: `4.7–5.1`).
+**Actual:** the value breaks after the en dash and renders as "6.3–" over "7.3". The `est` suffix takes about 18 px of the ~83 px tile, so the 22 px range doesn't fit. Desktop (1024) is fine.
+**Expected:** one line (Theo §8.9 "no overflow or truncation"; Priya UI AC "checked at 375px"). Fix: `white-space: nowrap` on `.gh-stat-est`, plus moving `est` under the value or dropping to 19 px. Re-check the 19 px `10.9–11.3` case as well.
+
+### BUG-032 · P3 · The held reason quotes the model as one 2-dp number
+**Actual:** "2.1s slower than the **6.77s** model for 569 whp". `heldReason` prints `expected` (the p50) at 2 dp.
+**Expected:** Theo rule 2: an estimate is never a lone 2-dp number. Use "the 6.3–7.3 s estimate", or at least 0.1 s. evidence-labels §3 owns this copy (Theo).
+
+## P1-10 final re-test additions (2026-11-29, Sofia, `feat/whp-likely-times` @ `2709772`)
+**Status updates:** BUG-030 fixed by R9 (`7836800`), with the before/after held table in `qa/p1-10-verification.md`. BUG-031 fixed (`2c2c8f3`): measured at 375px with production fonts, every range is 1 line, worst slack 2.1 px. BUG-032 fixed (`46f7ce5`). BUG-029 is still open under P0-12. At `2709772` the S6 with only a G40 at 4.30 s is held as well (Δ −2.38 vs tol 2.01), as R19 predicted.
+
+### BUG-033 · P1 · 2.0T/3.0T runs without a trap are never checked (null anchor)
+**Steps (code, the same `judgeTime` call `judgeMyRun` makes; UI-confirmed for the display):** switch the car to A6 2.0T (also A6 3.0T, A7 2.0T, A7 3.0T). Log a 60-130 of 0.50 s (or 2.00 s, or 4.30 s) with no trap and any datalog attached.
+**Actual @ `2709772`:** `likelyTimes` returns `{none:true}`, so `modelTime` is null and `judgeTime` returns `checked:false, held:false` for **every** no-trap time. The run is ✓ proven. It becomes `bestRun60130` (the Garage headline: UI shows "8.92 ✓ proven" on the A6 2.0T), `myBoardRuns.proven` and the Profile rank (`myRank` counts board rows slower than it, so a 0.50 s is "#1"). It also gets a field percentile. **@ `84b2f5a`:** every one of those times was **held** against the old 15.2 s / 13.4 s anchors.
+**Expected:** a model-basis run with no anchor is never silently trusted. "Implausible runs are held, not ranked."
+**Cause:** `6508afa` (P1-11 S2) correctly stops a null anchor from being read as 0. But no ruling covers what judges these runs instead, and BUG-007 (an unchecked run ranks) does the rest.
+**Options (Priya):** (a) a model-free plausibility floor for no-anchor models: hold any 60-130 quicker than the fastest board car minus the trap tolerance (≈3.4 s), or a floor derived from the trap curve; (b) fix BUG-007 for this case: an unchecked run is a claim and never ranks; (c) accept it under D3-A by explicit ruling, since user runs don't reach the public board (they do reach their own Garage, Profile and share card). (a) plus (b) is the safe pair.
+
+### BUG-034 · P3 · Swap cards name the fitted part without its brand
+**Actual (UI, S6 seed, Stage 2 sheet):** "0.1s slower than your Stage 2+" (APR's label). With an SRM Stage 2 fitted, the Unitronic card would read "…than your Stage 2", which could be SRM's or Unitronic's own label. Downpipes: "Catless Race DP" is both ECS and ARM. `App.jsx` ≈4404 builds the name from `label` only.
+**Expected:** "…than your APR Stage 2+", using the brand plus the label (with the label's " — " and " (" suffix trimming kept). Worst-case length still fits in 2 lines (measured: the 46-character string is 33.8 px tall, no overflow).
+
+### BUG-035 · P3 · The held line measures the gap from the midpoint but quotes a range
+**Actual (UI, S6 seed, typing 4.30 into Log a run, not saved):** "3.2s quicker than the 6.8–8.3 s estimate for 569 whp". The 3.2 s is Δ from p50 (7.54), but the nearest quoted value is 6.8, which is 2.5 s away. A reader checking the maths gets 2.5.
+**Expected (Theo, R12 interim):** either measure the gap from the near end ("2.5s quicker than the quickest estimate, 6.8 s…") or drop the number ("Much quicker than the 6.8–8.3 s estimate…"). Copy only; the held decision itself is correct.
+
+## BUG-033 re-test additions (2026-11-30, Sofia, `feat/whp-likely-times` @ `63afc49`)
+**BUG-033: Fixed** by `63afc49` (R23). In the browser on an A6 2.0T and an A7 3.0T, every no-trap 60-130 (5 seeded split-backed runs + a saved 0.50 s with a slip URL) shows "▲ CLAIM · Claim — we can't check this time for this car yet". None is held. None is the best run on Garage, Times, Profile, share card or public page. None is placed or in the percentile. RS7: the same runs are checkable again (✓ LOG), and the 0.50 s is held. Board rows are unchanged. Details: `qa/p1-10-verification.md`.
+
+### BUG-036 · P2 · Pre-save line promises placement for an unchecked run
+**Steps (repro, demo stub):** Edit car → A6 2.0T → save. Times → Log a run → 60-130, time 0.50, slip URL `https://example.test/qa-slip` (don't need to save).
+**Actual:** "**WILL RANK** · Datalog attached — enters the OEM turbo board at #1." After saving: ▲ CLAIM, no YOU row, not placed.
+**Expected (R23):** "▲ SAVES AS A CLAIM · We can't check this time for this car yet, so it won't rank." It must never say "would place #N".
+**Cause:** `getRunConsequence` (`App.jsx` ≈5353) checks `verdict.held` and then the form's evidence, but never `verdict.checked`. Add `if (isRoll && !verdict.checked) return {tone:"warn", label:"▲ SAVES AS A CLAIM", …}` before the evidence branches. (Separately, the "Datalog attached" wording for a slip-only run is the older BUG-002.)
+
+### BUG-037 · P2 · Public page Runs tab dresses every run as verified
+**Steps (repro):** Profile → Public page → Preview → Runs. **Actual:** every row has `.pub-mod-dot` (`--verify` green) and no evidence label: the 0.5 s claim tops the list, as do 0-60 and 1/4 claims. **Expected:** evidence-labels: green only for verified, ▲ CLAIM visible; arguably claims don't appear on the public page at all. Unchanged since `d88c852`, so it isn't a P1-10 regression. It belongs to P0-04's label pass, but R23 makes it the one public surface where an unchecked 0.5 s still shows.
+
+### BUG-038 · P1 · Times hero shows a held run as "Your best ✓ PROVEN"
+**Steps (repro, demo stub):** RS7 with the seed parts and a 0.50 s 60-130 with a slip URL. **Actual:** Times hero "YOUR BEST 0.5s · ✓ PROVEN › · Verified by time slip", while the Garage run card for the same run shows "▲ CHECK · 5.4s quicker than the 5.4–6.6 s estimate". **Cause:** the hero renders `bestRun60130` with `ProofBadge`, which never consults the held verdict. `bestCountableRun` returns the fastest **checked** run, held or not, by design ("as before"). Same code at `d88c852`. **Expected:** a held run is never the hero and never ✓. Show the best *unheld* checked run, or the held state. Also: an empty best renders "—s" (the unit follows the dash).
+
+### BUG-039 · P3 · Copy around unchecked claims
+- Leaderboard footer: "▲ 6 CLAIMED TIMES HIDDEN — NO DATALOG, NO RANK" counts the R23 claims, which do have datalogs. Suggest "6 claimed times hidden: not verified, not ranked".
+- The save toast "0.5S LOGGED ✓" uses the verify glyph to mean "saved". On a claim, that reads as verified. Theo to word.
+
+## Visual v4 additions (2026-11-30, Sofia, `feat/visual-v4` @ `09589a9`)
+Environment: `qa/harness/visual-v4/` (worktree `App.jsx` over the demo stubs, localhost), headless Chrome 375×812 and 1280×900, with the base `fce3610` served side by side for comparison. Full results: `qa/visual-v4-verification.md`. Screenshots: `qa/visual-v4-shots/`. Integrity is unchanged vs `2ba957c` (R9 held table byte-identical; board, pre-save verdicts and run sets identical). BUG-038 still reproduces exactly as filed. Under v4 the held hero now wears the full verified look (white time, solid green ✓ PROVEN).
+
+### BUG-040 · P3 · Field-band caption names a colour that's no longer there
+**Steps (repro):** Times → My runs, "The field" block. **Actual:** "YELLOW LINE = YOUR 8.92 · TRAP CHART IN DETAIL VIEW". v4 moved `.fb-you` to `--model` (blue). For the demo user (8.92 s, in the open-ended "4.93+" band) no line is drawn at all (`pos` is null when `bHi` is Infinity), so the caption points at nothing. **Expected:** copy that doesn't name a colour (e.g. "Line = your 8.92"), and a marker in the top band, or a caption that matches what's shown. Theo copy plus a one-line JSX fix. (The bands themselves, "UNDER 4.33… 4.93+" against an 8.92 best with "faster than 0% of field", predate v4.)
+
+### BUG-041 · P3 · `prefers-contrast: more` doesn't thicken chip borders
+**Steps:** emulate `prefers-contrast: more`, Times → My runs. **Actual:** `--text-3` → `#B4B4CC` and `--line` → `#60607E` apply, but `.proof-chip` / `.lb-log` border-width computes to **1px**. **Cause:** the media block (`App.jsx` ≈943) sets `border-width:1.5px` on `.proof-chip,.lb-log,.lb-review,.cmt-proven`, but `.proof-log` (≈1720), `.proof-claim`, `.lb-log`/`.lb-review` (≈2273) and `.cmt-proven` (≈1857) are declared later with the same specificity and use the `border:` shorthand, so they win. The `forced-colors` block is overridden the same way. The visible result there is still acceptable, because colours are forced and claims stay dashed. **Expected (§4):** 1.5px chip borders under more contrast. Fix: move both media blocks to the end of the CSS string, or raise their specificity.
+
+### BUG-042 · P3 · Text glyphs still read aloud (§12.7)
+**Steps:** accessibility tree (Chrome) on Garage, Times → Leaderboard. **Actual accessible names:** "▲ MAXED" ×2 (health chips: yellow, a real flag, built as text in `healthFor().state`); "walbro_flex · E85 Injector Kit · clears fuel sys ▲" (Garage build map row); YOU row "… 8.92 ✓ DA -260ft"; header "✓ DATALOG GATED". **Expected:** ▲/✓ drawn with `<Glyph>` (aria-hidden), with the words carrying the meaning. The last two are in Jun's skipped item 1 (non-verified ✓, waiting on Theo's wording); the first two are flags and could take `<Glyph kind="triangle">` now. Chips, the board, PROVEN, CHECK and the pre-save labels are all clean.
+
+### BUG-043 · P3 · Parts gains are blue with no "est" (§12.3)
+**Steps:** Parts → list, then open Stage 1 ECU tune. **Actual:** list rows show `+74` / `+0` and the card shows `+WHP +74` in `--model` blue with no "est". The neighbouring `+EST WTQ` and `60-130 · EST. GAIN` say it. **Expected (§12.3):** every estimate is blue *and* carries `EST` or sits in a sentence that says estimate. Either relabel `+WHP` → `+EST WHP` (copy) or wait for the dotted `EST` chip (not on this branch).
+
+### BUG-044 · P3 · Border-language and number-format leftovers
+- `.draggy-btn` (the "Import Draggy Screenshot" label in Log a run) is still `1.5px dashed var(--action)`. Under v4, dashed means "nothing to check it with" (claims). Jun made Log-a-run and Attach-datalog solid, but this one was missed. It also keeps the `📷` emoji, which §8 / the brand copy pass removes.
+- A typed 8.50 displays as **"8.5s"** on the Times hero, the run card and the toast. §5 says measured = 2 dp ("6.31"). This predates v4 (base `fce3610` shows the same), so it's related to BUG-009. It's more visible now that times are the white mono readout.
+
+## BUG-038 re-test (2026-11-30, Sofia, `feat/visual-v4` @ `99251cf`)
+**BUG-038: Fixed on all six surfaces Jun listed.** Same repro as before (S6 demo seed, Log a run 4.30 s + slip URL, saved to the in-memory stub). Times hero stays "8.92s ✓ PROVEN", the next verified run. The new run card is `▲ HELD` (yellow, solid, SVG ▲, sr "Held, not ranked: outside the verified band"), not `✓ LOG`. Profile 60-130 stays 8.92. Share card and public page "Best 60–130 8.92s". With every verified run deleted, the hero reads "No verified run yet", the percentile and field marker go, Profile shows the blue `est` range, and share/public show "—". Community user builds no longer show ✓ PROVEN for hand-typed claims (seed runs have no evidence, so their best is now "—"). Full table: `qa/visual-v4-verification.md`, "BUG-038 re-test". Residual: BUG-045 below.
+
+### BUG-045 · P2 · Trap chart still calls a held run "Your best" (BUG-038 residual)
+**Steps (repro):** S6 seed → Times → Log a run → 60-130, 4.30, slip URL → Save. (1) Trap chart tab. (2) My runs → the 4.3 run's detail. **Actual:** both read "**Your best 60–130 (4.3s)** projects to ~155.5 mph trap", with the YOU point plotted at 4.3, while the hero above says the best is 8.92 ✓ PROVEN. Screenshot `qa/visual-v4-shots/20-b038-trap-tab-says-held-4.3-is-your-best-375.png`. **Cause:** `App.jsx` ≈5519 passes `bestRun60130` (`bestCountableRun`, held included) to the Trap chart tab; ≈5126 passes the opened run with `claim={!proof.proven}` only, so a held run gets the "Your best" wording. **Expected:** the tab uses `verifiedBest` (no YOU point when null); the run detail says "This held 60–130…" for a held run, and arguably "This 60–130…" for any run that isn't the best.
+
+### BUG-046 · P2 · A held fastest run hides your verified placement (needs a ruling)
+**Steps:** same save. **Actual:** Leaderboard YOU row becomes the held row "YOU · … HELD — 4.3s IS OUTSIDE THE VERIFIED BAND · REVIEW", and the verified 8.92 is placed nowhere. Profile "Rank —" (it was #11). The hero meanwhile says "Your best 8.92s ✓ PROVEN". **Cause:** `myBoardRuns.proven` is the fastest proven run, held or not, and the board and `myRank` gate on its verdict. Pre-existing board logic; `99251cf` aligned Profile with it. **Question for Priya:** should a held run *replace* the owner's placement (as now), or should the YOU row and rank use `verifiedBest` and show the held run separately? An implausible run shouldn't cost a real, verified placement.
+
+### BUG-047 · P3 · Community build cards render "—s"
+Builds tab: every community user build with no verified run shows "—s" (`{proven ? build.bestT60130 : "—"}<span className="cmt-unit">s</span>`, ≈3972). The hero lost the same defect in `99251cf`. Also related: the "From the leaderboard" cards in Builds still show held Skip Hickey (4.71) as "✓ PROVEN #5 on the board" and the stored ranks. That's BUG-022 (P1, open), untouched by this fix.
+
+## BUG-045 / BUG-047 re-test (2026-11-30, Sofia, `feat/visual-v4` @ `ff027db`)
+- **BUG-045: Fixed.** Same repro (S6 seed, 4.30 s + slip URL saved). Held run detail: "This held 60–130 (4.3s) projects to ~155.5 mph trap", legend "You (held)". Trap chart tab: "Your best 60–130 (8.92s)…", the verified best, legend "You (est)". With no verified run, the Trap tab shows no YOU point (0 `.tc-you-dot`) and no note. Also correct: the 8.92 detail reads "Your best…", the 10.41 verified-but-not-best detail reads "This 60–130 (10.41s)…", and a quarter-mile claim plots no YOU. Shots 21-23.
+- **BUG-047: Fixed.** Community user build cards with no verified run show "—" with no unit. Shot 24.
+- **BUG-038: Closed.** No surface I can reach calls a held run "your best". BUG-046 (placement ruling) and BUG-022 (leaderboard cards in Builds) stay open and are separate.
+
+## BUG-022 re-test (2026-11-30, Sofia, `feat/visual-v4` @ `46fe5e2`)
+**BUG-022: Fixed.** Fresh demo → Builds → "From the leaderboard · 10", in board order: Level #1, Romero #2, FE #3 ✓ PROVEN; Clayton #4, **Adam Emm #5**, Trombley #6 `SHEET · UNCHECKED` (dashed `#60607E`, text-2, no ✓); Otis #7, Jones #8, Maroney #9 ✓ PROVEN; **Skip Hickey 4.71 `▲ HELD`**, no rank, no ✓ (sr "Held, not ranked: outside the verified band"). This matches an independent Node `rankBoard` over `DEMO_LEADERBOARD` exactly (stored ranks were 1,3,2,4,6,7,8,9,10 and Skip 5). Trap-chart tooltips (Trap tab and run detail): "#1 Level…", "#2 Miguel Romero…", "#3 FE…", "#7/#8/#9…", "HELD Skip Hickey…". No stored rank anywhere. Unchecked rows have no trap, so they aren't plotted. Shots 25-26.
+**Recorded, not failed:** Times → Leaderboard still shows `✓ LOG` on the unchecked sheet rows that Builds now calls `SHEET · UNCHECKED` (BUG-008, P0-04). Unchecked rows still carry a rank ("#4 on the board"), as on the board (BUG-007). §9.1 says `SHEET · UNCHECKED` "never ranks", so both surfaces change together when P0-04 lands.
+
+### BUG-048 · P2 · An `sr-only` span escapes the scroll container, so the page scrolls and the nav moves
+**Steps (repro, 375×812):** Builds → scroll to the bottom of "From the leaderboard" (or let anything call `scrollIntoView` on the Skip Hickey card). **Actual:** `document.scrollHeight` is **2768** (base `fce3610`: 812). The window scrolls, and the static bottom nav rides up to mid-screen with blank space under it (shot `26-b022-builds-held-and-unchecked-375.png`: nav at y≈508). **Cause:** the new held chip on the Builds leaderboard card has `<span class="sr-only">` (`position:absolute`), and no ancestor is positioned (`.cmt-card`, `.lb-area` are static). So it's laid out against the initial containing block at its static position (~2700px), outside `.lb-area`'s overflow clip, and stretches the document. Garage has the same pre-existing pattern (`[✓]/[ ]` build-map `sr-only` "installed / not yet fitted" → document 1508px, same on `fce3610`). **Expected:** the document never scrolls; only the tab's area does. **Fix:** `position:relative` on `.cmt-card` (and the Garage build-map rows), or on the tab scroll areas (`.lb-area`, `.garage-area`, …). A global `html,body{overflow:hidden}` would also hide it, but it treats the symptom.
+
+## BUG-048 re-test (2026-11-30, Sofia, `feat/visual-v4` @ `9f02ab7`)
+**BUG-048: Fixed.** At 375×812, `document.scrollingElement.scrollHeight` is **812** on every tab and view I tested: Garage (was 1508), Parts, Times (My runs, Trap chart, Leaderboard, run form, after a held save), Builds (was 2768), Profile, setup, planner (was 1019, not reported before), part sheet, share card, public page. After scrolling every scroll area to its end and calling `window.scrollTo(0, 99999)`, `scrollY` stays 0 and the tab bar stays at 737–812. Nothing visible moved: every "top" screenshot of all 15 states is **byte-identical** to `46fe5e2`, and the geometry of every positioned element, chip, badge, bar label, toast and sheet is identical. The only differences are 1px `sr-only` spans, which now travel with their scroll area. Before/after: shots 27 (`46fe5e2`, nav mid-screen) and 28/29 (`9f02ab7`).
+
+### BUG-049 · P3 · `SHEET · UNCHECKED` chip crowds the Builds leaderboard card at 375
+Builds → "From the leaderboard": on Clayton / Adam Emm / Trombley the 130px chip pushes the "s" unit under the time ("4.8 / s") and "#6 on the board" to the right edge of the card (shot 28). Polish only: let the stat row wrap the chip under the time, or put the rank on its own line.
