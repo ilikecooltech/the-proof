@@ -623,7 +623,7 @@ function recommendProduct(slotId, build = {}, vehicle = {}) {
     notes.push(`Skip if going big single: ${orphanNames.join(", ")} — a single turbo replaces them.`);
   }
   if (!REC_4OT_MODELS.has(modelId)) {
-    notes.push("Popularity data comes from 4.0T builds — treat it as directional on this engine.");
+    notes.push(`Popularity data comes from ${PLATFORM.engine} builds — treat it as directional on this engine.`);
   }
   excluded.forEach(x => notes.push(`${x.variant.brand} ${x.variant.label} not shown as a pick — ${x.reason}.`));
 
@@ -2705,7 +2705,7 @@ function TuneComparison({ runs }) {
           ))}
 
           <div className="tcmp-disclaimer">
-            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss (4.0T AWD, Mustang-dyno basis).
+            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss ({PLATFORM.engine} {PLATFORM.drivetrains[0].label}, {PLATFORM.loss.awd.basis}).
           </div>
         </>
       )}
@@ -6047,9 +6047,9 @@ Fields to extract:
 
       <div className="pf-card pfx-about">
         <div className="pf-title">About Proof.Build</div>
-        Proof.Build is a performance build platform for the Audi 4.0T community. Configure your current setup, plan your next mods, log your times, and discover what upgrades fit your goals — backed by real community data, real vendor specs, and a verified leaderboard.<br/><br/>
+        Proof.Build is a performance build platform for the {PLATFORM.label} community. Configure your current setup, plan your next mods, log your times, and discover what upgrades fit your goals — backed by real community data, real vendor specs, and a verified leaderboard.<br/><br/>
         Platform: C7 / C7.5 (2013–2018) · S6 · S7 · RS6 · RS7<br/>
-        Leaderboard data: Real community runs from the Audi 4.0T Drag Racing Leaderboard.<br/>
+        Leaderboard data: Real community runs from the {SHEET_SOURCE.name}.<br/>
         Parts data: Verified against SRM, TGK Motorsport, 034 Motorsport, Autotech, IE, ECS, ARM, JXB Performance.<br/><br/>
         <span style={{color:"var(--fill-neutral)"}}>theproof.build</span> · Coming soon
       </div>
@@ -6471,7 +6471,7 @@ Fields to extract:
               model the community hasn't posted yet is how this tab used to
               dead-end. "Like yours" is opt-in. */}
           <button className={`csbtn${buildSort==="all4"?" on":""}`} aria-pressed={buildSort==="all4"}
-            onClick={()=>setBuildSort("all4")}>All 4.0T</button>
+            onClick={()=>setBuildSort("all4")}>All {PLATFORM.engine}</button>
           <button className={`csbtn${buildSort==="like"?" on":""}`} aria-pressed={buildSort==="like"}
             onClick={()=>setBuildSort("like")}>Like yours</button>
           <button className={`csbtn${buildSort==="fast"?" on":""}`} aria-pressed={buildSort==="fast"}
@@ -6500,9 +6500,9 @@ Fields to extract:
             way out, instead of "0 builds". */}
         {!communityLoading && buildSort === "like" && sameModelCount === 0 && (
           <div className="cmt-nearby">
-            <div className="cmt-nearby-hd">No {currentModel.label} 4.0T builds yet</div>
+            <div className="cmt-nearby-hd">No {currentModel.label} {PLATFORM.engine} builds yet</div>
             <p className="cmt-nearby-body">
-              Showing all 4.0T instead — <strong>{communityCount} build{communityCount===1?"":"s"}</strong> share
+              Showing all {PLATFORM.engine} instead — <strong>{communityCount} build{communityCount===1?"":"s"}</strong> share
               your engine. Post yours and you&rsquo;d be the first {currentModel.label}.
             </p>
             <button className="cmt-publish" onClick={()=>{ setActiveTab("profile"); track("publish_prompt",{from:"builds"}); }}>

@@ -5,6 +5,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { PLATFORMS, CURRENT_PLATFORM_ID, getPlatform, livePlatforms, REQUESTABLE } from "./index.js";
 
 const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
@@ -143,4 +146,26 @@ test("4.0T: board classes and the classifier behave as lbClassOf did", () => {
   assert.deepEqual(p.board.rows.map(r => p.classifyRun(r)).join(""),
     ["single","single","single","single","single","single","single","single","single","oem",
      "oem","oem","oem","single","single","oem","oem"].join(""));
+});
+
+test("4.0T: the App.jsx copy built from platform tokens reads exactly as the old literals", () => {
+  const t = (strings, ...vals) => strings.reduce((a, s, i) => a + s + (i < vals.length ? vals[i] : ""), "");
+  assert.equal(t`Popularity data comes from ${p.engine} builds`, "Popularity data comes from 4.0T builds");
+  assert.equal(t`(${p.engine} ${p.drivetrains[0].label}, ${p.loss.awd.basis})`, "(4.0T AWD, Mustang-dyno basis)");
+  assert.equal(t`for the ${p.label} community`, "for the Audi 4.0T community");
+  assert.equal(t`runs from the ${p.board.seed.name}.`, "runs from the Audi 4.0T Drag Racing Leaderboard.");
+  assert.equal(t`60–130 · ${p.short}`, "60–130 · AUDI 4.0T");
+  assert.equal(t`All ${p.engine}`, "All 4.0T");
+  assert.equal(t`Showing all ${p.engine} instead`, "Showing all 4.0T instead");
+});
+
+test("App.jsx: the 4.0T copy that moved to tokens is not hard-coded any more", () => {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  // The board heading stays literal: the BUG-008 test pins it, and design §2.5
+  // replaces it with the per-board heading in the copy slice.
+  for (const s of [">All 4.0T<", "Showing all 4.0T", "4.0T builds yet",
+    "Audi 4.0T community", "Audi 4.0T Drag Racing", "(4.0T AWD", "comes from 4.0T builds"]) {
+    assert.ok(!app.includes(s), s);
+  }
+  assert.ok(/const PLATFORM\s+= getPlatform\(\);/.test(app), "App reads one current platform");
 });
