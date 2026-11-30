@@ -89,3 +89,31 @@ export function partsSubLine(slot, { variantId, installed, enabler, missing, run
   if (fits(join([pct, opts]))) return join([pct, opts]);
   return pct || pick(names, []) || "";
 }
+
+// ── GARAGE BUILD MAP SUB-LINE (BUG-051) ─────────────────────────────────────
+// The Garage build map's line under each slot, on the same naming rule as the
+// Parts rows: the part's name ("{brand} {label}", else short, else brand) and
+// the row's reason, within SUB_LINE_MAX, never a slot or variant id.
+//
+//   installed  "{name} · installed", or "Installed" with no catalog variant
+//   next       "{name} · clears {chip}" (the chip it clears), else "{name}",
+//              else "next up"; the chip outranks the name if both can't fit
+//   open       "{name} · {pct}% of builds" for the path's popular pick,
+//              else "{pct}% of builds"
+
+/**
+ * @param slot   the catalog slot
+ * @param state  { kind: "inst" | "next" | "open", variantId, pct, clears }
+ * @param deps   { getVariantById }
+ */
+export function buildMapSubLine(slot, { kind, variantId, pct, clears }, { getVariantById }) {
+  const names = namesOf(slot, variantId, getVariantById);
+  if (kind === "inst") return names.length ? named(names, "installed") : "Installed";
+  if (kind === "next") {
+    if (clears) return named(names, `clears ${clears}`);
+    return pick(names, []) ?? "next up";
+  }
+  const tail = pct != null ? `${pct}% of builds` : null;
+  if (!tail) return pick(names, []) ?? "";
+  return named(names, tail);
+}

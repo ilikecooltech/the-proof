@@ -20,7 +20,7 @@ import { SheetChip } from "./components/SheetChip.jsx";
 import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
 import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
-import { partsSubLine } from "./lib/partsRow.js";
+import { partsSubLine, buildMapSubLine } from "./lib/partsRow.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
 // The one board this app shows, from the platform registry (src/platforms).
@@ -2673,8 +2673,8 @@ function ProofBadge({ run, onOpen, unchecked = false }) {
 // to both). Two different answers to "what do I do next?" on one screen was the
 // single biggest usability failure in review — this makes disagreeing impossible.
 //
-// Sub-lines carry the snake_case part id plus a short reason and must stay under
-// ~34 characters: the row is ~274px of usable width and this must not wrap.
+// Sub-lines carry the part's name plus a short reason within 34 characters
+// (lib/partsRow.js buildMapSubLine, the Parts rows' naming rule; BUG-051).
 // Which caution chip does fitting `slot` actually clear? Derived by running
 // healthFor against the build with that slot fitted and diffing, so the
 // "clears fuel sys ▲" tie can never drift from the chip it points at.
@@ -2704,7 +2704,7 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
     const name = canonicalSlotName(slot);
     if (isInst) {
       state = "inst"; marker = "[✓]";
-      sub = `${varId} · installed`;
+      sub = buildMapSubLine(slot, { kind: "inst", variantId: varId }, { getVariantById });
       price = variant?.price ?? null;
     } else if (isNext) {
       // #4a/#3a still put the PRODUCT and its price on this row — agreeing at
@@ -2712,11 +2712,10 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
       // same price as the recommendation does.
       state = "next"; marker = "[→]";
       const tie = clearsChip(installed, nextRec.slot, nextRec.variant?.id);
-      const pick = nextRec.variant ? `${nextRec.variant.id} · ${nextRec.variant.label}` : "next up";
-      sub   = tie ? `${pick} · clears ${tie}` : pick;
+      sub   = buildMapSubLine(slot, { kind: "next", variantId: nextRec.variant?.id, clears: tie }, { getVariantById });
       price = nextRec.variant?.price ?? null;
     } else {
-      sub = `${m.pick} · ${pct}% of builds`;
+      sub = buildMapSubLine(slot, { kind: "open", variantId: m.pick, pct }, { getVariantById });
       price = getVariantById(m.slot, m.pick)?.price ?? null;
     }
 
