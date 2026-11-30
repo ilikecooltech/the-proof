@@ -87,7 +87,22 @@ test("App shows quarter-mile/0-60 runs only as claims: no ET best, no trap best,
   assert.ok(/latestQuarterMileClaim\(runs\)/.test(app));
   assert.ok(/<TuneComparison runs=\{runs\.filter\(r => !isUncheckedRun\(r, myCheckCtx\)\)\}/.test(app));
   assert.ok(/bestTrapRun = userRuns\s*\n?\s*\.filter\(r => r\.trap != null && !isUncheckedRun/.test(app));
-  assert.ok(/<TrapChart leaderboard=\{liveLeaderboard\} bestRun60130=\{run\} claim=\{!proof\.proven\} \/>/.test(app));
+  // The run-detail chart still names an unproven run a claim (BUG-045 added "held").
+  assert.ok(/<TrapChart leaderboard=\{liveLeaderboard\} bestRun60130=\{run\}\s*\n\s*kind=\{held \? "held" : !proof\.proven \? "claim" :/.test(app));
+});
+
+test("BUG-045: the trap chart only calls the verified best \"Your best\"", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  // The Trap chart tab plots the verified best (nothing when there is none).
+  assert.ok(/<TrapChart leaderboard=\{liveLeaderboard\} bestRun60130=\{verifiedBest\} \/>/.test(app));
+  assert.ok(!/bestRun60130=\{bestRun60130/.test(app), "no chart is fed the held-inclusive best");
+  // An opened run is "best" only when it IS the verified best; held runs say held.
+  assert.ok(/: verifiedBest && run\.id === verifiedBest\.id \? "best" : "run"\} \/>/.test(app));
+  const chart = app.slice(app.indexOf("function TrapChart"), app.indexOf("function TrapChart") + 6000);
+  assert.ok(/kind === "held" \? "This held"/.test(chart));
+  // BUG-047: a build with no verified run shows "—", never "—s".
+  assert.ok(/\{proven \? <>\{build\.bestT60130\}<span className="cmt-unit">s<\/span><\/> : "—"\}/.test(app));
 });
 
 test("board rows are unchanged (sheet rows are judged by the board, not here)", () => {

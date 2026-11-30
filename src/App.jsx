@@ -2439,7 +2439,9 @@ function PerfBar({ slotId, metric }) {
 // as data accumulates: real leaderboard runs are plotted against the baseline and
 // their average deviation is surfaced, and any 60–130 time can be interpolated to
 // an estimated trap via trapForTime(). Lightweight inline SVG — no chart deps.
-function TrapChart({ leaderboard, bestRun60130, claim = false }) {
+// BUG-045: `kind` says what the plotted run IS, so the chart only says
+// "Your best" about the verified best. "best" | "claim" | "held" | "run".
+function TrapChart({ leaderboard, bestRun60130, kind = "best" }) {
   const [lookup, setLookup] = useState("");
   const uid = useId();
 
@@ -2506,7 +2508,7 @@ function TrapChart({ leaderboard, bestRun60130, claim = false }) {
       <div className="tc-legend">
         <span className="tc-legend-item"><i className="tc-sw-ref" />Reference</span>
         <span className="tc-legend-item"><i className="tc-sw-real" />Real runs ({real.length})</span>
-        {you && <span className="tc-legend-item"><i className="tc-sw-you" />{claim ? "You (claim)" : "You (est)"}</span>}
+        {you && <span className="tc-legend-item"><i className="tc-sw-you" />{kind === "claim" ? "You (claim)" : kind === "held" ? "You (held)" : "You (est)"}</span>}
       </div>
 
       {avgDelta != null && (
@@ -2526,7 +2528,7 @@ function TrapChart({ leaderboard, bestRun60130, claim = false }) {
         </div>
         {you && (
           <div className="tc-you-note">
-            {claim ? "This claimed" : "Your best"} 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
+            {kind === "claim" ? "This claimed" : kind === "held" ? "This held" : kind === "run" ? "This" : "Your best"} 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
           </div>
         )}
       </div>
@@ -3969,7 +3971,7 @@ function CommunityBuildCard({ build, onView, userCar, nextRec }) {
           {build.estHp != null ? toWhp(build.estHp).toLocaleString() : "—"}<span className="cmt-unit">whp</span>
         </span>
         <span className="cmt-stat">
-          {proven ? build.bestT60130 : "—"}<span className="cmt-unit">s</span>
+          {proven ? <>{build.bestT60130}<span className="cmt-unit">s</span></> : "—"}
         </span>
         {proven && <span className="cmt-proven"><GlyphText text="✓ PROVEN" /></span>}
         <span className="cmt-mods">{build.modCount} mods</span>
@@ -5123,7 +5125,8 @@ Fields to extract:
           <div className="run-detail" id={`run-detail-${run.id}`}>
             {/* #4c: "TRAP CHART IN DETAIL VIEW" — it is no longer a top-level
                 toggle on Times, it lives here, against the run you opened. */}
-            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} claim={!proof.proven} />
+            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run}
+              kind={held ? "held" : !proof.proven ? "claim" : verifiedBest && run.id === verifiedBest.id ? "best" : "run"} />
             <div className="run-detail-grid">
               {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{surfaceLabel(run.surface)}</span></div>}
               {run.fuel    && <div className="rdg-item"><span className="rdg-label">Fuel</span><span className="rdg-val">{run.fuel}</span></div>}
@@ -5516,7 +5519,7 @@ Fields to extract:
 
       {timesView === "board" ? renderLeaderboard() : timesView === "trap" ? (
         <div className="tm-body">
-          <TrapChart leaderboard={liveLeaderboard} bestRun60130={bestRun60130 || null} />
+          <TrapChart leaderboard={liveLeaderboard} bestRun60130={verifiedBest} />
         </div>
       ) : (
       <>
