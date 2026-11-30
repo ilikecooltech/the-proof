@@ -44,10 +44,16 @@ export function SubLine({ className, lines, preferOneLine = false }) {
       const next = { key, index: i < 0 ? list.length - 1 : i, broken: i < 0 };
       setFit(f => (f.key === next.key && f.index === next.index && f.broken === next.broken ? f : next));
     };
-    // The observer fires once on observe and again on every resize.
+    // The observer fires once on observe and again on every resize. Web fonts
+    // can land after that without resizing anything, and a measure taken in a
+    // fallback font picks the wrong line, so measure again once they load.
     const ro = new ResizeObserver(choose);
     ro.observe(el);
-    return () => ro.disconnect();
+    const fonts = typeof document !== "undefined" ? document.fonts : null;
+    let live = true;
+    fonts?.ready?.then(() => { if (live) choose(); });
+    fonts?.addEventListener?.("loadingdone", choose);
+    return () => { live = false; ro.disconnect(); fonts?.removeEventListener?.("loadingdone", choose); };
     // `key` stands for `list`'s contents.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, preferOneLine]);

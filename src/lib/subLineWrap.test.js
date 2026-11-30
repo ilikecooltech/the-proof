@@ -82,3 +82,12 @@ test("BUG-055: the Planner prefers one line; the map price is mono, right-aligne
   for (const want of ["font-family:var(--font-mono)", "white-space:nowrap", "text-align:right", "flex:none"]) assert.ok(price.includes(want), `${want} in ${price}`);
   assert.ok(app.includes('reason: orphaned ? "replaced at the goal" : "kept at end-state",'));
 });
+
+test("BUG-057: the Planner's last card clears the nav, narrow cards keep their name column, SubLine re-measures on font load", () => {
+  const body = css("plan-body");
+  const m = body.match(/padding:\S+ \S+ (\d+)px/);
+  assert.ok(m && Number(m[1]) >= 16, `bottom padding ≥ 16px: ${body}`);
+  const narrow = app.slice(app.indexOf("@media (max-width:359px){"), app.indexOf("}\n}", app.indexOf("@media (max-width:359px){")) + 3);
+  assert.ok(narrow.includes(".bmap-body{gap:6px;padding:6px 8px}") && narrow.includes(".bmap-price{font-size:10.5px}"), narrow);
+  assert.ok(subLine.includes('fonts?.addEventListener?.("loadingdone", choose)') && subLine.includes("fonts?.ready?.then("));
+});

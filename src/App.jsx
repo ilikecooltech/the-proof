@@ -1784,7 +1784,9 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .plan-hero-row{display:flex;align-items:baseline;gap:9px;margin-top:2px}
 .plan-hero-unit{font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:.08em;
   text-transform:uppercase;color:var(--text-3);white-space:nowrap}
-.plan-body{padding:10px 18px 0}
+/* BUG-057: the Planner's last card clears the bottom nav (24px), as the
+   Garage's content does, instead of sitting on its top edge. */
+.plan-body{padding:10px 18px 24px}
 /* FLAGGED: 30px, under the 44px target floor. Matched to #4f. */
 .plan-change{margin-left:auto;min-height:30px;padding:0 11px;border:1px solid var(--line-control);
   border-radius:15px;background:transparent;color:var(--text-2);font-family:var(--font-mono);
@@ -1888,8 +1890,11 @@ ul.bmap-plan{gap:5px}
    which gives the name column back the room it needs. */
 /* (Placed after the base .bmap rules so it wins the cascade.) */
 @media (max-width:359px){
-  .bmap-body{gap:7px;padding:6px 8px}
-  .bmap-plan .bmap-marker-wide{width:34px;white-space:normal;line-height:1.25}
+  /* BUG-057: 6px gaps and a 10.5px price keep every card's name column
+     at or above 60% of the card at 320, with the widest price ("$1,749"). */
+  .bmap-body{gap:6px;padding:6px 8px}
+  .bmap-price{font-size:10.5px}
+  .bmap-plan .bmap-marker-wide{width:32px;white-space:normal;line-height:1.25}
 }
 .bmap-name{font-family:var(--font-ui);font-weight:600;font-size:14.5px;line-height:normal;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
