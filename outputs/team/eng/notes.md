@@ -851,3 +851,32 @@ Measured on the demo seed:
 - Tests 121/121. Build OK. Lint: the same 6.
 - BUG-055 (Planner reason dropped for long names, "Milltek res") is left open as asked.
 - The fix worktree has a real `node_modules` that isn't mine; I left it.
+
+### BUG-055 and BUG-056 (2026-11-30, `fix/map-names-reflow` from `origin/main` @ `6a0f45e`, local)
+
+**`3ed299e` BUG-056:** `.bmap-text{flex:1}` (shared by the Garage map and the Planner), so SubLine measures the row's free width.
+- Headless Chrome, demo seed: Garage (18) and Planner (13) at 375 → 320 → 375, and 812×375 → 375×812, each match a fresh load at that width.
+- Side effect: the map price now sits at the row's right edge.
+
+**`d8a7b5b` BUG-055 (reason kept):**
+- Planner candidates: `{full} · {reason}`, `{short} · {reason}`, `{brand} · {reason}`, then `{full}`, `{short}`, `{brand}`, then the reason alone. SubLine picks the first that fits.
+- Planner lines are held to 34 per segment, not per line: they wrap after the "·". **This departs from Theo's whole-line budget; it needs his call.**
+- Catalog walk, 119 parts × 3 reasons = 357 lines, chosen with SubLine's rule in the demo Planner column (214px at 375, 159px at 320):
+
+| | 375 | 320 |
+|---|---|---|
+| Reason kept, before | 277 of 357 | 277 of 357 |
+| Reason kept, after | **357 of 357** | **357 of 357** |
+
+- Cost: Planner rows wrap to two lines more often (demo: 9 of 13 at 375, 12 of 13 at 320). 0 clipped, no horizontal scroll.
+
+**`c32646a` BUG-055 (Milltek):** shorts "Milltek w/ res" (milltek_res) and "Milltek no res" (milltek_cb, milltek_nonres). Within 16 characters, and the two still differ. Catalog pin → `756196e9f6694a03`.
+
+**Page text vs `6a0f45e` (demo seed, all tabs + Planner):** only Planner lines change (10 at 375, 8 at 320), e.g.:
+- "AWE · survives end-state" → "AWE AirGate Intake · survives end-state"
+- "034 Motorsport" → "034 Motorsport · survives end-state"
+- "Turbosmart TS1 Hybrid" → "Turbosmart TS1 Hybrid · survives end-state"
+
+The Garage map is unchanged at both widths. The Milltek shorts don't show on the demo seed.
+
+**Tests:** 124/124. Build OK. Lint: the same 6.
