@@ -44,8 +44,8 @@ export const livePlatforms = () => PLATFORMS.filter(p => p.status === "live");
 // Ids follow the registry-id scheme (D-1/D-2, plan §4.5): `{make}-{engine}`,
 // make = the engine's maker, lower case, hyphens. They are `platform_requested
 // {family}` values, so they are frozen from the first event. `porsche-992-turbo`
-// is the noted exception (a model name; Porsche has no engine-code convention
-// owners use). `other` is reserved and always last.
+// is the noted exception (plan §4.5: no single public engine code is
+// unambiguous, so chassis + trim is the family). `other` is reserved and last.
 export const REQUESTABLE = [
   { id: "mercedes-m177-m178", label: "Mercedes-AMG M177/M178" },
   { id: "nissan-vr38",    label: "Nissan VR38 (GT-R)" },
