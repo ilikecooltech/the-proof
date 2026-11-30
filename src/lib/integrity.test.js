@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { LEADERBOARD, MODELS, timeForTrap } from "./boardData.js";
 import { buildCrankTotal } from "./catalog.js";
-import { trapOffset, judgeTime, rankBoard, modelTolerance } from "./integrity.js";
+import { trapOffset, judgeTime, rankBoard, modelTolerance, heldReason } from "./integrity.js";
 import { likelyTimes } from "./timeModel.js";
 
 const OFFSET = trapOffset(LEADERBOARD, timeForTrap).offset;
@@ -50,6 +50,18 @@ test("R9: the trap basis stays two-sided", () => {
   const exp = timeForTrap(140) + OFFSET;
   assert.equal(judgeTime({ t60130: exp + 0.7, mph: 140, offset: OFFSET, timeForTrap }).held, true);
   assert.equal(judgeTime({ t60130: exp - 0.7, mph: 140, offset: OFFSET, timeForTrap }).held, true);
+});
+
+test("R12: the model-basis held reason quotes the displayed range, never a 2-dp model time", () => {
+  const v = judgeTime({ t60130: 4.30, modelTime: 9.8, offset: 0 });
+  assert.equal(heldReason(v, { hp: 375, range: { lo: "9.1", hi: "10.5" } }),
+    "5.5s quicker than the 9.1–10.5 s estimate for 375 whp");
+  // Without a range it still never prints hundredths.
+  assert.equal(heldReason(judgeTime({ t60130: 4.3, modelTime: 6.77 }), { hp: 569 }),
+    "2.5s quicker than the 6.8 s estimate for 569 whp");
+  // The trap-basis reason is unchanged.
+  const t = judgeTime({ t60130: 4.71, mph: 140.57, offset: OFFSET, timeForTrap });
+  assert.match(heldReason(t), /than its own [\d.]+s trap speed implies/);
 });
 
 test("R9: every sheet row keeps its status (Skip Hickey is the only held row)", () => {

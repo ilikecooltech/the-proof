@@ -177,14 +177,19 @@ export function rankBoard(rows, judge) {
 
 /**
  * The reason line, in the user's terms rather than the model's.
- * "4.6s faster than the 9.59s model for 465 hp — verify units or attach a datalog"
+ * Model basis: "4.6s quicker than the 9.1–10.5 s estimate for 465 whp" (R12)
  */
-export function heldReason(verdict, { hp } = {}) {
+export function heldReason(verdict, { hp, range } = {}) {
   if (!verdict?.checked) return "";
   const gap = Math.abs(verdict.delta).toFixed(verdict.delta % 1 === 0 ? 0 : 1);
   const dir = verdict.delta < 0 ? "faster" : "slower";
   if (verdict.basis === "model") {
-    return `${gap}s ${dir} than the ${verdict.expected}s model for ${hp} whp — verify units or attach a datalog`;
+    // R12 (BUG-032): quote the estimate the user was SHOWN, a range at 0.1 s,
+    // never a lone 2-dp model number. Interim copy; Theo owns the final.
+    // Under R9 only a too-fast run is held on this basis.
+    const est = range ? `${range.lo}–${range.hi} s` : `${verdict.expected.toFixed(1)} s`;
+    const quick = verdict.delta < 0 ? "quicker" : "slower";
+    return `${gap}s ${quick} than the ${est} estimate for ${hp} whp`;
   }
   return `${gap}s ${dir} than its own ${verdict.expected}s trap speed implies — verify units or attach a datalog`;
 }

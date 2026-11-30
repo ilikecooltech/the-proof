@@ -5218,7 +5218,7 @@ Fields to extract:
               <>
                 <div className="grun-flag">
                   <span className="grun-flag-lbl"><span aria-hidden="true">▲</span> CHECK</span>
-                  <span className="grun-flag-why">{heldReason(bestRunVerdict, { hp: toWhp(totalHp) })}</span>
+                  <span className="grun-flag-why">{heldReason(bestRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}</span>
                 </div>
                 <button type="button" className="grun-cta" onClick={()=>{
                   setActiveTab("times"); setTimesView("runs");
@@ -5350,7 +5350,7 @@ Fields to extract:
       });
       if (verdict.held) {
         return { tone: "warn", label: "▲ WILL BE HELD",
-          text: `${heldReason(verdict, { hp: toWhp(totalHp) })}. Saved either way, but it will not rank until it checks out.` };
+          text: `${heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange })}. Saved either way, but it will not rank until it checks out.` };
       }
     }
     if (!proven) {
@@ -6233,7 +6233,7 @@ Fields to extract:
             <span className="lb-time lb-time-held">{myBoardRuns.proven.time}</span>
             <span className="lb-review">REVIEW</span>
           </span>
-          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp) })}. Opens the run.</span>
+          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}. Opens the run.</span>
         </button>
       )}
 
