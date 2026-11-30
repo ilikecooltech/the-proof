@@ -1468,7 +1468,8 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .act-cta:hover{filter:brightness(1.08)}
 
 /* ── RECOMMENDED NEXT ── */
-@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+/* v4 §7: opacity only. No slide, bounce or count-up anywhere. */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 /* ── RUN LIST SORT / FILTER BAR ── */
 .run-ctrl-bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
 .run-ctrl-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
@@ -1616,11 +1617,11 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pbar-ceiling-lbl-end{transform:none}
 .pbar-track{position:relative;height:8px;border-radius:2px;background:var(--track);overflow:hidden}
 .pbar-fill{position:absolute;top:0;left:0;height:100%;border-radius:2px;background:var(--model);
-  transition:width .25s ease}
+  transition:width 200ms ease-out}
 /* The hatch is drawn from 0 to the projected total and sits UNDER the solid
    fill, so the two can never disagree about where "now" ends. */
 .pbar-ceiling-lg .pbar-ceiling-lbl{font-size:11.5px}
-.pbar-wish{position:absolute;top:0;left:0;height:100%;border-radius:2px;transition:width .25s ease;
+.pbar-wish{position:absolute;top:0;left:0;height:100%;border-radius:2px;transition:width 200ms ease-out;
   background:repeating-linear-gradient(45deg,rgba(92,200,255,.5) 0 4px,transparent 4px 8px)}
 .pbar-tick{position:absolute;top:0;width:2px;height:100%;background:var(--text-hi);transition:left .25s ease}
 .pbar-tick-goal{background:var(--text-hi)}
@@ -1744,7 +1745,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   white-space:nowrap}
 .setup-bar{margin-top:9px}
 .setup-track{position:relative;height:8px;border-radius:2px;background:var(--track);overflow:hidden}
-.setup-fill{height:100%;background:var(--model);transition:width .25s ease}
+.setup-fill{height:100%;background:var(--model);transition:width 200ms ease-out}
 .setup-tick{position:absolute;top:0;bottom:0;width:2px;background:var(--text-hi);transition:left .25s ease}
 .setup-bar-lbls{position:relative;height:13px;margin-top:3px;font-family:var(--font-mono);
   font-size:10px;letter-spacing:.04em}
@@ -2063,13 +2064,12 @@ ul.bmap-plan{gap:5px}
 .mtbtn{flex:1}
 /* The tab bar's 52px + 22px safe area now lives with the rest of its rules. */
 
-/* ── REDUCED MOTION (06-accessibility.md) ───────────────────────────────────
-   Only the bar fill and ceiling tick are meant to animate at all; honour the
-   preference by dropping every transition and the spinner rotation. */
+/* ── REDUCED MOTION (06-accessibility.md, v4 §7) ─────────────────────────────
+   Under reduce there is no motion at all: no fade, no fill animation, no
+   spinner rotation. Values jump. */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{
-    animation-duration:.01ms !important;animation-iteration-count:1 !important;
-    transition-duration:.01ms !important;scroll-behavior:auto !important}
+    animation:none !important;transition:none !important;scroll-behavior:auto !important}
 }
 
 /* ── PARTS · STAGED LIST (#8a) ──────────────────────────────────────────────
