@@ -14,8 +14,8 @@ import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
 import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap } from "./lib/boardData.js";
 import {
-  TUNING_SLOTS, FUEL_SLOTS, NON_RS_4OT, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
-  getSlotById, getVariantById, calcTotals, buildCrankTotal,
+  TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
+  getSlotById, getVariantById, calcTotals, buildCrankTotal, usesBlockBase,
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText } from "./lib/timeModel.js";
 
@@ -3260,8 +3260,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
     return next;
   })();
   const modelHp = (MODELS.find(m => m.id === model) || MODELS[0]).hp;
-  const hasTune = Object.keys(prospective).some(k => TUNING_SLOTS.has(k));
-  const base    = (NON_RS_4OT.has(model) && hasTune) ? NORMALIZED_4OT_BASE : modelHp;
+  const base    = usesBlockBase(prospective, model) ? NORMALIZED_4OT_BASE : modelHp;
   // Fuel blend is the one thing the build estimate does not model, so it comes
   // from the doc's table rather than being invented per part.
   // Floored at stock: no part list makes a car slower than the factory did
@@ -4259,8 +4258,7 @@ export default function TheProof() {
           // estimator the Garage uses, so a build never shows one number here
           // and another on its own page.
           const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
-          const hasTune = Object.keys(installed).some(k => TUNING_SLOTS.has(k));
-          const carBase = (NON_RS_4OT.has(p.car) && hasTune) ? NORMALIZED_4OT_BASE : car.hp;
+          const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_4OT_BASE : car.hp;
           return {
             ...p, installed_map: installed, modCount, runs: userRuns,
             estHp: modCount ? Math.max(car.hp, carBase + calcTotals(installed, p.car).hp) : car.hp,
@@ -4342,10 +4340,9 @@ export default function TheProof() {
 
   // Normalize base HP for non-RS 4.0T when aftermarket tuning mods are present
   // (S6/S7/A8/S8 are the same block — stock differences are OEM turbo/tune only)
-  const hasTuningInst = Object.keys(installedMap).some(k => TUNING_SLOTS.has(k));
-  const hasTuningAny  = hasTuningInst || Object.keys(wishlistMap).some(k => TUNING_SLOTS.has(k));
-  const baseHp        = (NON_RS_4OT.has(modelId) && hasTuningInst) ? NORMALIZED_4OT_BASE : currentModel.hp;
-  const baseHpCombined= (NON_RS_4OT.has(modelId) && hasTuningAny)  ? NORMALIZED_4OT_BASE : currentModel.hp;
+  // Only a tune or turbo with a stated gain moves the base (R6a, usesBlockBase).
+  const baseHp        = usesBlockBase(installedMap, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
+  const baseHpCombined= usesBlockBase({ ...installedMap, ...wishlistMap }, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
 
   // Floored at the model's own stock (spec §1): normalising an S8 to the 450
   // block baseline must never show it slower than it left the factory.

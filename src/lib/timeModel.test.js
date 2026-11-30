@@ -9,7 +9,7 @@ import { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } from "./units.js";
 import { SLOTS, buildCrankTotal } from "./catalog.js";
 import { trapOffset, judgeTime } from "./integrity.js";
 import {
-  likelyTimes, likelyTimesAtWhp, rangeText, resolveCalibration,
+  likelyTimes, likelyTimesAtWhp, p50AtWhp, rangeText, resolveCalibration,
   FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
 } from "./timeModel.js";
 
@@ -84,6 +84,47 @@ test("monotonic: p25, p50, p75 never increase as whp rises (300 to 1,300, 1 hp s
   }
 });
 
+test("R6a: adding a part to ANY build never lowers crank or whp, or raises p50 (non-RS 4.0T)", () => {
+  // Every 0-, 1- and 2-part build exhaustively, plus 5,000 seeded random
+  // 3-part builds per model (all 3-part builds is ~130M checks). Adding means
+  // filling an empty slot; swapping a part is allowed to lose power.
+  const all = SLOTS.flatMap(s => s.variants.map(v => [s.id, v.id]));
+  let seed = 20261129;
+  const rand = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+  const builds = [{}];
+  all.forEach(([s, v], i) => {
+    builds.push({ [s]: v });
+    for (let j = i + 1; j < all.length; j++) if (all[j][0] !== s) builds.push({ [s]: v, [all[j][0]]: all[j][1] });
+  });
+  const random3 = [];
+  while (random3.length < 5000) {
+    const b = {};
+    while (Object.keys(b).length < 3) { const [s, v] = all[Math.floor(rand() * all.length)]; b[s] = v; }
+    random3.push(b);
+  }
+  for (const id of ["s6", "s7", "s8", "a8"]) {
+    const m = MODELS.find(x => x.id === id);
+    for (const b of [...builds, ...random3]) {
+      const before = buildCrankTotal(b, id, m.hp);
+      const p50Before = p50AtWhp(m, toWhp(before));
+      for (const [s, v] of all) {
+        if (b[s]) continue;
+        const after = buildCrankTotal({ ...b, [s]: v }, id, m.hp);
+        if (after < before || toWhp(after) < toWhp(before) || p50AtWhp(m, toWhp(after)) > p50Before + 1e-12) {
+          assert.fail(`${id} ${JSON.stringify(b)} + ${s}/${v}: ${before} -> ${after}`);
+        }
+      }
+    }
+  }
+  // The reported case: S8 with a downpipe and intake, then a 0 hp custom tune.
+  const pick = slot => SLOTS.find(s => s.id === slot).variants[0].id;
+  const dpCai = { downpipe: pick("downpipe"), cai: pick("cai") };
+  const s8 = buildCrankTotal(dpCai, "s8", 520);
+  assert.equal(s8, 562);
+  assert.equal(buildCrankTotal({ ...dpCai, ecu_custom: "c4_tuning" }, "s8", 520), 562);
+  assert.equal(buildCrankTotal({ ecu_custom: "c4_tuning" }, "a8", 420), 420);
+});
+
 test("adding any single part to a stock car never lowers whp or raises p50", () => {
   for (const m of MODELS) {
     const stock = at(m.id, buildCrankTotal({}, m.id, m.hp));
@@ -99,9 +140,9 @@ test("S8/A8 anchor: time is anchored on the model's own stock, never the 450 bas
   for (const id of ["s8", "a8", "s6", "s7"]) {
     const m = MODELS.find(x => x.id === id);
     const crank = buildCrankTotal({ ecu_custom: "c4_tuning" }, id, m.hp);
-    // A 0 hp tune normalises to the 450 block baseline, floored at stock:
-    // S8 stays 520 (it used to drop to 450); A8 rises to 450 (unchanged rule).
-    assert.equal(crank, Math.max(m.hp, 450), id);
+    // A 0 hp tune does not switch to the 450 block baseline (R6a/R6b): the
+    // car totals as if the tune weren't there. S8 520, A8 420.
+    assert.equal(crank, m.hp, id);
     const want = m.t60130 * Math.pow(toWhp(m.hp) / toWhp(crank), CALIBRATION.b);
     assert.ok(Math.abs(at(id, crank).p50 - want) <= 1e-9, id);
   }

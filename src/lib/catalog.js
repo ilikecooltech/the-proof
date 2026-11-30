@@ -928,16 +928,32 @@ export const SLOTS = [
 export function getSlotById(id) { return SLOTS.find(s => s.id === id); }
 export function getVariantById(slotId, variantId) { return getSlotById(slotId)?.variants.find(v => v.id === variantId); }
 
+/**
+ * Does this build switch a non-RS 4.0T onto the 450 block baseline? Only a
+ * tune or turbo with a STATED gain does (P1-10 ruling R6a): the stage figures
+ * are quoted from the 450 block, so a stated stage moves the base with it. A
+ * 0 hp entry (ecu_custom: "custom tune, gain unknown") does not, otherwise an
+ * S8 with a downpipe and intake (562) dropped to 520 on adding it, and an A8
+ * gained 30 hp for nothing.
+ */
+export function usesBlockBase(selectedMap, modelId) {
+  if (!NON_RS_4OT.has(modelId)) return false;
+  return Object.entries(selectedMap || {}).some(([slotId, varId]) =>
+    TUNING_SLOTS.has(slotId) && (getVariantById(slotId, varId)?.hp?.s6 || 0) > 0);
+}
+
 export function calcTotals(selectedMap, modelId) {
-  // Detect if any aftermarket tuning mod is present in this map
+  // Detect if any aftermarket tuning mod is present in this map. Any tune,
+  // stated gain or not, can command fuel, so this still wakes the fuel parts.
   const hasTuningMod = Object.keys(selectedMap).some(k => TUNING_SLOTS.has(k));
+  const blockBase = usesBlockBase(selectedMap, modelId);
   let hp=0, torque=0, cost=0;
   Object.entries(selectedMap).forEach(([slotId, varId]) => {
     const v = getVariantById(slotId, varId);
     if (!v) return;
     // For non-RS 4.0T with a tuning mod: normalize turbo/tune HP to S6 reference
     // (same block — stock HP differences are OEM turbo/tune, not engine)
-    const hpDelta = (NON_RS_4OT.has(modelId) && hasTuningMod && TUNING_SLOTS.has(slotId))
+    const hpDelta = (blockBase && TUNING_SLOTS.has(slotId))
       ? (v.hp["s6"] || 0)
       : (v.hp[modelId] || 0);
     // Fuel is inert without a tune: a stock ECU never commands the extra fuel.
@@ -956,7 +972,6 @@ export function calcTotals(selectedMap, modelId) {
  * makes a car slower than the factory did.
  */
 export function buildCrankTotal(selectedMap, modelId, modelHp) {
-  const hasTune = Object.keys(selectedMap || {}).some(k => TUNING_SLOTS.has(k));
-  const base = (NON_RS_4OT.has(modelId) && hasTune) ? NORMALIZED_4OT_BASE : modelHp;
+  const base = usesBlockBase(selectedMap, modelId) ? NORMALIZED_4OT_BASE : modelHp;
   return Math.max(modelHp, base + calcTotals(selectedMap || {}, modelId).hp);
 }
