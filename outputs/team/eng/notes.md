@@ -702,3 +702,27 @@ The read-only count query for Darrell is `eng/r-mr1-milltek-count.sql`.
 **Found, not fixed:** the Parts row meta prints a raw variant id ("akra_slip · 8 options" under "Cat-back · full system"). It's in `d35411e` too (`App.jsx` slot meta: `[variantId, pct, opts]`). Copy bug for Theo/Priya.
 
 **Next:** slice 4 (MP-3 whole-board rank under filters, visible) or slice 5 (the `platform` column SQL for Darrell), whichever Priya sequences.
+
+### P1-20, P1-19 on the launch branch, then merged into the platform branch (2026-11-30)
+
+**`feat/visual-v4`** (local, worktree `agent-a5452d407555e4cf8`, on top of `d35411e`):
+- `1bea696` refactor(parts): the Parts row sub-line moves to `lib/partsRow.js`, same output.
+- `f54e0e1` fix(parts): **P1-19.** The sub-line prints `{brand} {label}` when the line fits 34 chars, else `{brand}`, then the existing trimming. Installed reads `{name} · installed`, or "Installed" with no catalog variant. Enabler and fuel-inert lines use the same name rule.
+  - Before → after: "akra_slip · 9 options" → "Akrapovič · 9 options" (8 options on the platform branch after R-MR1); "apr_s1 · 10% run this · 4 options" → "APR · 10% run this · 4 options"; "ds1_srm · gates turbo +243" → "Dyno Spectrum (DS1) · gates turbo +243"; "etspec_tcu · 27% run this" → "ET Spec · 27% run this · 5 options" (the option count now fits).
+  - The test walks over 1,000 sub-lines (every slot, every state) and fails on any variant id or slot id token. The four slot ids that are also the UI's part words ("bov", "manifolds", "coilovers", "intercooler", as in "needs intercooler") are allowed.
+  - Page-text diff vs `d35411e`: only sub-lines change (50 distinct lines).
+- `2c16ce4` feat(board): **P1-20 (MP-3 → A).** The board is ranked once (`boardAll`), and `filterBoard()` chooses what shows.
+  - OEM turbo: 01, 02, 03 → **05, 06, 07**.
+  - Result line with a filter on: "3 OF 7 RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD" (`aria-live="polite"`). Empty and zero-height on All.
+  - "All" page text is unchanged. The held and unchecked sets are unchanged under any filter. N MORE counts the filtered list.
+  - The YOU row's number is the whole-board place (the same formula Profile uses). Its gap is to the next row up in the filtered list, quoted by its whole-board rank.
+  - 375px: one line; 320px: wraps to two; no overflow. Theo to voice-check the line.
+- Tests 72/72 (66 + 4 P1-19 + 2 P1-20). Build OK. Lint: the same 6 problems.
+
+**`feat/platform-registry`:**
+- `e50dcc4` merges `feat/visual-v4` (no rebase). One conflict, the integrity import line. The merged tests bind the 4.0T from the registry.
+- `1260105`: A1 renamed and asserted per R-S3b (offsets ≥ 0.15 s apart; at-median control not held by either offset). A5 now asserts the rank half with `filterBoard`.
+- Tests 107/107. Build OK. Lint: the same 6. A10 (the 4.0T matches `d35411e`) passes.
+- Page text vs the new launch branch: only the D-4 About line and the full cat-back row's "9 options" → "8 options" (R-MR1).
+
+**R-S3c (2):** the registry test that a split platform's `carTokens` map only single-drivetrain tokens isn't written yet. It lands with the first split platform's tokens, as ruled.
