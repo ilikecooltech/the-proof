@@ -180,6 +180,35 @@ export function partGain({ modelId, map = {}, slotId, variantId, offset = 0, boa
   };
 }
 
+/**
+ * A swap card (ruling R10): the slot already holds ANOTHER variant, so the
+ * card says what swapping does: p50(current) − p50(current with this variant
+ * replacing the fitted one). Signed: positive is quicker, negative slower.
+ * The fitted part's own card and empty-slot cards keep partGain (R4).
+ * Returns null when the slot is empty or holds this same variant.
+ */
+export function swapGain({ modelId, map = {}, slotId, variantId, offset = 0, board = [], calibration = CALIBRATION }) {
+  const fitted = map[slotId];
+  if (!fitted || fitted === variantId) return null;
+  const model = MODELS.find(m => m.id === modelId);
+  if (!model) return null;
+  const at = m => likelyTimes({ modelId, crankTotal: buildCrankTotal(m, modelId, model.hp), offset, board, calibration });
+  const a = at(map), b = at({ ...map, [slotId]: variantId });
+  if (!a || !b) return null;
+  if (a.none || b.none) return { none: true, fitted };
+  return {
+    fitted,
+    t60130: a.p50 - b.p50,
+    et: a.et != null && b.et != null ? a.et - b.et : null,
+  };
+}
+
+/** "0.4s quicker than your X" / "0.4s slower than your X" / "about the same as your X". */
+export function swapText(d, fittedName) {
+  if (!Number.isFinite(d) || Math.abs(d) < 0.05) return `about the same as your ${fittedName}`;
+  return `${Math.abs(d).toFixed(1)}s ${d > 0 ? "quicker" : "slower"} than your ${fittedName}`;
+}
+
 // ── DISPLAY ─────────────────────────────────────────────────────────────────
 /** A part card's gain: 0.1 s, never negative, "under 0.1s" below 0.05 s. */
 export function gainText(d) {

@@ -17,7 +17,7 @@ import {
   TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
   getSlotById, getVariantById, calcTotals, usesBlockBase,
 } from "./lib/catalog.js";
-import { likelyTimes, rangeText, inShownRange, partGain, gainText } from "./lib/timeModel.js";
+import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -1097,6 +1097,8 @@ button.hdr-slug{cursor:pointer}
 .t-est-divider{width:1px;background:var(--border);flex-shrink:0}
 .t-est-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .t-est-val{font-family:var(--font-ui);font-weight:700;font-size:17px;color:var(--measure);letter-spacing:.02em;line-height:1}
+/* R10: a swap card names the fitted part, so it wraps; smaller, same neutral colour. */
+.t-est-swap{font-size:13px;line-height:1.3;letter-spacing:0}
 
 /* ── PERF BAR ── */
 .perf-bar-wrap{margin:6px 0 8px;padding:8px 9px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px}
@@ -3030,13 +3032,14 @@ function VariantCard({
         // the card promised. 0.1 s, never hundredths: these are estimates.
         <div className="t-est-row">
           <div className="t-est-box">
-            <div className="t-est-label">1/4 Mile · est. gain</div>
-            <div className="t-est-val">{gain.et != null ? gainText(gain.et) : "—"}</div>
+            <div className="t-est-label">1/4 Mile · {gain.swap ? "est. swap" : "est. gain"}</div>
+            <div className={`t-est-val${gain.swap ? " t-est-swap" : ""}`}>{gain.et == null ? "—"
+              : gain.swap ? swapText(gain.et, gain.fittedName) : gainText(gain.et)}</div>
           </div>
           <div className="t-est-divider"/>
           <div className="t-est-box">
-            <div className="t-est-label">60–130 · est. gain</div>
-            <div className="t-est-val">{gainText(gain.t60130)}</div>
+            <div className="t-est-label">60–130 · {gain.swap ? "est. swap" : "est. gain"}</div>
+            <div className={`t-est-val${gain.swap ? " t-est-swap" : ""}`}>{gain.swap ? swapText(gain.t60130, gain.fittedName) : gainText(gain.t60130)}</div>
           </div>
         </div>
       )}
@@ -4380,9 +4383,19 @@ export default function TheProof() {
   // What one part takes off this build (lib/timeModel.js partGain: the build
   // with that slot empty vs with this part; never negative, ruling R4).
   const cardBaseMap = buildMode === "installed" ? installedMap : { ...installedMap, ...wishlistMap };
-  const likelyGainFor = (slotId, variantId) => partGain({
-    modelId, map: cardBaseMap, slotId, variantId, offset: myBandOffset, board: liveLeaderboard,
-  });
+  // When the slot already holds ANOTHER variant, the card says what the swap
+  // does instead (swapGain, ruling R10), labelled against the fitted part.
+  const likelyGainFor = (slotId, variantId) => {
+    const args = { modelId, map: cardBaseMap, slotId, variantId, offset: myBandOffset, board: liveLeaderboard };
+    const swap = swapGain(args);
+    if (swap) {
+      const v = getVariantById(slotId, swap.fitted);
+      // "XRC5764S — formerly XR6564S (Big Frame)" → "XRC5764S"
+      const name = v ? v.label.split(" — ")[0].split(" (")[0] : "current part";
+      return { ...swap, swap: true, fittedName: name };
+    }
+    return partGain(args);
+  };
 
   // ── SINGLE SOURCE OF TRUTH FOR "NEXT STEP" ──────────────────────────────
   // Computed once here and handed to BOTH the recommendation card and the build

@@ -11,7 +11,7 @@ import { fitCalibration } from "./calibration.js";
 import { trapOffset, judgeTime } from "./integrity.js";
 import {
   likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, inShownRange,
-  partGain, gainText, resolveCalibration, hasAnchor,
+  partGain, gainText, swapGain, swapText, resolveCalibration, hasAnchor,
   FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
 } from "./timeModel.js";
 
@@ -346,6 +346,30 @@ test("R4: a part card's delta is never negative, and under 0.05 s reads \"under 
   const s1 = SLOTS.find(s => s.id === "ecu_s1").variants[0].id;
   const g = partGain({ modelId: "rs7", map: { ecu_s1: s1 }, slotId: "ecu_s1", variantId: s1, offset: OFFSET, board: LEADERBOARD });
   assert.ok(g.t60130 > 0.5);
+});
+
+test("R10: a swap card says what swapping does, against the fitted part", () => {
+  for (const id of ["rs7", "s6", "s8"]) {
+    const map = { turbo_upgrade: "xona_6564", ecu_custom: "c4_tuning" };
+    const s = swapGain({ modelId: id, map, slotId: "turbo_upgrade", variantId: "pp_rs_plus", offset: OFFSET, board: LEADERBOARD });
+    const m = MODELS.find(x => x.id === id);
+    const p = mp => at(id, buildCrankTotal(mp, id, m.hp)).p50;
+    const want = p(map) - p({ ...map, turbo_upgrade: "pp_rs_plus" });
+    assert.equal(s.fitted, "xona_6564");
+    assert.ok(s.t60130 < 0, `${id}: the Pinnacle swap is slower`);
+    assert.ok(Math.abs(s.t60130 - want) < 1e-12, `${id}: magnitude is the p50 difference`);
+    assert.match(swapText(s.t60130, "XRC5764S"), /^\d+\.\ds slower than your XRC5764S$/);
+  }
+  // Empty slot or the fitted part's own card: not a swap (R4 / partGain).
+  assert.equal(swapGain({ modelId: "rs7", map: {}, slotId: "turbo_upgrade", variantId: "pp_rs_plus" }), null);
+  assert.equal(swapGain({ modelId: "rs7", map: { turbo_upgrade: "pp_rs_plus" }, slotId: "turbo_upgrade", variantId: "pp_rs_plus" }), null);
+  assert.equal(swapText(0.44, "X"), "0.4s quicker than your X");
+  assert.equal(swapText(-0.44, "X"), "0.4s slower than your X");
+  assert.equal(swapText(0.04, "X"), "about the same as your X");
+  assert.equal(swapText(-0.049, "X"), "about the same as your X");
+  // A model with no anchor shows no swap time.
+  assert.deepEqual(swapGain({ modelId: "a6_30t", map: { turbo_upgrade: "xona_6564" }, slotId: "turbo_upgrade", variantId: "pp_rs_plus" }),
+    { none: true, fitted: "xona_6564" });
 });
 
 test("rangeText never collapses to one number", () => {
