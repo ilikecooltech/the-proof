@@ -5387,8 +5387,9 @@ Fields to extract:
         text: "No datalog attached — this saves as a claim and stays off the board." };
     }
     if (!isRoll) {
-      return { tone: "ok", label: "WILL SAVE",
-        text: `Datalog attached. ${runForm.type} runs are logged but the board ranks 60–130.` };
+      // Darrell, 2026-11-30: only 60-130 is checked, so any other type is a claim.
+      return { tone: "warn", label: "▲ SAVES AS A CLAIM",
+        text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
     }
     // Which board: the class the build's own turbo puts it in, read the same
     // way every leaderboard row is classified.

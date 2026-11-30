@@ -60,6 +60,15 @@ test("quarter-mile, 0-60 and any other run type are claims, on every car (Darrel
   assert.equal(isUncheckedRun(null, { modelId: "rs7", board }), false);
 });
 
+test("the pre-save line for a quarter-mile or 0-60 run says it saves as a claim", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  const fn = app.slice(app.indexOf("function getRunConsequence"), app.indexOf("TIMES · ONE COMPETITIVE SURFACE"));
+  const notRoll = fn.slice(fn.indexOf("if (!isRoll)"), fn.indexOf("// Which board"));
+  assert.ok(/▲ SAVES AS A CLAIM/.test(notRoll) && /won't be placed/.test(notRoll), notRoll);
+  assert.ok(!/WILL SAVE|WILL RANK/.test(notRoll));
+});
+
 test("the Garage's quarter-mile is the LATEST claim, never the fastest", () => {
   const runs = [
     { type: "1/4", et: 11.63, trap: 123.9, date: "2026-06-30" },
