@@ -1,7 +1,8 @@
 # UX spec: more than one board (multi-platform design, L-05)
 
 Owner: Theo · Builder: Jun · Tester: Sofia · Plan owner: Priya · 2026-11-30
-Status: **Design spec, written ahead of G0 at Darrell's request (2026-11-30). Nothing here is built, and nothing here starts before G0/G1** (`specs/platform-expansion-plan.md` §3). It covers the refactor (registry with only `40t`) and the first new board, the BMW S58 (PX-1).
+Status: **Design spec, written ahead of G0 at Darrell's request (2026-11-30). MP-1..3 approved (A) by Darrell, 2026-11-30 (`DECISIONS.md`). Nothing here is built, and no user-visible part starts before G0/G1** (`specs/platform-expansion-plan.md` §3); Jun's invisible registry groundwork is the approved exception. It covers the refactor (registry with only `audi-40t`) and the first new board, the BMW S58 (PX-1).
+**Revision 2026-11-30 (Theo, later):** Priya's registry rulings D-1..D-4 (plan §4.5). Platform ids are the registry id `{make}-{engine}` (`audi-40t`, `bmw-s58`), never the URL slug (§2.1); folder `src/platforms/audi-40t/` (§7.3); old rows read as `audi-40t` (§8.3, AC 12); `requestable[]` uses D-2 ids and gains `bmw-s58` until the S58 is `beta` (§1.4); D-4 About line voice-checked (§7.1). Slugs stay open under PX-5 (Darrell).
 Mockup: `ux/mockups/multi-platform-v4.html` (12 screens at 375px, dark, self-contained, v4 tokens).
 Reads with: `specs/platform-expansion-plan.md` (§4 registry, §4.3 routing, §5 kit, §6 edge cases and AC, §9 PX-5), `ux/visual-direction-v4.md` (approved, V1–V3 = A), `ux/evidence-labels.md`, `ux/whp-and-likely-times.md`, `ux/honest-stats-copy.md`, `ux/psychology-ux-map.md` row 15, `bizdev/platform-expansion-research.md`, `growth/platform-community-research.md`.
 
@@ -15,7 +16,7 @@ Reads with: `specs/platform-expansion-plan.md` (§4 registry, §4.3 routing, §5
 
 1. **A board is an engine.** Its name is the make plus the engine code ("BMW S58 board"). Chassis and model are filters on a board, never a board of their own.
 2. **Platforms get no colour.** No accent per board, no make colours, no logos, no badges. BMW's M tricolour would collide with v4 anyway: blue is "computed for your car", red is "error", and purple was rejected for claims. Colour stays evidence (`visual-direction-v4.md` §0). A board is told apart by **words**: its name in the header, the Times heading and the page title.
-3. **Nothing changes for a 4.0T owner** until a second board is `live`. With the registry holding only `40t`, every screen in this spec renders exactly as today (plan §6 AC 1), with one deliberate copy change: the Times heading reads `60–130 · AUDI 4.0T BOARD` (§2.5). The picker, the header switcher and the grouped model list appear only when `live` platforms ≥ 2.
+3. **Nothing changes for a 4.0T owner** until a second board is `live`. With the registry holding only `audi-40t`, every screen in this spec renders exactly as today (plan §6 AC 1), with one deliberate copy change: the Times heading reads `60–130 · AUDI 4.0T BOARD` (§2.5). The picker, the header switcher and the grouped model list appear only when `live` platforms ≥ 2.
 4. **Thin-data rules key off counts, not status.** A board can be `live` and still thin. "Wide" ranges, the hidden ET/trap estimate and hidden "% of builds" follow the counts in §4, on every board, including the 4.0T.
 5. **Existing vocabulary is unchanged:** verified, held, claim, sheet, est, "would place #N (unranked)". "Stage" names a tune level and nothing else (turbo product names that contain "Stage", such as a vendor's "Stage 2" turbo, appear only as the part's name, never as our class or stage label). Wheel hp comes from one stated assumption per drivetrain per board, and the same car shows the same whp on every screen. Consequences are stated before submit.
 6. **Hick's law in setup** (`ux/psychology-ux-map.md` row 15): five fields, no more. The engine family is a **group heading inside the Model field**, not a sixth field.
@@ -83,25 +84,45 @@ A11y: each group is a `<fieldset>` with `<legend>` = `{platform.label}`; model c
 
 A bottom sheet (`role="dialog"`, `aria-modal`, sheet-top 48px, title **"Which engine is it?"**).
 - Sub 13/400: **"We add engines where owners already log 60–130. Tell us yours and it counts toward the next board."**
-- Radio list (`<fieldset>`, legend = the title, visually hidden duplicate), rows 48px, one per family in `platform.requestable[]` (an enum owned by Priya; it starts from the plan's watch and cut lists): Mercedes-AMG M177/M178 · Nissan VR38 (GT-R) · Porsche 992 Turbo · Kia/Genesis 3.3T · VW/Audi EA888 · Ford Coyote · GM LT · Nissan VR30 · Subaru FA24 · BMW/Toyota B58 · Audi 2.5T · **Something else**. Families that are `beta` are not listed (they're not public yet). The **B58 and Audi 2.5T stay in the list until each goes `beta`**: their counts are the demand trigger (plan §1.1, §4.2). Selected radio = `--action` ring + `--action-bg` row fill (orange = selected).
+- Radio list (`<fieldset>`, legend = the title, visually hidden duplicate), rows min-height 48px (a label may wrap to two lines at 375; it never truncates), one per family in the global `requestable[]` enum (owned by Priya; ids per plan §4.5 D-2), shown in enum order:
+
+  | `family` id (sent) | Label (shown) | Stays until |
+  |---|---|---|
+  | `bmw-s58` | BMW S58 (M3, M4, M2, X3 M, X4 M) | The S58 goes `beta` (its count sizes the beta invite list) |
+  | `bmw-b58` | BMW/Toyota B58 | The B58 goes `beta` (demand trigger, plan §1.1) |
+  | `audi-25t` | Audi 2.5T | The 2.5T goes `beta` (demand trigger, plan §1.1) |
+  | `mercedes-m177-m178` | Mercedes-AMG M177/M178 | Priya edits the enum |
+  | `nissan-vr38` | Nissan VR38 (GT-R) | " |
+  | `porsche-992-turbo` | Porsche 992 Turbo | " (the one id that isn't `{make}-{engine}`: no single engine code is unambiguous) |
+  | `hyundai-33t` | Kia/Genesis 3.3T | " |
+  | `vw-ea888` | VW/Audi EA888 | " |
+  | `ford-coyote` | Ford Coyote | " |
+  | `gm-lt` | GM LT | " |
+  | `nissan-vr30` | Nissan VR30 | " |
+  | `subaru-fa24` | Subaru FA24 | " |
+  | `other` | **Something else** | Always, always last (reserved; never a registry id) |
+
+  The id's make is the engine's maker, so a label can name more makes than its id (`bmw-b58` = "BMW/Toyota B58", `hyundai-33t` = "Kia/Genesis 3.3T"). Labels are what owners call the engine; ids are for joins and never render. A family whose id is a `live` or `beta` platform is not listed (beta boards aren't public yet, and live ones are in the picker). Ids are **frozen from the first `platform_requested` event**. Selected radio = `--action` ring + `--action-bg` row fill (orange = selected).
 - Consequence line above the button (10px mono `--text-3`): **"SENDS ONE ANONYMOUS COUNT. NO EMAIL, NO ACCOUNT."**
 - Primary: **"Count my engine"**. Disabled (`aria-disabled`, reason "Pick an engine first") until a radio is chosen.
 - Done state (same sheet): H3 **"Counted."** Body **"No date promised. Boards open where owners already log runs. You can read every board in the meantime."** Text button **"Close"**.
-- Fires `platform_requested {family}` once per family per device (local flag). No free text, no PII, no email capture (we have no way to notify, so we don't promise to).
+- Fires `platform_requested {family}` (the id from the table, so it joins straight to `platform` the day that family gets a board) once per family per device (local flag). No free text, no PII, no email capture (we have no way to notify, so we don't promise to).
 - **Something else** sends `family: "other"`. No text field. If `other` becomes a large share, Priya adds families to the enum.
 
 ---
 
 ## 2. Board identity and switching (screen 04)
 
-### 2.1 Names and URLs (PX-5, recommendation A)
+### 2.1 Ids, names and URLs (names: MP-1 = A, approved; slugs: PX-5, still Darrell's)
 
-| Slug | Board name (UI, titles) | Short (header) | `modelsLine` (picker, descriptive only) |
-|---|---|---|---|
-| `/40t` | Audi 4.0T board | AUDI 4.0T | S6 · S7 · RS6 · RS7 · A8 · S8 |
-| `/25t` | Audi 2.5T board | AUDI 2.5T | RS3 · TT RS |
-| `/s58` | BMW S58 board | BMW S58 | M3 · M4 · M2 · X3 M · X4 M |
-| `/b58` | B58 board | B58 | BMW M240i · M340i · M440i · Z4 M40i · Toyota Supra … |
+**Id vs slug (plan §4.5 D-1).** The registry `id` is `{make}-{engine}` (lower-case ASCII, hyphens, no dots). It's the folder name under `src/platforms/`, the `platform` value in every table and `car_snapshot`, and every analytics property. It's immutable once any row or event carries it, and it never renders. The **slug** is URL-only, mapped to the id through the registry, and is PX-5 (open). The slugs below are PX-5 recommendation A and change only in the URL column if Darrell picks otherwise.
+
+| Registry id (stored) | Slug (PX-5, rec. A) | Board name (UI, titles) | Short (header) | `modelsLine` (picker, descriptive only) |
+|---|---|---|---|---|
+| `audi-40t` | `/40t` | Audi 4.0T board | AUDI 4.0T | S6 · S7 · RS6 · RS7 · A8 · S8 |
+| `audi-25t` | `/25t` | Audi 2.5T board | AUDI 2.5T | RS3 · TT RS |
+| `bmw-s58` | `/s58` | BMW S58 board | BMW S58 | M3 · M4 · M2 · X3 M · X4 M |
+| `bmw-b58` | `/b58` | B58 board | B58 | BMW M240i · M340i · M440i · Z4 M40i · Toyota Supra … |
 
 - **B58 has no make in its name** because it's two makes; the picker's line 2 names both. "BMW/Toyota B58 board" was the alternative; it reads as a co-brand.
 - **Never:** "M3 board", "Supra board", "Official", "The S58 record book", make fonts, logos, roundels, stripes or the make's colours. Model names appear only as plain descriptive text (picker line 2, model cards, chassis filter, board row spec lines).
@@ -283,6 +304,15 @@ Held means "we checked it and it doesn't add up". A run in another metric was ne
 | 7276 | `No {model} 4.0T builds yet` | `No {model} builds yet` |
 | 7278 | `Showing all 4.0T instead — N builds share your engine…` | `Showing all {platform.label} instead: N builds share your engine…` (count only if N ≥ 20; otherwise `Showing every {platform.label} build instead.`) |
 
+**About card "Platform:" line (plan §4.5 D-4, new in slice 2; voice-checked, accepted as written).**
+```
+Platform: 4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8
+```
+Token form `Platform: {engine} ({chassis}) · {modelsLine}`, new registry field `chassis: "C7, D4"`.
+- **Why it stands:** every word is true and checkable. "C7, D4" covers both facelifts and both chassis the engine sits in; no years, because six models' US years can't share one true range (setup shows them per model). The models run in the same order as `modelsLine` in the picker (§2.1), so the two never disagree. "Platform" is what a 4.0T owner calls the engine-plus-chassis family on the forums, and the About card is the one place the word reads naturally. Nothing shorter keeps both chassis codes: "C7/D4" saves one character and reads as one chassis.
+- **375 fit (build rule):** 56 characters wraps once in the About card. It must break only after a "·", never inside a token: `&nbsp;` between "C7," and "D4)", and between each item and the "·" that follows it (`S6&nbsp;· S7`), so a line never starts with a dot or splits "(C7, / D4)". Titillium, not Plex Mono (these are names, not numbers). No truncation, no ellipsis.
+- **When a second board goes `live` (not slice 2):** the About card is site-wide, so it becomes one `Platform:` line per `live` board in registry order. `({chassis})` is optional and dropped when the field is absent; the B58 omits it (a dozen BMW chassis plus the A90 won't fit, and `modelsLine` already carries both makes).
+
 ### 7.2 Becomes per-drivetrain loss copy (1 line, plus the spec strings)
 | Line | Today | Becomes |
 |---|---|---|
@@ -290,8 +320,8 @@ Held means "we checked it and it doesn't add up". A run in another metric was ne
 
 Same treatment for the "10% + 30 hp" strings in specs (not code): the Garage loss line and the "Wheel hp" explainer in `ux/whp-and-likely-times.md` (its §"How we estimate" and the Tune comparison row), and the mockup's `Crank less 10% and 30 hp`. **I haven't edited those docs**; Priya/Jun take the token form from here.
 
-### 7.3 Stays 4.0T-only: moves into `src/platforms/40t/` (63 lines)
-- **46 lines of 4.0T data** that render to users but are facts about this engine: `MODELS` engine/labels (193–198, incl. the model label `A8 4.0T`, which is a real model name and stays), `TUNE_GAINS` platform rows (293, 295), recommendation reasons (507, 522, 539), and catalog text, notes, pros/cons and vendor URLs (900–984 plugs and oil; 1023, 1034, 1083–1099 HPFP, 1204–1222 intakes, 1267–1272 downpipes, 1321, 1429–1430 mounts, 1484 intercooler, 1579 port injection, 1628). They're correct copy for the 4.0T and wrong anywhere else, so they belong in the 40t entry. Nothing is reworded.
+### 7.3 Stays 4.0T-only: moves into `src/platforms/audi-40t/` (63 lines)
+- **46 lines of 4.0T data** that render to users but are facts about this engine: `MODELS` engine/labels (193–198, incl. the model label `A8 4.0T`, which is a real model name and stays), `TUNE_GAINS` platform rows (293, 295), recommendation reasons (507, 522, 539), and catalog text, notes, pros/cons and vendor URLs (900–984 plugs and oil; 1023, 1034, 1083–1099 HPFP, 1204–1222 intakes, 1267–1272 downpipes, 1321, 1429–1430 mounts, 1484 intercooler, 1579 port injection, 1628). They're correct copy for the 4.0T and wrong anywhere else, so they belong in the `audi-40t` entry. Nothing is reworded.
 - **17 lines of code comments** (136, 137, 158, 170, 173, 449, 793, 896, 956, 958, 1481, 1811, 4255, 5099, 5431, 6883, 7243). They move with their code or become generic ("the platform's population").
 
 ### 7.4 4.0T facts the grep won't find (the risky ones)
@@ -326,7 +356,7 @@ Two cars on different platforms are **out of scope** (plan §6 edge case 7; mult
 - Past runs: meta line adds the car when it differs from the current one: `60–130 · 28 NOV · S6 (PREVIOUS CAR)`. The run keeps its `car_snapshot` platform (plan §6 edge case 2) and stays on that board. Its chip is unchanged.
 
 ### 8.3 Old rows with no `platform`
-Read as `40t` (plan §6 edge case 8). **No visual marker**: no "unknown", no "legacy". AC 12.
+Read as `audi-40t`, the registry id (plan §6 edge case 8, §4.5 D-1), until Jun's backfill has run; after it, no row has a null `platform`. **No visual marker**: no "unknown", no "legacy". AC 12.
 
 ---
 
@@ -367,32 +397,34 @@ Evidence chips (§9.1), range and measured readouts (§9.2–9.3), progression b
 ### 10.1 Acceptance checks
 Run at 375 × 812 and desktop. "Fixture" = the test-only fixture platform from plan §6 AC 3 (1 model, 3 slots, 6 board rows), plus a second fixture with 0 board rows and `status: beta`.
 
-1. **One board, nothing changes.** Registry = `40t` only: no picker, no switcher, header 40px, setup order Year → Model, Times heading `60–130 · AUDI 4.0T BOARD` (the one copy change from §2.5), screenshots otherwise identical to before.
+1. **One board, nothing changes.** Registry = `audi-40t` only: no picker, no switcher, header 40px, setup order Year → Model, Times heading `60–130 · AUDI 4.0T BOARD` (the one copy change from §2.5), screenshots otherwise identical to before.
 2. **Picker.** Two `live` boards: `/` as a new visitor shows the picker; signed in with a saved car, `/` opens that car's Garage. The picker shows no counts, no logos and no `beta` board. The footer's "not affiliated" line lists exactly the makes of `live` boards.
 3. **No leaked 4.0T copy.** On every fixture screen, a DOM text search for `4.0T`, `Audi`, `86%` and `63` returns nothing.
 4. **Setup is still five fields.** Count the field headings in setup on any board: 5. Arriving from `/s58`, only the S58 group's models show; "Different engine ›" reveals the rest; the year pills only offer the chosen model's years.
-5. **platform_requested.** Choosing an engine and pressing "Count my engine" fires exactly one `platform_requested {family}` with an enum value and no other properties beyond the super-properties. A second press for the same family on the same device fires nothing. No text input exists in the sheet.
+5. **platform_requested.** Choosing an engine and pressing "Count my engine" fires exactly one `platform_requested {family}` with an enum value and no other properties beyond the super-properties. A second press for the same family on the same device fires nothing. No text input exists in the sheet. The list matches §1.4 in ids and order, `bmw-s58` included while the S58 isn't `beta`, `other` ("Something else") last, and no listed id equals a `live` or `beta` platform id. At 375 the longest label ("BMW S58 (M3, M4, M2, X3 M, X4 M)") wraps or fits, never truncates.
 6. **Board identity.** `/40t`, `/s58` (fixture), `/S58` → `/s58`, `/xyz` → "No board at /xyz", `/@handle` unaffected. Page title = `{boardName} · The Proof`. No model name appears in a slug, board name or title.
 7. **Switcher.** Keyboard only: Tab to the switcher, Enter opens the Boards sheet with focus on its title, the current board has `aria-current="page"`, Esc closes and focus returns to the switcher. Switching from Times lands on Times.
 8. **Beta + empty.** The 0-row beta fixture shows the banner, "No verified runs yet. Yours could be the first.", and **zero** list items in the board `<ol>` after loading. Loading shows one block, not row skeletons.
 9. **Wrong metric is never held.** A verified-format 100–200 km/h run and a ¼-mile-only run on a 60–130 board save as `DRAGY · 100–200 KM/H` / `DRAGY · ¼ MILE`: unranked, no ✓, no ▲, no yellow, and they don't change the held count.
 10. **km/h.** A km/h screen with `unit: "kmh"` shows "Read in km/h · shown in mph" and is judged on converted mph (verify with the TRAP_TABLE offset). With `unit` absent the run saves as `▲ CLAIM · CHECK UNITS` and the pre-save panel said so before Save.
 11. **Thin data.** Fixture board with 4 calibration rows: range shows with `FEW RUNS ON THIS ENGINE YET`, the ¼ tile is `—`, and no ET or trap estimate appears anywhere (Garage, Planner, part sheet). Add a 5th row and re-run calibrate: the qualifier goes. A board with 19 builds shows no `%` anywhere; 20 shows it (only if `communityStats` is sourced).
-12. **Old rows.** Rows with `platform = null` render on the 4.0T board with no marker, and on no other board.
+12. **Old rows.** Rows with `platform = null` are read as `audi-40t`: they render on the 4.0T board with no marker, and on no other board.
 13. **Filters.** A dimension with < 2 values of ≥ 3 rows isn't offered. Applying `RWD` leaves ranks as whole-board numbers (gaps visible), the result line updates in the live region, the held set is identical before and after, and the URL carries the filter. An empty result shows "Clear filters". Every applied chip's remove button has the name "Remove filter: {value}" and a 44px target.
 14. **Viewing another board.** As a 4.0T owner on `/s58`: the strip shows with "Back to mine ›", there's no YOU row and no "would place", no "Log a run", and Parts shows no estimates or install buttons.
 15. **Cross-board car change.** Changing an S6 with 4 runs to an M3 shows the consequence before save; after "Change car", the 4 runs still appear on the 4.0T board and in your runs with `(PREVIOUS CAR)`, and the S58 board doesn't show them.
 16. **Colour.** No platform-specific colour anywhere: `grep` the registry JSON for `#` hex values returns nothing, and screenshots of two boards differ only in text. axe `color-contrast` passes on screens 01–12.
 17. **375 fit.** No horizontal page scroll on any screen; the header (wordmark + switcher + build chip) fits at 375 and drops the build chip at 320; the B58 spec line wraps and never truncates.
 
-### 10.2 Decisions for Darrell (none needed before G0)
-| # | Decision | Options | My recommendation |
-|---|---|---|---|
-| **MP-1** (PX-5 copy) | Board names | **A.** `{Make} {engine} board` ("BMW S58 board"), B58 as "B58 board" with BMW and Toyota named in the picker · **B.** "BMW/Toyota B58 board" · **C.** Model names ("M3/M4 board") | **A.** Nominative, short, matches the slug, and avoids the endorsement read Marcus flags (§7.2). C fails K8. |
-| **MP-2** | Where the board switcher lives | **A.** In the header, next to the wordmark (header grows 40 → 44px) · **B.** Only in the Times heading | **A.** The board also scopes Parts, estimates and Builds, so the switch belongs where it's visible on every tab. B hides it on the screens where a wrong board does the most damage (Parts fit and estimates). |
-| **MP-3** | Rank numbers under a filter | **A.** Whole-board rank, gaps visible · **B.** Re-numbered 1…n inside the filter | **A.** One run, one rank, on the board, profile and share card. B would let a share card say "#1" for a filter of three cars. |
+### 10.2 Decisions for Darrell: MP-1..3 approved (A), 2026-11-30
+Darrell: "proceed with the multi platform design" (`DECISIONS.md`). All three went to my recommendation, A. Kept below for the reasoning. Still open and Darrell's: **PX-5 slugs** (§2.1); MP-1 settled the names, not the URLs.
 
-**For Priya (not Darrell): answered in plan §4.2.** The UI registry fields (`short`, `boardName`, `makes[]`, `modelsLine`, `models[].years`, `fuels[]`, global `requestable[]`) are confirmed, and so is N ≥ 20 ranked rows for the percentile/field bands (§4). `requestable[]` keeps the B58 and Audi 2.5T until each is `beta` (§1.4). Still open: what happens to `installed_map` on a cross-board car change (§8.2) stays with **Jun Q4**.
+| # | Decision | Options | Recommendation → **ruling** |
+|---|---|---|---|
+| **MP-1** (PX-5 copy) | Board names | **A.** `{Make} {engine} board` ("BMW S58 board"), B58 as "B58 board" with BMW and Toyota named in the picker · **B.** "BMW/Toyota B58 board" · **C.** Model names ("M3/M4 board") | **A.** Nominative, short, matches the slug, and avoids the endorsement read Marcus flags (§7.2). C fails K8. → **A, approved.** |
+| **MP-2** | Where the board switcher lives | **A.** In the header, next to the wordmark (header grows 40 → 44px) · **B.** Only in the Times heading | **A.** The board also scopes Parts, estimates and Builds, so the switch belongs where it's visible on every tab. B hides it on the screens where a wrong board does the most damage (Parts fit and estimates). → **A, approved.** |
+| **MP-3** | Rank numbers under a filter | **A.** Whole-board rank, gaps visible · **B.** Re-numbered 1…n inside the filter | **A.** One run, one rank, on the board, profile and share card. B would let a share card say "#1" for a filter of three cars. → **A, approved.** |
+
+**For Priya (not Darrell): answered in plan §4.2.** The UI registry fields (`short`, `boardName`, `makes[]`, `modelsLine`, `models[].years`, `fuels[]`, global `requestable[]`) are confirmed, and so is N ≥ 20 ranked rows for the percentile/field bands (§4). `requestable[]` keeps the B58 and Audi 2.5T until each is `beta`, and (plan §4.5 D-2) uses `{make}-{engine}` ids and carries `bmw-s58` until the S58 is `beta` (§1.4). Still open: what happens to `installed_map` on a cross-board car change (§8.2) stays with **Jun Q4**.
 
 ### 10.3 Open dependencies (not invented here)
 - **K2, catalog (Marcus, not started):** per-platform slots, variants, fitment fields (gen, port count, chassis), fuel options and end-state ceilings. The Parts list and part sheet for a new board are **not specified** beyond §2.4 until K2 exists. The fitment fields decide whether "Fits your build" needs a gen/port sub-line.
@@ -414,8 +446,8 @@ Run at 375 × 812 and desktop. "Fixture" = the test-only fixture platform from p
 ---
 
 ## Status (Theo, 2026-11-30)
-- **Done:** this spec and `ux/mockups/multi-platform-v4.html` (12 screens).
+- **Done:** this spec and `ux/mockups/multi-platform-v4.html` (12 screens). MP-1..3 approved (A). Later revision: D-1..D-4 applied (ids `{make}-{engine}`, `src/platforms/audi-40t/`, D-2 `requestable[]` with `bmw-s58`, D-4 About line accepted with no-break rules).
 - **In progress:** nothing.
 - **Blocked:** Parts/part-sheet detail for new boards (K2); every new-board number (K3); class labels for boards after the S58 (K5).
-- **Decisions needed from Darrell:** MP-1 (names), MP-2 (switcher in header), MP-3 (whole-board rank under filters). None before G0.
+- **Decisions needed from Darrell:** PX-5 (URL slugs) only. None before G0.
 - **Next:** when K2 lands, spec the fitment sub-lines on Parts; update `evidence-labels.md` §4, `whp-and-likely-times.md` and `social-templates.md` to the token forms in §2.5, §6.4 and §9.3 once their owners agree.
