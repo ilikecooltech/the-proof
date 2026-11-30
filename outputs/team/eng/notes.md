@@ -726,3 +726,37 @@ The read-only count query for Darrell is `eng/r-mr1-milltek-count.sql`.
 - Page text vs the new launch branch: only the D-4 About line and the full cat-back row's "9 options" → "8 options" (R-MR1).
 
 **R-S3c (2):** the registry test that a split platform's `carTokens` map only single-drivetrain tokens isn't written yet. It lands with the first split platform's tokens, as ruled.
+
+### Theo's voice check on P1-19 / P1-20 (2026-11-30)
+
+**`feat/visual-v4`:**
+- `5094245`: result line plural rule. **Note:** this commit's own test run fails (a garbled escape in the assertion). `ef19622` fixes the test; skip `5094245` when bisecting.
+- `a8daab0`: `short` names on 38 variants.
+- `51eb89d`: `short` "TGK 60mm" on the TGK wastegate. Its commit message describes the effect, which only appears once `4970121` lands.
+- `4970121`: sub-line rules (below).
+- `b188774`: the result line can only wrap after its "·".
+
+**Platform branch:** `47f97d5` merge (no rebase).
+- Conflicts: `src/lib/catalog.js` (kept `catalogFor`) and the `partsRow.test.js` imports.
+- The same short names were added to `src/platforms/audi-40t/catalog.js`.
+- Catalog pin `165cd7c…` → `ee419349ac8b2164` on purpose; it equals the launch catalog minus R-MR1's one removed duplicate.
+
+**Sub-line rules:**
+- Names are tried in order: "{brand} {label}", then `short`, then brand. The first whose whole line fits 34 is used.
+- A short or brand shared with another variant in the same slot is skipped.
+- Vendor stage names are skipped.
+- Enabler lines drop "+N" before they drop the name. "needs" lines drop "%" before they overflow.
+
+**Before → after:**
+- "Dyno Spectrum (DS1) · gates turbo +243" (38) → "DS1 · gates turbo +243"
+- "TGK Motorsport · supports turbo +243" (36) → "TGK 60mm · supports turbo +243"
+- "Brisk Racing · 25% run this" → "Brisk ER12S · 25% run this"
+- "49% run this · needs custom map + DP" (36) → "needs custom map + DP"
+- The four NGK plugs, which all read "NGK · …", now read 'NGK 0.028"', 'NGK 0.026"', 'NGK 0.024"', 'NGK HR9 0.022"'.
+- "Akrapovič · 9 options" on the launch branch; "Akrapovič · 8 options" on the platform branch.
+
+**Result line:** "3 OF 7 RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD", singular at N = 1. At 375px it fits on one line. At 320px and 280px it wraps once, at "RUNS · | RANKS". No overflow.
+
+**Not changed (Theo flags for a later pass):** "+243" in enabler lines is a crank-hp-derived whp gain without a unit.
+
+**Tests:** launch 76/76; platform 111/111. Build OK on both. Lint: the same 6 problems. Page text, platform vs launch: only the D-4 About line and the 9 → 8 options row differ.
