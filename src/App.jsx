@@ -1013,7 +1013,7 @@ button.hdr-slug{cursor:pointer}
 /* ── SLOT CARD ── */
 .slot-card{background:var(--surface);border:1px solid var(--line);border-radius:7px;overflow:hidden;transition:border-color .18s}
 .slot-card.sel{border-color:var(--line-strong)}
-.slot-card.warn{border-color:rgba(255,208,0,.5)}
+.slot-card.warn{border-color:var(--caution-bd)}
 .slot-card.conflict{border-color:rgba(255,59,92,.5)}
 .slot-hdr{display:flex;align-items:center;gap:11px;padding:11px 13px;cursor:pointer;user-select:none;-webkit-user-select:none;min-height:60px;width:100%;box-sizing:border-box;text-align:left;background:transparent;border:0;font-family:inherit;color:inherit}
 .slot-hdr:active{background:rgba(255,255,255,.03)}
@@ -1026,7 +1026,7 @@ button.hdr-slug{cursor:pointer}
 .slot-mark{font-family:var(--font-mono);font-size:11.5px;font-weight:400;flex:none;color:var(--text-3)}
 .slot-mark-inst{color:var(--text-hi)}
 .slot-mark-wish{color:var(--relevant)}
-.slot-mark-warn{color:var(--measure)}
+.slot-mark-warn{color:var(--caution)}
 .slot-mark-conflict{color:var(--danger)}
 .slot-price{font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);flex:none;white-space:nowrap}
 
@@ -1072,7 +1072,7 @@ button.hdr-slug{cursor:pointer}
 
 /* ── VARIANT PICKER ── */
 .v-alert{font-size:11px;padding:6px 8px;border-radius:5px;margin-bottom:8px;display:flex;gap:6px;align-items:flex-start;line-height:1.4}
-.v-alert.warn{background:rgba(255,208,0,.06);color:var(--yellow);border-left:2px solid var(--yellow)}
+.v-alert.warn{background:var(--caution-bg);color:var(--caution);border-left:2px solid var(--caution)}
 .v-alert.conflict{background:rgba(255,59,92,.06);color:var(--red);border-left:2px solid var(--red)}
 .v-alert.rec{background:var(--surface-raised);color:var(--text-2);border-left:2px solid var(--line-control)}
 .vcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 13px;transition:border-color .15s,background .15s;position:relative;overflow:hidden}
@@ -1111,13 +1111,13 @@ button.hdr-slug{cursor:pointer}
 .rfy-alt{font-size:10px;line-height:1.45}
 .rfy-alt-name{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-right:6px}
 .rfy-alt-why{color:var(--dim);font-weight:300}
-.rfy-note{margin-top:7px;font-size:10px;line-height:1.45;color:var(--yellow);opacity:.9}
+.rfy-note{margin-top:7px;font-size:10px;line-height:1.45;color:var(--text-2)}
 .vc-why{font-size:13px;line-height:1.45;color:var(--text-2);text-wrap:pretty;margin:7px 0 0}
 .vc-stats{display:flex;gap:4px;margin-bottom:7px}
 .vc-notlisted{margin:0 0 7px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-2)}
 .vcstat{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:4px;padding:4px 3px;text-align:center}
 .vcstat-label{font-family:var(--font-mono);font-size:10px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase}
-.vcstat-val{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--measure);line-height:1.2}
+.vcstat-val{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--model);line-height:1.2}
 .vcstat-val.zero{color:var(--dim);font-size:12px}
 .vc-pc{display:flex;gap:8px;font-size:10px;line-height:1.45;margin-bottom:6px}
 .vc-pros{color:var(--text-2)}.vc-cons{color:var(--text-2)}
@@ -1135,7 +1135,9 @@ button.hdr-slug{cursor:pointer}
 .t-est-box{flex:1;padding:7px 9px;display:flex;flex-direction:column;gap:2px}
 .t-est-divider{width:1px;background:var(--border);flex-shrink:0}
 .t-est-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.t-est-val{font-family:var(--font-ui);font-weight:700;font-size:17px;color:var(--measure);letter-spacing:.02em;line-height:1}
+.t-est-val{font-family:var(--font-ui);font-weight:700;font-size:17px;color:var(--model);letter-spacing:.02em;line-height:1}
+/* "No sourced stock time yet" is a sentence, not an estimate. */
+.t-est-none{color:var(--text-2);font-size:13px;line-height:1.3;letter-spacing:0}
 /* R10: a swap card names the fitted part, so it wraps; smaller, same neutral colour. */
 .t-est-swap{font-size:13px;line-height:1.3;letter-spacing:0}
 
@@ -1169,17 +1171,17 @@ button.hdr-slug{cursor:pointer}
 .speed-box{flex:1;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .spd-divider{width:1px;background:var(--border)}
 .spd-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.spd-val{font-family:var(--font-ui);font-weight:700;font-size:28px;line-height:1;color:var(--measure)}
+.spd-val{font-family:var(--font-ui);font-weight:700;font-size:28px;line-height:1;color:var(--readout)}
 .spd-val.green{color:var(--readout)}
 .spd-unit{font-size:13px;font-weight:400;color:var(--muted);margin-left:1px}
 .spd-delta{font-family:var(--font-mono);font-size:10px;color:var(--model);margin-top:1px}
 .build-empty{text-align:center;padding:32px 16px;color:var(--dim);font-size:12px;line-height:1.6}
 .build-empty-icon{font-size:32px;margin-bottom:10px;opacity:.4}
 .bitem{display:flex;align-items:flex-start;gap:8px;padding:10px;border-radius:7px;margin-bottom:6px;border:1px solid transparent;background:rgba(255,255,255,.02)}
-.bwarn{border-color:rgba(255,208,0,.2);background:rgba(255,208,0,.03)}
+.bwarn{border-color:var(--caution-bd);background:var(--caution-bg)}
 .bconflict{border-color:rgba(255,59,92,.2);background:rgba(255,59,92,.03)}
 .borb{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;margin-top:1px}
-.bok{background:var(--surface-raised);color:var(--text-hi)}.bwicon{background:rgba(255,208,0,.1);color:var(--yellow)}.bcicon{background:rgba(255,59,92,.1);color:var(--red)}
+.bok{background:var(--surface-raised);color:var(--text-hi)}.bwicon{background:var(--caution-bg);color:var(--caution)}.bcicon{background:rgba(255,59,92,.1);color:var(--red)}
 .bitem-name{font-family:var(--font-ui);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#fff;line-height:1.2}
 .bitem-brand{font-size:10px;color:var(--text-3);margin-top:1px;font-weight:500}
 .bitem-price{font-size:10px;color:var(--muted);margin-top:1px}
@@ -1188,7 +1190,7 @@ button.hdr-slug{cursor:pointer}
 .alerts{padding:10px;border-top:1px solid var(--border);flex-shrink:0}
 .alerts-title{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .alert-item{font-size:10px;padding:5px 7px;border-radius:4px;margin-bottom:4px;line-height:1.4;display:flex;gap:5px}
-.ai-warn{background:rgba(255,208,0,.05);color:var(--yellow);border-left:2px solid var(--yellow)}
+.ai-warn{background:var(--caution-bg);color:var(--caution);border-left:2px solid var(--caution)}
 .ai-conflict{background:rgba(255,59,92,.05);color:var(--red);border-left:2px solid var(--red)}
 
 /* ── LEADERBOARD ── */
@@ -1199,7 +1201,7 @@ button.hdr-slug{cursor:pointer}
 .lc-fuel{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
 .lc-mani{background:rgba(180,120,255,.08);color:#c080ff;border-color:rgba(180,120,255,.2)}
 .lc-dp{background:rgba(255,59,92,.08);color:var(--red);border-color:rgba(255,59,92,.2)}
-.lc-port{background:rgba(255,208,0,.08);color:var(--yellow);border-color:rgba(255,208,0,.2)}
+.lc-port{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
 .lb-da{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-top:6px}
 
 /* ── BOTTOM NAV ── */
@@ -1262,7 +1264,11 @@ button.hdr-slug{cursor:pointer}
 .gh-stat-row{display:flex;align-items:baseline;gap:6px;margin-top:2px}
 .gh-stat-wide .gh-stat-row{gap:7px}
 .gh-stat-val{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;letter-spacing:normal;
-  color:var(--measure);font-variant-numeric:tabular-nums}
+  color:var(--readout);font-variant-numeric:tabular-nums}
+/* v4: an estimate is blue, a claim is uncoloured. Colour never upgrades a number. */
+.gh-stat-val.gh-model{color:var(--model)}
+.gh-stat-val.gh-claim{color:var(--text-2)}
+.gh-stat-sub .gh-model{color:var(--model)}
 .gh-stat-sfx{font-family:var(--font-mono);font-size:10px;line-height:normal;letter-spacing:normal;color:var(--text-3);white-space:nowrap}
 /* P1-10: an estimate is a range, set smaller so "10.9–11.3" fits an 83px tile at 375px. */
 /* ~77px of content per tile at 375px. Measured at 0.55em per digit:
@@ -1310,7 +1316,7 @@ button.hdr-slug{cursor:pointer}
 .bt-card.speed-card::before{background:var(--fill-neutral)}
 .bt-card.strip-card::before{background:linear-gradient(90deg,var(--blue),#00e4ff)}
 .bt-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
-.bt-val{font-family:var(--font-ui);font-weight:700;font-size:28px;color:var(--measure);line-height:1}
+.bt-val{font-family:var(--font-ui);font-weight:700;font-size:28px;color:var(--readout);line-height:1}
 .bt-val.blue{color:var(--blue)}
 .bt-unit{font-size:13px;font-weight:400;color:var(--muted);margin-left:1px}
 .bt-sub{font-size:10px;color:var(--muted);margin-top:3px;font-family:var(--font-mono)}
@@ -1326,7 +1332,7 @@ button.hdr-slug{cursor:pointer}
 /* 44px floor: these sat at 38px, which is under the target minimum the rest
    of the app holds — and this is the form the whole proof story runs through. */
 .rf-input{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:5px;padding:8px 10px;min-height:44px;color:var(--text);font-family:var(--font-ui);font-size:13px;outline:none;-webkit-appearance:none;width:100%}
-.rf-input:focus{border-color:var(--measure);background:rgba(255,255,255,.06)}
+.rf-input:focus{border-color:var(--text-2);background:rgba(255,255,255,.06)}
 .rf-input option{background:var(--card2);color:var(--text)}
 .rf-btns{display:flex;gap:8px}
 .rf-save{flex:1;padding:10px;background:var(--action);border:none;color:var(--on-accent);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;cursor:pointer}
@@ -1368,25 +1374,25 @@ button.hdr-slug{cursor:pointer}
 .tc-svg{width:100%;height:auto;display:block;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:8px}
 .tc-grid{stroke:rgba(255,255,255,.06);stroke-width:1}
 .tc-axis-lbl{fill:var(--dim);font-family:var(--font-mono);font-size:10px}
-.tc-ref-line{stroke:var(--measure);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tc-ref-line{stroke:var(--text-3);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
 .tc-real-dot{fill:var(--blue);stroke:#0a0a0c;stroke-width:1}
 .tc-you-dot{fill:var(--model);stroke:#0a0a0c;stroke-width:1.5}
 .tc-you-line{stroke:var(--model);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
 .tc-legend{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
 .tc-legend-item{display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .tc-legend-item i{width:12px;height:3px;border-radius:2px;display:inline-block;flex-shrink:0}
-.tc-sw-ref{background:var(--measure)}
+.tc-sw-ref{background:var(--text-3)}
 .tc-sw-real{background:var(--blue);width:8px;height:8px;border-radius:50%}
 .tc-sw-you{background:var(--model);width:8px;height:8px;border-radius:50%}
 .tc-stat{margin-top:10px;padding:8px 10px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px;font-size:11px;color:var(--text);line-height:1.5}
-.tc-stat strong{color:var(--measure)}
+.tc-stat strong{color:var(--text-hi)}
 .tc-lookup{margin-top:10px;padding:10px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px}
 .tc-lookup-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:6px}
 .tc-lookup-row{display:flex;align-items:center;gap:8px}
 .tc-lookup-input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:8px 10px;color:#fff;font-family:var(--font-mono);font-size:13px}
-.tc-lookup-input:focus{outline:none;border-color:var(--measure)}
+.tc-lookup-input:focus{border-color:var(--text-2)}
 .tc-lookup-arrow{color:var(--dim);font-size:14px;flex-shrink:0}
-.tc-lookup-out{min-width:90px;flex-shrink:0;text-align:center;font-family:var(--font-ui);font-weight:700;font-size:18px;color:var(--measure);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:6px 8px}
+.tc-lookup-out{min-width:90px;flex-shrink:0;text-align:center;font-family:var(--font-ui);font-weight:700;font-size:18px;color:var(--model);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:6px 8px}
 .tc-you-note{margin-top:8px;font-size:10px;color:var(--muted);font-family:var(--font-mono)}
 .tc-you-note strong{color:var(--model)}
 .tc-table-wrap{margin-top:10px}
@@ -1398,7 +1404,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .tc-table{width:100%;border-collapse:collapse}
 .tc-table th{position:sticky;top:0;background:var(--card2);font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 10px;text-align:left;border-bottom:1px solid var(--border)}
 .tc-table td{font-family:var(--font-mono);font-size:11px;color:var(--text);padding:5px 10px;border-bottom:1px solid rgba(255,255,255,.04)}
-.tc-table td:last-child{color:var(--measure);font-weight:700}
+.tc-table td:last-child{color:var(--text-hi);font-weight:700}
 
 /* ── OTS vs CUSTOM TUNE COMPARISON ── */
 .tcmp-card{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:10px}
@@ -1409,7 +1415,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .tcmp-col.custom::before{background:var(--fill-neutral)}
 .tcmp-col-hd{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .tcmp-big{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;color:#fff}
-.tcmp-col.custom .tcmp-big{color:var(--measure)}
+.tcmp-col.custom .tcmp-big{color:var(--readout)}
 .tcmp-u{font-size:14px;font-weight:400;color:var(--muted);margin-left:1px}
 .tcmp-sub{font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--font-mono);line-height:1.4}
 .tcmp-delta{display:flex;gap:8px;margin-top:8px}
@@ -1420,11 +1426,11 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .tcmp-delta-val.bad{color:var(--readout)}
 .tcmp-empty{text-align:center;padding:14px 8px;color:var(--text);font-size:12px;line-height:1.55}
 .tcmp-empty-icon{font-size:26px;opacity:.5;margin-bottom:6px}
-.tcmp-empty strong{color:var(--measure)}
+.tcmp-empty strong{color:var(--text-hi)}
 .tcmp-empty-note{font-size:10px;color:var(--muted);margin-top:8px;font-family:var(--font-mono);line-height:1.5}
-.tcmp-empty-note strong{color:var(--measure)}
+.tcmp-empty-note strong{color:var(--text-hi)}
 .tcmp-anchor{margin-top:10px;padding:8px 10px;background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:6px;font-size:11px;color:var(--text);text-align:center}
-.tcmp-anchor strong{color:var(--measure)}
+.tcmp-anchor strong{color:var(--text-hi)}
 .tcmp-headline{font-size:12px;color:var(--text);line-height:1.5;margin-bottom:10px;padding:8px 10px;background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:6px}
 .tcmp-headline strong{color:var(--text-hi);text-transform:uppercase;letter-spacing:.03em}
 .tcmp-ref-row{padding:8px 0;border-top:1px solid rgba(255,255,255,.05)}
@@ -1466,7 +1472,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .run-ctrl-bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
 .run-ctrl-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
 .run-ctrl-select{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:5px;padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;outline:none;-webkit-appearance:none;cursor:pointer}
-.run-ctrl-select:focus{border-color:var(--measure)}
+.run-ctrl-select:focus{border-color:var(--text-2)}
 .run-ctrl-select option{background:var(--card2);color:var(--text)}
 .run-ctrl-divider{width:1px;height:16px;background:var(--border);align-self:center}
 /* ── RUN CARD EXPANDED DETAIL ── */
@@ -1497,7 +1503,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pf-field.full{grid-column:1/-1}
 .pf-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 .pf-input{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:5px;padding:8px 10px;color:var(--text);font-family:var(--font-ui);font-size:13px;outline:none;-webkit-appearance:none;width:100%}
-.pf-input:focus{border-color:var(--measure);background:rgba(255,255,255,.06)}
+.pf-input:focus{border-color:var(--text-2);background:rgba(255,255,255,.06)}
 .pf-input option{background:var(--card2);color:var(--text)}
 .pf-save{width:100%;padding:12px;background:var(--action);border:none;color:var(--on-accent);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;cursor:pointer;transition:background .15s}
 .pf-save:active{filter:brightness(1.08)}
@@ -1527,7 +1533,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .sc-car{font-family:var(--font-mono);font-size:10px;color:var(--text-3);letter-spacing:.05em;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
 .sc-stat{background:rgba(0,0,0,.3);border-radius:5px;padding:7px 5px;text-align:center}
-.sc-stat-val{font-family:var(--font-ui);font-weight:700;font-size:16px;line-height:1}
+.sc-stat-val{font-family:var(--font-ui);font-weight:700;font-size:16px;line-height:1;color:var(--readout)}
 .sc-stat-lbl{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-top:2px}
 .sc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
 .sc-chip{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;padding:2px 7px;background:rgba(200,200,220,.07);border:1px solid var(--line-dashed);border-radius:3px;color:var(--text-2)}
@@ -1581,7 +1587,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pub-stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
 .pub-stat-cell{padding:10px 8px;text-align:center;border-right:1px solid var(--border)}
 .pub-stat-cell:last-child{border-right:none}
-.pub-stat-val{font-family:var(--font-ui);font-weight:700;font-size:18px;line-height:1}
+.pub-stat-val{font-family:var(--font-ui);font-weight:700;font-size:18px;line-height:1;color:var(--readout)}
 .pub-stat-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:2px}
 .pub-ptabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border)}
 .pub-ptab{flex:1;padding:9px;font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
@@ -1617,7 +1623,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   background:repeating-linear-gradient(115deg,rgba(200,200,220,.5) 0 4px,rgba(200,200,220,.14) 4px 8px)}
 .pbar-wish-gain{background:repeating-linear-gradient(45deg,rgba(92,200,255,.6) 0 2px,transparent 2px 5px)}
 .pbar-tick{position:absolute;top:0;width:2px;height:100%;background:var(--text-hi);transition:left .25s ease}
-.pbar-tick-goal{background:var(--measure)}
+.pbar-tick-goal{background:var(--text-hi)}
 .pbar-labels{position:relative;height:13px;margin-top:3px}
 /* TOP END drops to its own line rather than colliding with NOW at high hp. */
 .pbar-labels-stacked{height:26px}
@@ -1628,7 +1634,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pbar-wish-lbl{padding-left:5px;color:var(--text-3)}
 /* #4b labels the delta in --verify, tight to the hatch. */
 .pbar-wish-lbl-gain{padding-left:3px;color:var(--model)}
-.pbar-goal-lbl{transform:translateX(-50%);color:var(--measure);font-weight:600}
+.pbar-goal-lbl{transform:translateX(-50%);color:var(--text-hi);font-weight:600}
 /* 9px is the one place below the 10px floor, and only because this label is
    meant to be the quietest thing on the bar. */
 .pbar-labels .pbar-top{right:0;left:auto;font-size:9px;color:var(--text-3)}
@@ -1640,7 +1646,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .act-hero-lbl{font-family:var(--font-mono);font-size:10px;font-weight:400;line-height:normal;text-transform:uppercase;letter-spacing:.16em;
   color:var(--text-3)}
 .act-hero-row{display:flex;align-items:baseline;gap:9px;margin-top:4px}
-.act-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:52px;line-height:.9;letter-spacing:normal;color:var(--measure)}
+.act-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:52px;line-height:.9;letter-spacing:normal;color:var(--model)}
 .act-hero-unit{font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);white-space:nowrap}
 .act-hero-ready{margin-left:auto;font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:normal;color:var(--model);white-space:nowrap}
 .act-card{background:var(--surface-raised);border:1px solid var(--line-strong);
@@ -1684,7 +1690,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .plan-hero-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.16em;
   color:var(--text-3)}
 .plan-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:46px;line-height:.92;letter-spacing:normal;
-  letter-spacing:-.01em;color:var(--measure);margin-top:6px}
+  letter-spacing:-.01em;color:var(--model);margin-top:6px}
 .plan-hero-unit{font-size:20px;font-weight:600;color:var(--text-3);margin-left:4px}
 .plan-change{margin-top:8px;min-height:44px;padding:0 14px;background:transparent;
   border:1px solid var(--line-dashed);border-radius:var(--r-row);color:var(--text-2);
@@ -1730,7 +1736,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
 .setup-hero-row{display:flex;align-items:baseline;gap:10px;margin-top:2px}
 .setup-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:48px;line-height:.9;
-  letter-spacing:normal;color:var(--measure);font-variant-numeric:tabular-nums}
+  letter-spacing:normal;color:var(--model);font-variant-numeric:tabular-nums}
 .setup-hero-delta{font-family:var(--font-mono);font-size:11.5px;font-weight:400;color:var(--model);
   white-space:nowrap}
 .setup-bar{margin-top:9px}
@@ -1845,7 +1851,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-stats{display:flex;align-items:baseline;gap:16px;margin-top:9px}
 .cmt-stat{font-family:var(--font-ui);font-weight:700;font-size:24px;line-height:1;color:var(--text-hi);
   font-variant-numeric:tabular-nums}
-.cmt-stat-hp{color:var(--measure)}
+.cmt-stat-hp{color:var(--model)}
 .cmt-unit{font-size:12px;font-weight:700;line-height:1;color:var(--text-3);margin-left:3px}
 .cmt-proven{font-family:var(--font-mono);font-size:9.5px;font-weight:600;color:var(--verify);
   border:1px solid var(--verify-bd);border-radius:var(--r-chip);padding:2px 6px;white-space:nowrap}
@@ -1864,7 +1870,8 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
 .tm-hero-row{display:flex;align-items:baseline;gap:8px;margin-top:2px}
 .tm-hero-val{font-family:var(--font-ui);font-weight:700;font-size:52px;line-height:.9;
-  letter-spacing:normal;color:var(--measure);font-variant-numeric:tabular-nums}
+  letter-spacing:normal;color:var(--readout);font-variant-numeric:tabular-nums}
+.tm-hero-val.tm-claim{color:var(--text-2)}
 .tm-hero-unit{font-size:22px;color:var(--text-3)}
 .tm-hero-right{text-align:right;padding-bottom:4px}
 .tm-hero-pct{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);margin-top:5px}
@@ -1881,11 +1888,11 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .fb{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
 .fb-row{display:flex;align-items:center;gap:9px}
 .fb-lbl{width:74px;flex:none;text-align:right;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
-.fb-lbl-mine{color:var(--measure);font-weight:600}
+.fb-lbl-mine{color:var(--text-hi);font-weight:600}
 .fb-track{flex:1;height:14px;border-radius:2px;background:var(--surface-raised);overflow:hidden;position:relative}
 .fb-fill{height:100%;background:var(--track)}
 .fb-fill-mine{background:var(--fill-neutral)}
-.fb-you{position:absolute;top:0;bottom:0;width:2px;background:var(--measure)}
+.fb-you{position:absolute;top:0;bottom:0;width:2px;background:var(--text-hi)}
 .fb-n{width:24px;flex:none;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
 .fb-n-mine{color:var(--text-body)}
 .fb-cap{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.04em;color:var(--text-3);margin-top:1px;line-height:normal}
@@ -1931,7 +1938,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .lb-row-top{background:var(--surface-raised);border-color:var(--line-strong)}
 .lb-rank{flex:none;width:30px;font-family:var(--font-ui);font-weight:700;font-size:20px;color:var(--text-3);
   font-variant-numeric:tabular-nums}
-.lb-rank-top{color:var(--measure)}
+.lb-rank-top{color:var(--text-hi)}
 .lb-mid{flex:1;min-width:0}
 .lb-name{display:block;font-family:var(--font-ui);font-weight:600;font-size:15px;color:var(--text-hi);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1943,9 +1950,11 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 /* FLAGGED: 9px, under the 10px text minimum. Matched to #4e. */
 .lb-da{display:block;margin-top:2px;font-family:var(--font-mono);font-size:10px;color:var(--text-3);
   white-space:nowrap}
-/* Your row: outlined in --measure, carrying the real gap to the next tier. */
-.lb-row-you{background:rgba(255,208,0,.05);border-color:rgba(255,208,0,.4)}
-.lb-row-you .lb-rank,.lb-row-you .lb-time{color:var(--measure)}
+/* Your row: outlined in --model (blue = your car), carrying the real gap to
+   the next tier. Was yellow, which now means "flag" (v4 §9.5). */
+.lb-row-you{background:var(--surface);border-color:var(--model-bd)}
+.lb-row-you .lb-rank{color:var(--text-hi)}
+.lb-row-you .lb-time{color:var(--readout)}
 .lb-cta{width:100%;min-height:46px;margin:2px 0 14px;border:none;border-radius:var(--r-row);
   background:var(--action);color:var(--on-action);font-family:var(--font-ui);font-weight:700;
   font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
@@ -1965,11 +1974,11 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   font-weight:600;letter-spacing:.1em;color:var(--text-2);background:transparent;
   border:1px solid var(--line);border-radius:var(--r-chip);padding:3px 8px;margin-bottom:6px}
 .lb-you{margin-top:12px;padding:12px;border-radius:var(--r-card);background:var(--surface-raised);
-  border:1px solid var(--measure-bd)}
+  border:1px solid var(--model-bd)}
 .lb-you-hd{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure)}
+  color:var(--model)}
 .lb-you-time{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;
-  color:var(--measure);margin-top:4px}
+  color:var(--readout);margin-top:4px}
 .lb-you-gap{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);
   margin-top:4px}
 
@@ -2013,7 +2022,7 @@ ul.bmap-plan{gap:5px}
   font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.06em;line-height:normal;
   padding:4px 9px;border-radius:var(--r-chip)}
 .hchip-ok{color:var(--text-2);background:transparent;border:1px solid var(--line-strong)}
-.hchip-caution{color:var(--measure);background:var(--measure-bg);border:1px solid var(--measure-bd)}
+.hchip-caution{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
 
 /* Visually hidden, still announced. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
@@ -2023,7 +2032,7 @@ ul.bmap-plan{gap:5px}
    reads as inert rather than as an available gain. Text stays at the --text-3
    floor — dimming is done with the label, not by going below legal contrast. */
 .slot-card.fuel-inert .slot-name,.slot-card.fuel-inert .slot-desc-text{color:var(--text-3)}
-.t-inert{background:var(--measure-bg);color:var(--measure);border:1px solid var(--measure-bd)}
+.t-inert{background:transparent;color:var(--text-3);border:1px dashed var(--line-control)}
 
 /* ── DENSITY + HIT TARGETS (06-accessibility.md) ─────────────────────────────
    44px minimum, no exceptions — including like buttons, dismiss ✕ glyphs and
@@ -2122,7 +2131,7 @@ ul.bmap-plan{gap:5px}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-metric{text-align:right;flex:none}
 .sp-gain{display:block;font-family:var(--font-ui);font-weight:700;font-size:14px;line-height:1;
-  color:var(--measure)}
+  color:var(--model)}
 .sp-row-next .sp-gain{font-size:15px}
 .sp-gain-none{color:var(--text-3)}
 /* ENABLER, never "+0" — "+0" reads as worthless on a row that unlocks a tier. */
@@ -2175,14 +2184,16 @@ ul.bmap-plan{gap:5px}
 .dl-replace{flex:none;min-height:44px;display:flex;align-items:center;padding:0 4px;
   font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;
   color:var(--text-3);cursor:pointer}
-.dl-error{margin-top:8px;font-size:12px;line-height:1.45;color:var(--measure)}
+.dl-error{margin-top:8px;font-size:12px;line-height:1.45;color:var(--danger)}
 .rf-cons{display:flex;align-items:flex-start;gap:7px;margin-top:13px;border-radius:5px;padding:8px 10px}
 .rf-cons-ok{border:1px solid var(--line-strong);background:var(--surface-raised)}
-.rf-cons-warn{border:1px solid var(--measure-bd);background:var(--measure-bg)}
+.rf-cons-warn{border:1px solid var(--caution-bd);background:var(--caution-bg)}
+.rf-cons-claim{border:1px dashed var(--line-control);background:transparent}
 .rf-cons-muted{border:1px solid var(--line);background:var(--surface)}
 .rf-cons-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;flex:none}
 .rf-cons-ok .rf-cons-lbl{color:var(--text-hi)}
-.rf-cons-warn .rf-cons-lbl{color:var(--measure)}
+.rf-cons-warn .rf-cons-lbl{color:var(--caution)}
+.rf-cons-claim .rf-cons-lbl{color:var(--text-2)}
 .rf-cons-muted .rf-cons-lbl{color:var(--text-3)}
 .rf-cons-txt{flex:1;font-family:var(--font-ui);font-weight:600;font-size:13px;color:var(--text-hi);
   text-wrap:pretty}
@@ -2197,11 +2208,11 @@ ul.bmap-plan{gap:5px}
   padding:0;color:var(--text-2);font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;
   text-transform:uppercase;cursor:pointer}
 .setup-unsaved{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;
-  text-transform:uppercase;color:var(--measure)}
-.setup-heads{display:flex;align-items:center;gap:7px;border:1px solid var(--measure-bd);
-  background:var(--measure-bg);border-radius:5px;padding:8px 10px}
+  text-transform:uppercase;color:var(--text-hi)}
+.setup-heads{display:flex;align-items:center;gap:7px;border:1px solid var(--caution-bd);
+  background:var(--caution-bg);border-radius:5px;padding:8px 10px}
 .setup-heads-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure);flex:none}
+  color:var(--caution);flex:none}
 .setup-heads-txt{flex:1;font-family:var(--font-ui);font-weight:600;font-size:13px;color:var(--text-hi)}
 .unsaved-scrim{align-items:center;justify-content:center;padding:0 26px}
 .unsaved{width:100%;max-width:360px;border:1px solid var(--line-strong);border-radius:12px;
@@ -2221,16 +2232,18 @@ ul.bmap-plan{gap:5px}
 
 /* ── GARAGE RUN CARD + PLAUSIBILITY (#7a · 09) ── */
 .grun{border:1px solid var(--line);border-radius:7px;background:var(--surface);padding:10px 12px}
-.grun-check{border-color:var(--measure-bd);background:var(--measure-bg)}
+.grun-check{border-color:var(--caution-bd);background:var(--caution-bg)}
 .grun-top{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
-.grun-time{font-family:var(--font-ui);font-weight:700;font-size:26px;line-height:1;color:var(--measure)}
+.grun-time{font-family:var(--font-ui);font-weight:700;font-size:26px;line-height:1;color:var(--readout)}
+.grun-claim .grun-time{color:var(--text-2)}
+.grun-check .grun-time{color:var(--text-3)}
 .grun-unit{font-size:13px;color:var(--text-3)}
 .grun-meta{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
 .grun-note{margin:8px 0 0;font-family:var(--font-ui);font-size:12.5px;line-height:1.4;color:var(--text-2)}
 .grun-flag{display:flex;align-items:flex-start;gap:7px;margin-top:9px;padding-top:8px;
-  border-top:1px solid rgba(255,208,0,.2)}
+  border-top:1px solid var(--caution-bd)}
 .grun-flag-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure);flex:none}
+  color:var(--caution);flex:none}
 .grun-flag-why{flex:1;font-family:var(--font-ui);font-weight:600;font-size:12.5px;
   color:var(--text-hi);text-wrap:pretty}
 .grun-cta{width:100%;min-height:44px;margin-top:9px;border:1px solid var(--line-dashed);
@@ -2238,13 +2251,14 @@ ul.bmap-plan{gap:5px}
   font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 
 /* ── LEADERBOARD · HELD ENTRIES (09) ── */
-/* In the list, outside the ranking. Dashed, ▲ for a rank, REVIEW for ✓ LOG. */
-.lb-row-held{border:1px dashed var(--measure-bd);background:rgba(255,208,0,.04)}
-.lb-rank-held{font-family:var(--font-mono);font-size:13px;color:var(--measure)}
+/* In the list, outside the ranking. ▲ for a rank, REVIEW for ✓ LOG. v4: a
+   SOLID caution border (solid = we checked it), never dashed, never red. */
+.lb-row-held{border:1px solid var(--caution-bd);background:var(--caution-bg)}
+.lb-rank-held{font-family:var(--font-mono);font-size:13px;color:var(--caution)}
 .lb-row-held .lb-name{color:var(--text-2)}
-.lb-held-why{display:block;font-family:var(--font-mono);font-size:10px;color:var(--measure);margin-top:3px}
+.lb-held-why{display:block;font-family:var(--font-mono);font-size:10px;color:var(--caution);margin-top:3px}
 .lb-time-held{color:var(--text-3)}
-.lb-review{display:block;font-family:var(--font-mono);font-size:10px;color:var(--measure);margin-top:2px}
+.lb-review{display:block;font-family:var(--font-mono);font-size:10px;color:var(--caution);margin-top:2px}
 .lb-log{display:block;font-family:var(--font-mono);font-size:10px;color:var(--verify);margin-top:2px}
 .lb-cond{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:3px}
 /* No time in THIS metric — neutral, because there is nothing to doubt. */
@@ -2269,7 +2283,9 @@ ul.bmap-plan{gap:5px}
 .pfx-stats{display:flex;gap:16px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
 .pfx-stat-val{display:block;font-family:var(--font-ui);font-weight:700;font-size:21px;line-height:1;
   color:var(--text-hi)}
-.pfx-measure{color:var(--measure)}
+.pfx-readout{color:var(--readout)}
+.pfx-claim{color:var(--text-2)}
+.pfx-model{color:var(--model)}
 .pfx-est{font-size:15px;line-height:21px;white-space:nowrap}
 .pfx-none{color:var(--text-3)}
 .pfx-stat-lbl{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
@@ -2292,11 +2308,11 @@ ul.bmap-plan{gap:5px}
 .pfx-pill.on{background:var(--action);justify-content:flex-end}
 .pfx-thumb{width:18px;height:18px;border-radius:9px;background:var(--text-3)}
 .pfx-pill.on .pfx-thumb{background:var(--on-action)}
-.pfx-acct{border:1px solid var(--measure-bd);background:var(--measure-bg);
+.pfx-acct{border:1px solid var(--caution-bd);background:var(--caution-bg);
   border-radius:var(--r-row);padding:10px 12px}
 .pfx-acct-ok{border-color:var(--line-strong);background:var(--surface-raised)}
 .pfx-acct-hd{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure)}
+  color:var(--caution)}
 .pfx-acct-hd-ok{color:var(--text-hi)}
 .pfx-acct-body{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-2);text-wrap:pretty}
 .pfx-acct-sent{margin:8px 0 0;font-size:12.5px;color:var(--text-hi)}
@@ -2376,8 +2392,8 @@ function diffClass(d) {
 // ── PERF BAR COMPONENT ────────────────────────────────────────────────────
 // Impact tiers are a MEASUREMENT of how much a part changes the car, so they
 // climb the neutral→measure ramp. None of them is an action, so none is orange.
-const TIER_COLOR = { Moderate:"var(--text-2)", Significant:"var(--fill-neutral)", Transformative:"var(--measure)" };
-const TIER_BG    = { Moderate:"rgba(200,200,220,.07)", Significant:"rgba(200,200,220,.12)", Transformative:"var(--measure-bg)" };
+const TIER_COLOR = { Moderate:"var(--text-2)", Significant:"var(--fill-neutral)", Transformative:"var(--text-hi)" };
+const TIER_BG    = { Moderate:"rgba(200,200,220,.07)", Significant:"rgba(200,200,220,.12)", Transformative:"rgba(200,200,220,.16)" };
 
 function PerfBar({ slotId, metric }) {
   const d = PERF_TIERS[slotId];
@@ -3080,7 +3096,7 @@ function VariantCard({
         <div className="t-est-row">
           <div className="t-est-box">
             <div className="t-est-label">Est. time gain</div>
-            <div className="t-est-val">No sourced stock time yet</div>
+            <div className="t-est-val t-est-none">No sourced stock time yet</div>
           </div>
         </div>
       )}
@@ -3825,7 +3841,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
             <div className="pub-stat-lbl">Best 60–130</div>
           </div>
           <div className="pub-stat-cell">
-            <div className="pub-stat-val" style={{color:"var(--measure)"}}>{modCount || "—"}</div>
+            <div className="pub-stat-val">{modCount || "—"}</div>
             <div className="pub-stat-lbl">Mods</div>
           </div>
           <div className="pub-stat-cell">
@@ -5044,25 +5060,25 @@ Fields to extract:
           )}
           {run.et!=null && (
             <div>
-              <div className="run-time-big" style={{color:"var(--blue)"}}>{run.et}s</div>
+              <div className="run-time-big">{run.et}s</div>
               <div className="run-time-lbl">1/4 ET</div>
             </div>
           )}
           {run.et8th!=null && (
             <div>
-              <div className="run-time-big" style={{color:"var(--blue)"}}>{run.et8th}s</div>
+              <div className="run-time-big">{run.et8th}s</div>
               <div className="run-time-lbl">1/8 ET</div>
             </div>
           )}
           {run.mph!=null && !run.et && !run.et8th && (
             <div>
-              <div className="run-time-big" style={{color:"var(--measure)"}}>{run.mph}</div>
+              <div className="run-time-big">{run.mph}</div>
               <div className="run-time-lbl">mph</div>
             </div>
           )}
           {run.trap!=null && (
             <div>
-              <div className="run-time-big" style={{color:"var(--measure)"}}>{run.trap}</div>
+              <div className="run-time-big">{run.trap}</div>
               <div className="run-time-lbl">trap mph</div>
             </div>
           )}
@@ -5156,7 +5172,7 @@ Fields to extract:
           <div className="gh-stat gh-stat-wide">
             <div className="gh-stat-lbl">Est. WHP</div>
             <div className="gh-stat-row">
-              <span className="gh-stat-val">{toWhp(totalHp)}</span>
+              <span className="gh-stat-val gh-model">{toWhp(totalHp)}</span>
               {shownGainWhp > 0 && (
                 <span className="gh-stat-sfx gh-gain">+{shownGainWhp}</span>
               )}
@@ -5174,19 +5190,19 @@ Fields to extract:
             {bestRun60130 && !bestRunVerdict.held ? (
               <>
                 <div className="gh-stat-row">
-                  <span className="gh-stat-val">{bestRun60130.time}</span>
+                  <span className={`gh-stat-val${myProof(bestRun60130).proven ? "" : " gh-claim"}`}>{bestRun60130.time}</span>
                   {myProof(bestRun60130).proven
                     ? <span className="gh-stat-sfx gh-tick"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
                     : <span className="gh-stat-sfx">claim</span>}
                 </div>
-                {likelyRange && <div className="gh-stat-sub">est {likelyRange.text}</div>}
+                {likelyRange && <div className="gh-stat-sub">est <span className="gh-model">{likelyRange.text}</span></div>}
               </>
             ) : likelyRange ? (
               // BUG-031 / R11: the range never breaks at the dash, and "est"
               // sits under it, so the value gets the tile's whole width at 375px.
               <>
                 <div className="gh-stat-row">
-                  <span className={`gh-stat-val gh-stat-est${likelyRange.text.length > 8 ? " gh-stat-est-xlong"
+                  <span className={`gh-stat-val gh-model gh-stat-est${likelyRange.text.length > 8 ? " gh-stat-est-xlong"
                     : likelyRange.text.length > 7 ? " gh-stat-est-long" : ""}`} aria-hidden="true">{likelyRange.text}</span>
                   <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
                 </div>
@@ -5206,7 +5222,7 @@ Fields to extract:
             {claimRun14 ? (
               <>
                 <div className="gh-stat-row">
-                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">{claimRun14.et}</span>
+                  <span className="gh-stat-val gh-claim gh-stat-est" aria-hidden="true">{claimRun14.et}</span>
                   <span className="sr-only">Quarter mile {claimRun14.et} seconds{claimRun14.trap ? ` at ${claimRun14.trap} miles per hour` : ""}, your latest claim.</span>
                 </div>
                 <div className="gh-stat-sub" aria-hidden="true">▲ claim{claimRun14.trap ? ` · @${claimRun14.trap}` : ""}</div>
@@ -5214,7 +5230,7 @@ Fields to extract:
             ) : likely?.et != null ? (
               <>
                 <div className="gh-stat-row">
-                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">≈{likely.et.toFixed(1)}</span>
+                  <span className="gh-stat-val gh-model gh-stat-est" aria-hidden="true">≈{likely.et.toFixed(1)}</span>
                   <span className="gh-stat-sfx" aria-hidden="true">est</span>
                   <span className="sr-only">Estimated quarter mile about {likely.et.toFixed(1)} seconds at about {Math.round(likely.trap)} miles per hour.</span>
                 </div>
@@ -5276,7 +5292,7 @@ Fields to extract:
             <span>Run log</span>
             <span className="section-count">{runs.length} run{runs.length===1?"":"s"}</span>
           </h2>
-          <div className={`grun${bestRunVerdict.held ? " grun-check" : ""}`}>
+          <div className={`grun${bestRunVerdict.held ? " grun-check" : myProof(bestRun60130).proven ? "" : " grun-claim"}`}>
             <div className="grun-top">
               <span className="grun-time">{bestRun60130.time}<span className="grun-unit">s</span></span>
               <span className="grun-meta">
@@ -5424,12 +5440,12 @@ Fields to extract:
       if (c) return c;
     }
     if (!proven) {
-      return { tone: "warn", label: "▲ WON'T RANK",
+      return { tone: "claim", label: "▲ WON'T RANK",
         text: "No datalog attached — this saves as a claim and stays off the board." };
     }
     if (!isRoll) {
       // Darrell, 2026-11-30: only 60-130 is checked, so any other type is a claim.
-      return { tone: "warn", label: "▲ SAVES AS A CLAIM",
+      return { tone: "claim", label: "▲ SAVES AS A CLAIM",
         text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
     }
     // Which board: the class the build's own turbo puts it in, read the same
@@ -5483,7 +5499,7 @@ Fields to extract:
         <div className="tm-hero-left">
           <div className="tm-hero-lbl">Your best</div>
           <div className="tm-hero-row">
-            <span className="tm-hero-val">
+            <span className={`tm-hero-val${bestRun60130 && !myProof(bestRun60130).proven ? " tm-claim" : ""}`}>
               {runsLoading ? "…" : bestRun60130 ? bestRun60130.time : "—"}
               <span className="tm-hero-unit">s</span>
             </span>
@@ -5791,15 +5807,15 @@ Fields to extract:
         </div>
         <div className="pfx-stats">
           <span className="pfx-stat">
-            <span className="pfx-stat-val pfx-measure">{toWhp(totalHp)}</span>
+            <span className="pfx-stat-val pfx-model">{toWhp(totalHp)}</span>
             <span className="pfx-stat-lbl">WHP</span>
           </span>
           <span className="pfx-stat">
             {best || !likelyRange ? (
-              <span className="pfx-stat-val pfx-measure">{best ? best.time : "—"}</span>
+              <span className={`pfx-stat-val ${best && !myProof(best).proven ? "pfx-claim" : "pfx-readout"}`}>{best ? best.time : "—"}</span>
             ) : (
               <>
-                <span className="pfx-stat-val pfx-measure pfx-est" aria-hidden="true">{likelyRange.text}</span>
+                <span className="pfx-stat-val pfx-model pfx-est" aria-hidden="true">{likelyRange.text}</span>
                 <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
               </>
             )}
@@ -5870,7 +5886,7 @@ Fields to extract:
             <div className="sc-stat-lbl">Best run</div>
           </div>
           <div className="sc-stat">
-            <div className="sc-stat-val" style={{color:"var(--measure)"}}>{instSlots.length || "—"}</div>
+            <div className="sc-stat-val">{instSlots.length || "—"}</div>
             <div className="sc-stat-lbl">Mods</div>
           </div>
           <div className="sc-stat">

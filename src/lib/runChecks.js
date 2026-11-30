@@ -52,7 +52,7 @@ export function latestQuarterMileClaim(runs) {
 // ── WHAT SAVING THIS RUN WOULD DO (pre-save line, BUG-036) ─────────────────
 // One string; Theo owns the final copy.
 export const UNCHECKED_CONSEQUENCE = {
-  tone: "warn", label: "▲ SAVES AS A CLAIM",
+  tone: "claim", label: "▲ SAVES AS A CLAIM",
   text: "We can't check this time for this car yet, so it won't be placed.",
 };
 
