@@ -4759,69 +4759,38 @@ export default function TheProof() {
       setDraggyImage(base64);
 
       const b64data = base64.split(",")[1];
+      // compressDraggyImage always re-encodes through a canvas as JPEG.
       const mediaType = "image/jpeg";
 
+      // The server owns the model, prompt and limits; we send only the image.
       const response = await fetch("/api/parse-draggy", {
         method:"POST",
         headers:{"Content-Type":"application/json"},
-        body: JSON.stringify({
-          model:"claude-sonnet-4-5",
-          max_tokens:1000,
-          messages:[{
-            role:"user",
-            content:[
-              {
-                type:"image",
-                source:{ type:"base64", media_type:mediaType, data:b64data }
-              },
-              {
-                type:"text",
-                text:`You are reading a Draggy GPS performance timer screenshot or a drag strip timing slip. Extract all available performance data and return ONLY a JSON object with no markdown, no explanation, no backticks. Use null for any field not visible.
-
-Fields to extract:
-{
-  "type": "run type — one of: 60-130, 0-60, 1/8 Mile, 1/4 Mile, Roll Race",
-  "time": "primary elapsed time in seconds as a plain decimal number string with no units, e.g. '5.03'",
-  "mph": "exit speed in mph as a plain decimal number string with no units, e.g. '130.0'",
-  "et8th": "eighth mile elapsed time in seconds if shown, e.g. '6.28'",
-  "et": "quarter mile elapsed time in seconds if shown, e.g. '9.67'",
-  "trap": "trap speed in mph if this is a strip slip, e.g. '143.0'",
-  "da": "density altitude in feet if shown, include unit, e.g. '-261ft'",
-  "date": "date in YYYY-MM-DD format if shown",
-  "fuel": "fuel type if shown or visible on the screen",
-  "surface": "surface type if visible — Street, Prepped Strip, Dragway, or Roll Race",
-  "note": "any other relevant data — reaction time, 60ft, slope, conditions",
-  "splits": {
-    "60_70": "elapsed time for 60-70 mph split in seconds as a number, e.g. 0.51",
-    "60_80": "elapsed time for 60-80 mph split in seconds as a number, e.g. 1.04",
-    "60_90": "elapsed time for 60-90 mph split in seconds as a number, e.g. 1.66",
-    "60_100": "elapsed time for 60-100 mph split in seconds as a number, e.g. 2.38",
-    "60_110": "elapsed time for 60-110 mph split in seconds as a number, e.g. 3.15",
-    "60_120": "elapsed time for 60-120 mph split in seconds as a number, e.g. 4.07",
-    "60_130": "elapsed time for 60-130 mph split in seconds as a number, e.g. 5.03"
-  }
-}`
-              }
-            ]
-          }]
-        })
+        body: JSON.stringify({ image: b64data, mediaType }),
       });
 
-      const data = await response.json();
+      let data = null;
+      try { data = await response.json(); } catch { /* non-JSON error page */ }
 
-      // Propagate API-level errors with detail
+      if (response.status === 429) {
+        throw new Error("Too many screenshot imports in a minute. Wait a moment, or fill in times manually.");
+      }
       if (!response.ok || data?.error) {
-        const msg = data?.error?.message || data?.error || `API error ${response.status}`;
+        const msg = typeof data?.error === "string" ? data.error : (data?.error?.message || `API error ${response.status}`);
         throw new Error(msg);
       }
 
-      const raw = data?.content?.[0]?.text || "";
-      let parsed;
-      try {
-        parsed = JSON.parse(raw.trim());
-      } catch {
-        const match = raw.match(/\{[\s\S]*\}/);
-        parsed = match ? JSON.parse(match[0]) : null;
+      // Response contract: { fields: {type, time, mph, ..., splits} }.
+      // The legacy shape ({content:[{text}]}) is still read so the untracked
+      // offline demo stub (demo/demo-boot.js) keeps working until it returns {fields}.
+      let parsed = data?.fields || null;
+      if (!parsed && Array.isArray(data?.content)) {
+        const raw = data.content[0]?.text || "";
+        try { parsed = JSON.parse(raw.trim()); }
+        catch {
+          const match = raw.match(/\{[\s\S]*\}/);
+          try { parsed = match ? JSON.parse(match[0]) : null; } catch { parsed = null; }
+        }
       }
 
       if (!parsed) throw new Error("Could not read timing data from image.");
