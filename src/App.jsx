@@ -1711,19 +1711,22 @@ details[open] .tc-table-toggle::before{content:'▾ '}
    ✓ LOG reads as settled fact; ▲ CLAIM is deliberately quieter and dashed, so
    an unbacked time cannot be mistaken for a verified one at a glance. */
 .run-proof-row{display:inline-flex;align-items:center;gap:6px}
-/* FLAGGED: 9.5px, under the 10px text minimum in 01-tokens.md, which reserves
-   sub-10px for the muted "1400+ TOP END" label alone. Matched to the mockup —
-   #4c's run chips and #4c/#3a's hero proof badge are both 9.5px/600. */
+/* v4 §9.1 evidence chips: Plex Mono 600 10px (the floor), solid border for
+   checked, DASHED for a claim, no colour on a claim. */
 .proof-chip{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-mono);
-  font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+  font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
   padding:2px 6px;border-radius:var(--r-chip);white-space:nowrap}
-/* The hero badge sits on a tinted fill at .1em; the run-list chips are bare. */
-.proof-link{letter-spacing:.1em;background:var(--verify-bg);border:1px solid var(--verify-bd)}
+/* The hero badge carries the verified fill; the run-list chips are bare. */
+.proof-link{letter-spacing:.1em}
 .proof-log{color:var(--verify);border:1px solid var(--verify-bd)}
-.proof-claim{color:var(--measure);background:transparent;border:1px solid var(--measure-bd)}
+.proof-link.proof-log{background:var(--verify-bg)}
+.proof-claim{color:var(--text-2);background:transparent;border:1px dashed var(--line-control)}
 /* Tertiary link, still a 44px target. */
 .proof-link{margin-top:6px;text-decoration:none;min-height:44px}
-.run-card.run-claim{border-style:dashed;border-color:var(--line-dashed);background:transparent;opacity:.75}
+/* v4 §9.5 claim card: transparent, dashed --line-control, number in --text-2.
+   No opacity: the old .75 dropped the meta text to 4.19:1. */
+.run-card.run-claim{border-style:dashed;border-color:var(--line-control);background:transparent}
+.run-card.run-claim .run-time-big{color:var(--text-2)}
 
 /* ── VEHICLE SETUP (#5a) ──
    Chip on-state is SEL from the mockup's own logic class:
@@ -1853,7 +1856,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   font-variant-numeric:tabular-nums}
 .cmt-stat-hp{color:var(--model)}
 .cmt-unit{font-size:12px;font-weight:700;line-height:1;color:var(--text-3);margin-left:3px}
-.cmt-proven{font-family:var(--font-mono);font-size:9.5px;font-weight:600;color:var(--verify);
+.cmt-proven{font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--verify);
   border:1px solid var(--verify-bd);border-radius:var(--r-chip);padding:2px 6px;white-space:nowrap}
 .cmt-mods{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);white-space:nowrap}
 .cmt-summary{margin-top:8px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
@@ -2258,8 +2261,12 @@ ul.bmap-plan{gap:5px}
 .lb-row-held .lb-name{color:var(--text-2)}
 .lb-held-why{display:block;font-family:var(--font-mono);font-size:10px;color:var(--caution);margin-top:3px}
 .lb-time-held{color:var(--text-3)}
-.lb-review{display:block;font-family:var(--font-mono);font-size:10px;color:var(--caution);margin-top:2px}
-.lb-log{display:block;font-family:var(--font-mono);font-size:10px;color:var(--verify);margin-top:2px}
+/* Board marks as v4 §9.1 chips: solid borders, because both were checked. */
+.lb-review,.lb-log{display:inline-flex;align-items:center;gap:4px;margin-top:4px;
+  font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.08em;
+  padding:2px 6px;border-radius:var(--r-chip);white-space:nowrap}
+.lb-review{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
+.lb-log{color:var(--verify);border:1px solid var(--verify-bd)}
 .lb-cond{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:3px}
 /* No time in THIS metric — neutral, because there is nothing to doubt. */
 .lb-row-notime{border:1px solid var(--line);background:transparent;cursor:default}
@@ -2753,7 +2760,7 @@ function runProof(run, { unchecked = false } = {}) {
 }
 
 // The badge is an <a>, never a <span> — it opens the logged run with its date,
-// DA and fuel. A claim renders in --measure at 75% opacity with a dashed border.
+// DA and fuel. A claim is uncoloured (--text-2) with a dashed border (v4 §9.1).
 function ProofBadge({ run, onOpen, unchecked = false }) {
   if (!run) return null;
   const p = runProof(run, { unchecked });
