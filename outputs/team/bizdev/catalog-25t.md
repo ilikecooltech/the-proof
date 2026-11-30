@@ -165,10 +165,10 @@ Basis key as in `p1-11-stock-figures.md`: **MAG** = magazine instrumented, deriv
 
 ## 6. Verdict: does this change the §1 order?
 
-**No. The 2.5T stays #2, still conditional on §1.1 check 1** (Darrell's read of the Audizine 60-130 Database). Check 2 passes on ladder (with corrections) and vendors (10 brands ≥ 6). The population proxy is weak but named, and it matches the existing Market = 2.
+**Superseded: the 2.5T is now #4** (PX-1 resolved 2026-11-30: S58 → B58 → 2.5T; plan §1). §1.1 check 1 failed (the Audizine Database is dormant, Dani §6); check 2 (this doc) passed. **Return path (plan §1.1):** the 2.5T can move up to #3, ahead of the B58, if either (1) "Audizine's Official 60-130 and Standing Mile List" has ≥15 RS3/TT RS rows with a 60-130, a post in the last 12 months and a reachable maintainer, or (2) at G1 `platform_requested` shows at least as many 2.5T as B58 requests. Either goes to Darrell as a PX-1 amendment, not an automatic swap. The original findings stand: check 2 passes on ladder (with corrections) and vendors (10 brands ≥ 6). The population proxy is weak but named, and it matches the existing Market = 2.
 
 **Two things got harder than the plan assumed:**
 1. **K3 anchors are thin.** Only the 8V has a two-source 60-130. The 8Y (the car people are buying now) and the TT RS have none. Without seed rows, the 2.5T would launch on "fallback constants, always wide." That makes the Database thread **more** decisive, because it's both the seed and the anchor source.
 2. **The 8Y is a third drivetrain.** There's Haldex (8V/8S), RS Torque Splitter (8Y), plus the 4.0T Torsen. Priya's "own constants" point is right, and the 8Y may need its own loss constants or at least a `gen` filter. That adds a little build cost, and it doesn't change the order.
 
-***Judgement:*** if check 1 fails, the S58 moving to #2 would cost us nothing on anchors, because the S58's are equally thin (see `catalog-s58.md` §3).
+***Judgement:*** the S58 moving to #2 costs us nothing on anchors, because the S58's are equally thin (see `catalog-s58.md` §3).

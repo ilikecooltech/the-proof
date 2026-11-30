@@ -4,6 +4,8 @@ Owner: Dani · Requested by Darrell ("start a plan to add other platforms") · R
 Scope: the **community** side only, meaning where owners gather, how big and active those places are, whether a times culture already exists, and who the gatekeepers are. Market size, vendors, tuners as businesses and revenue are in Marcus's `bizdev/platform-expansion-research.md`. Where a tuner shows up here, it's because they set the records the community watches, not as a commercial lead.
 Backlog: platform expansion is **L-05 (not v1)**. Nothing here changes launch scope.
 
+> **Update 2026-11-30: platform order decided.** PX-1 resolved ("Go with S58 second", `DECISIONS.md`): **BMW S58 → B58 → Audi 2.5T** after the 4.0T. The ranking and recommendation in §3 (RS3/TTRS #1) are **superseded** and kept for the record only. The current sequence and gates are in `specs/platform-expansion-plan.md` §7 (phases) and §7.1 (risks).
+
 ---
 
 ## 0. Read this first: how much to trust the numbers
@@ -64,6 +66,7 @@ Order here follows Darrell's list. The ranking is in §3.
 
 ### 2.4 Audi 2.5T: RS3 / TT RS (adjacent candidate I've added)
 Not on Darrell's list, but it's the cheapest expansion from where we already are.
+> *Superseded (2026-11-30):* the 2.5T is now **platform 4**, after the S58 and B58 (PX-1; seed check failed, §6). Return path: plan §1.1.
 - **Main forum:** Audizine, the same forum as our 4.0T users. An Audizine thread titled **"60-130 Database"** was started for **RS3/TTRS times** ([t-946867](https://audizine.com/forum/showthread.php/946867-60-130-Database), snippet 2026-11-29).
 - **Subreddit:** r/Audi **374,352** members (shared with 4.0T) ([reddapi.dev](https://reddapi.dev/subreddits/Audi/insights)). r/RS3 not in the aggregator.
 - **Times culture: strong, and a community "database" thread exists**, which is the 4.0T sheet pattern.
@@ -124,6 +127,12 @@ Not on Darrell's list, but it's the cheapest expansion from where we already are
 
 ## 3. Ranked: easiest to seed with the 4.0T playbook
 
+> **SUPERSEDED (2026-11-30).** This 29 Nov ranking put RS3/TTRS (Audi 2.5T) #1. It was overtaken by the §6 browser check (the 2.5T seed failed) and by **PX-1: S58 → B58 → 2.5T** (`DECISIONS.md`; `specs/platform-expansion-plan.md` §7). Do not plan from the table or recommendation below; they're kept for the record.
+>
+> **S58 launch order (plan §7 phases 3–4, §7.1 R1):** invite-only private beta for **at least 4 weeks**, then **SpoolStreet first** (4a), then **Bimmerpost two weeks later** (4b), each only within that forum's rules. Seed plan (`growth/seed-s58.md`) starts in phase 1, not before.
+
+*Original 29 Nov ranking, for the record:*
+
 The playbook: **ask an existing list's maintainer, then invite that list's drivers to a private beta, then post in the times threads they already use.** Scores are my judgment from the evidence above (1 = weak, 3 = strong). Size is deliberately weighted **low**: a small community with a list beats a huge one without. The score is the sum of the four 1–3 columns. "Product work" isn't scored, but it breaks ties along with reach.
 
 | Rank | Platform | Existing list / maintainer to ask | Same metric (Dragy 60-130) | Concentrated home | Audience fit with 4.0T | Product work beyond "add models" | Score /12 |
@@ -141,11 +150,13 @@ The playbook: **ask an existing list's maintainer, then invite that list's drive
 | **11** | **VW/Audi EA888** | 1 | 1 (1/4, 0-60) | 1 | 1 | high: new primary metric | **4** |
 | **12** | **Subaru WRX** | 1 | 1 | 1 | 1 | high | **4** |
 
-**Recommendation for Darrell's plan:** if and when L-05 opens, **pilot RS3/TTRS first** (same forum, same metric, a maintainer to ask, near-zero product change), then **AMG 63** as the first non-Audi test of the playbook. **S58** is the first "large user base" bet. Do it third, once the board has a track record we can point Bimmerpost mods to. EA888, WRX and Hellcat would each need a different primary metric, so treat them as product decisions for Priya, not growth decisions.
+**Recommendation for Darrell's plan (29 Nov, superseded by PX-1, see the note at the top of §3):** if and when L-05 opens, **pilot RS3/TTRS first** (same forum, same metric, a maintainer to ask, near-zero product change), then **AMG 63** as the first non-Audi test of the playbook. **S58** is the first "large user base" bet. Do it third, once the board has a track record we can point Bimmerpost mods to. EA888, WRX and Hellcat would each need a different primary metric, so treat them as product decisions for Priya, not growth decisions.
 
 ---
 
 ## 4. Manual check for Darrell (logged-out browser, read-only, about 30 min)
+
+> *Superseded (2026-11-30):* "top four rows" referred to the old §3 order. The current, S58-first checklist is `specs/platform-expansion-plan.md` §8; use that one. Items 1–5 below are kept for the record.
 
 For the top four rows, record the following with today's date:
 1. The forum index stats block (members, threads, posts, "users online now", record online), and the "new posts in the last 24 h" count from the forum's "What's new" or "New posts" page.
@@ -188,3 +199,4 @@ I'll fold the results into this doc and re-score.
 **Not done (needs a Facebook session or more time):** Facebook group sizes, SupraMKV and MBWorld index stats, and the MBWorld Dragy-posting rule thread.
 
 **Effect on the plan:** under `specs/platform-expansion-plan.md` §1.1, the 2.5T gate fails (no post in 12 months, starter unreachable, 1-row sheet). **BMW S58 moves to second, then B58.** The 2.5T can return if the "Official 60-130 and Standing Mile List" turns out to be live.
+*Confirmed 2026-11-30 by PX-1: S58 → B58 → 2.5T (plan §7).*

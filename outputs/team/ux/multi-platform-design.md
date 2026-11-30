@@ -1,11 +1,11 @@
 # UX spec: more than one board (multi-platform design, L-05)
 
 Owner: Theo · Builder: Jun · Tester: Sofia · Plan owner: Priya · 2026-11-30
-Status: **Design spec, written ahead of G0 at Darrell's request (2026-11-30). Nothing here is built, and nothing here starts before G0/G1** (`specs/platform-expansion-plan.md` §3). It covers the refactor (registry with only `40t`) and the first new board, whichever engine that turns out to be.
+Status: **Design spec, written ahead of G0 at Darrell's request (2026-11-30). Nothing here is built, and nothing here starts before G0/G1** (`specs/platform-expansion-plan.md` §3). It covers the refactor (registry with only `40t`) and the first new board, the BMW S58 (PX-1).
 Mockup: `ux/mockups/multi-platform-v4.html` (12 screens at 375px, dark, self-contained, v4 tokens).
 Reads with: `specs/platform-expansion-plan.md` (§4 registry, §4.3 routing, §5 kit, §6 edge cases and AC, §9 PX-5), `ux/visual-direction-v4.md` (approved, V1–V3 = A), `ux/evidence-labels.md`, `ux/whp-and-likely-times.md`, `ux/honest-stats-copy.md`, `ux/psychology-ux-map.md` row 15, `bizdev/platform-expansion-research.md`, `growth/platform-community-research.md`.
 
-**Platform-generic.** The order isn't settled. The plan says 2.5T → S58 → B58 if the §1.1 checks pass, and Dani's browser check (`growth/platform-community-research.md` §6) reports that the 2.5T gate **fails**, which moves the S58 to second. PX-1 is still Darrell's call. Every screen here is written as `{platform.*}`. The mockup uses the S58 and B58 as examples only because they show the hardest cases (mixed drivetrains, chassis filter, km/h). It isn't a recommendation on order.
+**PX-1 is resolved: the S58 is second** (Darrell, 2026-11-30, `DECISIONS.md`). Order after the 4.0T: **BMW S58 → B58 → Audi 2.5T** (plan §1, §2.3). Every screen here is still written as `{platform.*}`, so the same spec serves each board in turn. Where the S58 needs something specific, it's called out (§2.5, §5.1). The mockup uses the S58 and B58 because they show the hardest cases (mixed drivetrains, chassis filter, km/h).
 
 **Data rule for this spec and the mockup.** I haven't invented any platform facts. Stock times, loss constants, weights, ceilings, stage hp, class rules and catalog fitment for new platforms come from K2 (Marcus, catalog), K3 (anchors and calibration) and K5 (classes). None of those exist yet. Wherever a new platform's number would show, the mockup prints a placeholder (`###`, `#.#–#.#`) and this spec names the registry field. The only numbers shown are the user's own example run values, which are labelled illustrative.
 
@@ -83,7 +83,7 @@ A11y: each group is a `<fieldset>` with `<legend>` = `{platform.label}`; model c
 
 A bottom sheet (`role="dialog"`, `aria-modal`, sheet-top 48px, title **"Which engine is it?"**).
 - Sub 13/400: **"We add engines where owners already log 60–130. Tell us yours and it counts toward the next board."**
-- Radio list (`<fieldset>`, legend = the title, visually hidden duplicate), rows 48px, one per family in `platform.requestable[]` (an enum owned by Priya; it starts from the plan's watch and cut lists): Mercedes-AMG M177/M178 · Nissan VR38 (GT-R) · Porsche 992 Turbo · Kia/Genesis 3.3T · VW/Audi EA888 · Ford Coyote · GM LT · Nissan VR30 · Subaru FA24 · **Something else**. Families that are `beta` are not listed (they're not public yet). Selected radio = `--action` ring + `--action-bg` row fill (orange = selected).
+- Radio list (`<fieldset>`, legend = the title, visually hidden duplicate), rows 48px, one per family in `platform.requestable[]` (an enum owned by Priya; it starts from the plan's watch and cut lists): Mercedes-AMG M177/M178 · Nissan VR38 (GT-R) · Porsche 992 Turbo · Kia/Genesis 3.3T · VW/Audi EA888 · Ford Coyote · GM LT · Nissan VR30 · Subaru FA24 · BMW/Toyota B58 · Audi 2.5T · **Something else**. Families that are `beta` are not listed (they're not public yet). The **B58 and Audi 2.5T stay in the list until each goes `beta`**: their counts are the demand trigger (plan §1.1, §4.2). Selected radio = `--action` ring + `--action-bg` row fill (orange = selected).
 - Consequence line above the button (10px mono `--text-3`): **"SENDS ONE ANONYMOUS COUNT. NO EMAIL, NO ACCOUNT."**
 - Primary: **"Count my engine"**. Disabled (`aria-disabled`, reason "Pick an engine first") until a radio is chosen.
 - Done state (same sheet): H3 **"Counted."** Body **"No date promised. Boards open where owners already log runs. You can read every board in the meantime."** Text button **"Close"**.
@@ -145,7 +145,7 @@ RANKED = DRAGY, DATALOG OR SHEET TIME THAT PASSES THE CHECK  ·  HOW WE VERIFY �
 ```
 - "SHEET" appears in line 2 only if the board has seed rows (K1). Otherwise: `RANKED = DRAGY OR DATALOG TIME THAT PASSES THE CHECK`.
 - The "How we verify" body's sheet sentence names `{platform.seed.attribution}` or is omitted.
-- Line 3 (new, only on boards with ≥ 2 drivetrains): `WHEEL HP: AWD {pct}% + {hp} HP · RWD {pct}% + {hp} HP` (§6.4).
+- Line 3 (new, only on boards with ≥ 2 drivetrains): `WHEEL HP: AWD {pct}% + {hp} HP · RWD {pct}% + {hp} HP` (§6.4). **The S58 shows it from beta** (two `loss` entries, `rwd` and `xdrive`, both starting assumptions; plan §2.3): `WHEEL HP: XDRIVE {pct}% + {hp} HP · RWD {pct}% + {hp} HP`.
 
 ---
 
@@ -203,14 +203,16 @@ From `platform.boardClasses[]` and `platform.filters[]`. One board per engine; e
 
 | Dimension | Example values | Boards likely to need it (K5 decides) |
 |---|---|---|
-| Class (turbo hardware) | Stock turbos · Upgraded turbos · Big turbo | All (today's "OEM turbo / Big single") |
-| Drivetrain | AWD · RWD | S58, B58 |
-| Transmission | Auto · Manual | S58, B58 (the plan and Marcus disagree on DCT vs ZF8 for G8x: **open**, plan §2.2) |
-| Chassis | grouped by make | B58 (Marcus §4.2: chassis is a filter, never a split board), S58 |
+| Class (turbo hardware) | Stock turbos · Upgraded turbos · Big turbos | All (today's "OEM turbo / Big single") |
+| Drivetrain | AWD · RWD (S58: `rwd` / `xdrive`, shown RWD · xDrive) | S58, B58 |
+| Transmission | Manual · Auto (`manual` / `auto`) | S58, B58. **Closed** for the S58: 6MT or ZF8, no DCT on any S58 model (plan §2.3). |
+| Chassis | grouped by make | B58 (Marcus §4.2: chassis is a filter, never a split board), S58 (M3 · M4 · M2 · X3 M / X4 M) |
 | Fuel | Pump · E30–E50 · E85+ | All |
 | Gen / port | Gen 1 · Gen 2 · 2-port · 6-port | B58 (K2 fitment) |
 
 **A dimension shows only if it has ≥ 2 values with ≥ 3 ranked rows each.** On today's 4.0T that's class (and maybe fuel), so the 4.0T looks the same as today.
+
+**S58 (plan §2.3):** class, plus **drivetrain, transmission, chassis and fuel** filters. **No weight filter**: the chassis filter already separates the X3 M / X4 M, and weight stays on each model row for plausibility. **S58 classes are set by a named turbo list in the registry** (`turboClasses`), never by location, vendor stage name or claimed hp: `stock` = Stock turbos (factory twins), `upgraded` = Upgraded turbos (Pure Stage 2 / 2+, CTS Stage 2), `big` = Big turbos (Pure1000, stock-location twins rated ≥ 1000 hp, Turner Big Boost, every single). A turbo not on the list shows under "All" only.
 
 ### 5.2 Layout at 375
 - Row 1: **class chips**, single-select, as today (`.csbtn`, pill radius 22, 36px visible / 44px hit). Unselected: transparent, 1px `--line-control`, `--text-2`. Selected: `--action-bg` fill, 1px `--action`, `--action` text (6.07:1). `aria-pressed`.
@@ -390,17 +392,16 @@ Run at 375 × 812 and desktop. "Fixture" = the test-only fixture platform from p
 | **MP-2** | Where the board switcher lives | **A.** In the header, next to the wordmark (header grows 40 → 44px) · **B.** Only in the Times heading | **A.** The board also scopes Parts, estimates and Builds, so the switch belongs where it's visible on every tab. B hides it on the screens where a wrong board does the most damage (Parts fit and estimates). |
 | **MP-3** | Rank numbers under a filter | **A.** Whole-board rank, gaps visible · **B.** Re-numbered 1…n inside the filter | **A.** One run, one rank, on the board, profile and share card. B would let a share card say "#1" for a filter of three cars. |
 
-**For Priya (not Darrell):** confirm the N ≥ 20 threshold for the percentile/field bands (§4), the `requestable[]` enum (§1.4), what happens to `installed_map` on a cross-board car change (§8.2, Jun Q4), and the registry fields the UI reads that aren't in plan §4.2 yet: `short`, `boardName`, `makes[]`, `modelsLine`, `models[].years`, `fuels[]`, `requestable[]` (global).
+**For Priya (not Darrell): answered in plan §4.2.** The UI registry fields (`short`, `boardName`, `makes[]`, `modelsLine`, `models[].years`, `fuels[]`, global `requestable[]`) are confirmed, and so is N ≥ 20 ranked rows for the percentile/field bands (§4). `requestable[]` keeps the B58 and Audi 2.5T until each is `beta` (§1.4). Still open: what happens to `installed_map` on a cross-board car change (§8.2) stays with **Jun Q4**.
 
 ### 10.3 Open dependencies (not invented here)
 - **K2, catalog (Marcus, not started):** per-platform slots, variants, fitment fields (gen, port count, chassis), fuel options and end-state ceilings. The Parts list and part sheet for a new board are **not specified** beyond §2.4 until K2 exists. The fitment fields decide whether "Fits your build" needs a gen/port sub-line.
 - **K3, anchors + calibration:** stock times, ET, trap, weights, loss constants per drivetrain. Every `###` in the mockup.
-- **K5, classes:** class names and rules per board (§5.1). The labels in this doc are placeholders in the hardware-not-Stage style.
+- **K5, classes:** class names and rules per board (§5.1). The S58's are set (plan §2.3, mirrored in §5.1); other boards' labels here are placeholders in the hardware-not-Stage style.
 - **K1/PX-4, seed permission:** decides whether a board has a SHEET line and attribution.
 - **K8/PX-6, counsel:** the "not affiliated" footer wording; the emissions-parts policy before any Parts list ships on a new board.
 - **Jun Q7:** OCR `unit` (§6.1). Until it lands, every km/h screen saves as `▲ CLAIM · CHECK UNITS`, which will be most B58 screens from Europe.
 - **D3-B:** the G1 gate. The empty-board CTA says "to rank" only once it ships.
-- **S58 transmission** (ZF8/6MT vs DCT, plan §2.2) and **the platform order** (PX-1, and Dani's §6 result).
 - **L-01:** per-board OG previews.
 
 ---
@@ -415,6 +416,6 @@ Run at 375 × 812 and desktop. "Fixture" = the test-only fixture platform from p
 ## Status (Theo, 2026-11-30)
 - **Done:** this spec and `ux/mockups/multi-platform-v4.html` (12 screens).
 - **In progress:** nothing.
-- **Blocked:** Parts/part-sheet detail for new boards (K2); every new-board number (K3); class labels (K5).
+- **Blocked:** Parts/part-sheet detail for new boards (K2); every new-board number (K3); class labels for boards after the S58 (K5).
 - **Decisions needed from Darrell:** MP-1 (names), MP-2 (switcher in header), MP-3 (whole-board rank under filters). None before G0.
 - **Next:** when K2 lands, spec the fitment sub-lines on Parts; update `evidence-labels.md` §4, `whp-and-likely-times.md` and `social-templates.md` to the token forms in §2.5, §6.4 and §9.3 once their owners agree.
