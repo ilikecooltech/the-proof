@@ -1792,6 +1792,15 @@ function getDeps(slotId, selectedMap) {
   };
 }
 
+// Run surface: what is STORED stays as it always was, so saved runs keep
+// their value; only what is SHOWN changes. "Street" meant an unprepped
+// surface, but next to the run form's closed-course line (D13) it read as
+// "on the street". Every place a surface is displayed goes through here.
+const SURFACE_LABEL = { Street: "Unprepped surface" };
+function surfaceLabel(s) {
+  return SURFACE_LABEL[s] || s;
+}
+
 function calcTotals(selectedMap, modelId) {
   // Detect if any aftermarket tuning mod is present in this map
   const hasTuningMod = Object.keys(selectedMap).some(k => TUNING_SLOTS.has(k));
@@ -6017,7 +6026,7 @@ Fields to extract:
           )}
         </div>
         <div className="run-chips">
-          {run.surface && <span className="run-chip">{run.surface}</span>}
+          {run.surface && <span className="run-chip">{surfaceLabel(run.surface)}</span>}
           {run.fuel    && <span className="run-chip">{run.fuel}</span>}
           {run.tires   && <span className="run-chip">{run.tires}</span>}
           {run.da      && <span className="run-chip">DA: {run.da}</span>}
@@ -6032,7 +6041,7 @@ Fields to extract:
                 toggle on Times, it lives here, against the run you opened. */}
             <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} />
             <div className="run-detail-grid">
-              {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{run.surface}</span></div>}
+              {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{surfaceLabel(run.surface)}</span></div>}
               {run.fuel    && <div className="rdg-item"><span className="rdg-label">Fuel</span><span className="rdg-val">{run.fuel}</span></div>}
               {run.tuneType && <div className="rdg-item"><span className="rdg-label">Tune</span><span className="rdg-val">{run.tuneType}</span></div>}
               {run.tires   && <div className="rdg-item"><span className="rdg-label">Tires</span><span className="rdg-val">{run.tires}</span></div>}
@@ -6543,7 +6552,7 @@ Fields to extract:
               <label className="rf-label" htmlFor={`${formUid}-surface`}>Surface</label>
               <select id={`${formUid}-surface`} className="rf-input" value={runForm.surface}
                 onChange={e=>setRunForm(p=>({...p,surface:e.target.value}))}>
-                <option>Street</option>
+                <option value="Street">{surfaceLabel("Street")}</option>
                 <option>Prepped Strip</option>
                 <option>Dragway</option>
                 <option>Roll Race</option>
