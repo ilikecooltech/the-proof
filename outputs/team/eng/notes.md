@@ -760,3 +760,22 @@ The read-only count query for Darrell is `eng/r-mr1-milltek-count.sql`.
 **Not changed (Theo flags for a later pass):** "+243" in enabler lines is a crank-hp-derived whp gain without a unit.
 
 **Tests:** launch 76/76; platform 111/111. Build OK on both. Lint: the same 6 problems. Page text, platform vs launch: only the D-4 About line and the 9 → 8 options row differ.
+
+### Theo's review of the sub-line rules, plus Marcus's §E string fixes (2026-11-30)
+
+**`feat/visual-v4`:**
+- `175a672`: shorts "Garrett G40-1150", "Garrett G45-1500", "Nitrous Outlet". **This commit's own test run fails**; `58e5387` turns it green again. Skip `175a672` when bisecting.
+- `58e5387`: enabler lines try `{name} · {verb} {slot} +N`, then `{verb} {slot} +N`, then `{verb} {slot}`. The number now outranks the name. "needs" lines drop the % first, then cap as "needs {first} + {k} more".
+- `5464a7f`: Marcus §E.
+  - Brand "Nitrous Outlet" (was "NOS / Nitrous Outlet").
+  - Motul "X-clean" / "X-power" in labels, shorts and notes.
+  - The X-power buy link searches "Motul 8100 X-power 10W-60" (it searched "300V Power", a different product line).
+
+**`feat/platform-registry`:**
+- `6cc65ee` and `63f0d9b` are merges (no rebase).
+- The catalog changes are mirrored in `src/platforms/audi-40t/catalog.js`.
+- Catalog pin `b2db749e401efe66`: the launch catalog minus R-MR1's duplicate, checked at each merge.
+
+**Tests:** launch 78/78, platform 113/113. Build OK on both. Lint: the same 6 problems.
+
+**Not done this round:** no page-text diff. My tab-walk script in the session scratchpad was overwritten by Sofia's P1-19 walk. Coverage is the unit tests. A new tab walk is worth running before launch.
