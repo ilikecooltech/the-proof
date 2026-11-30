@@ -5082,7 +5082,7 @@ Fields to extract:
               run does not become the headline number and displace the model —
               it stays visible in the run card below, with the reason. And a
               CLAIM is never labelled proven: ✓ means a datalog exists. */}
-          {/* A measured run is one number at 2 dp. An estimate is a likely
+          {/* A measured run is one number at 2 dp. An estimate is a P25–P75
               range at 0.1 s with "est" (P1-10): a lone two-decimal estimate
               read like a timeslip. */}
           <div className="gh-stat">
@@ -5095,13 +5095,13 @@ Fields to extract:
                     ? <span className="gh-stat-sfx gh-gain"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
                     : <span className="gh-stat-sfx">claim</span>}
                 </div>
-                {likelyRange && <div className="gh-stat-sub">likely {likelyRange.text}</div>}
+                {likelyRange && <div className="gh-stat-sub">est {likelyRange.text}</div>}
               </>
             ) : likelyRange ? (
               <div className="gh-stat-row">
                 <span className={`gh-stat-val gh-stat-est${likelyRange.text.length > 7 ? " gh-stat-est-long" : ""}`} aria-hidden="true">{likelyRange.text}</span>
                 <span className="gh-stat-sfx" aria-hidden="true">est</span>
-                <span className="sr-only">Likely 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds. Estimate.</span>
+                <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
               </div>
             ) : (
               <div className="gh-stat-row"><span className="gh-stat-val gh-stat-est">—</span></div>
@@ -5119,7 +5119,7 @@ Fields to extract:
                 <div className="gh-stat-row">
                   <span className="gh-stat-val gh-stat-est" aria-hidden="true">≈{likely.et.toFixed(1)}</span>
                   <span className="gh-stat-sfx" aria-hidden="true">est</span>
-                  <span className="sr-only">Likely quarter mile about {likely.et.toFixed(1)} seconds at about {Math.round(likely.trap)} miles per hour. Estimate.</span>
+                  <span className="sr-only">Estimated quarter mile about {likely.et.toFixed(1)} seconds at about {Math.round(likely.trap)} miles per hour.</span>
                 </div>
                 <div className="gh-stat-sub" aria-hidden="true">≈{Math.round(likely.trap)} mph</div>
               </>
@@ -5690,7 +5690,7 @@ Fields to extract:
             ) : (
               <>
                 <span className="pfx-stat-val pfx-measure pfx-est" aria-hidden="true">{likelyRange.text}</span>
-                <span className="sr-only">Likely 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
+                <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
               </>
             )}
             <span className="pfx-stat-lbl">{best ? "60–130" : "60–130 est"}</span>
@@ -6560,7 +6560,7 @@ Fields to extract:
           than letting the number change silently for screen-reader users. */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {`Estimated ${toWhp(totalHp)} wheel horsepower. `}
-        {likelyRange ? `Likely 60 to 130 between ${likelyRange.lo} and ${likelyRange.hi} seconds.` : ""}
+        {likelyRange ? `Estimated 60 to 130 between ${likelyRange.lo} and ${likelyRange.hi} seconds.` : ""}
       </div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{likeAnnounce}</div>
 

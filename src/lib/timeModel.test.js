@@ -244,3 +244,12 @@ test("single model: no power-to-time maths left in App.jsx", () => {
   assert.ok(!/\*\s*hp\s*\/\s*\(currentModel\.hp\s*\+\s*hp\)/.test(app));
   assert.ok(!/calcSpeeds/.test(app));
 });
+
+test("R8: no user-facing \"likely\" (a 50/50 band is not likely)", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  // Code identifiers (likelyTimes, likelyRange, likely.p50) are fine; text is not.
+  const text = app.split("\n").filter(l => !/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l));
+  const hits = text.filter(l => /[>`"']\s*[Ll]ikely\b|\b[Ll]ikely (60|quarter|range|between|\{|\$\{)/.test(l));
+  assert.deepEqual(hits, []);
+});
