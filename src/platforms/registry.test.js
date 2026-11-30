@@ -237,8 +237,11 @@ test("4.0T: catalog, fitment, tune gains and community stats are byte-for-byte w
   // X-power link (vendor-fixes §E). This equals feat/visual-v4's catalog
   // minus that duplicate, checked at merge (b2db749e401efe66). BUG-055 then
   // renamed the Milltek shorts ("Milltek non-res" / "Milltek res" →
-  // "Milltek no res" / "Milltek w/ res"); nothing else changed.
-  assert.equal(hash(p.catalog), "756196e9f6694a03");
+  // "Milltek no res" / "Milltek w/ res") (756196e9f6694a03), and Theo's ruling
+  // added shorts "AWE AirGate" (awe_cai), "ARM Catless DP" (arm_dp) and
+  // "TGK BOV Kit" (tgk_bov), so the Planner can keep the reason on one line or
+  // wrap without breaking a word; nothing else changed.
+  assert.equal(hash(p.catalog), "e8a6a4028acfd363");
   assert.equal(p.catalog.length, 32);
   assert.equal(p.catalog.reduce((n, s) => n + s.variants.length, 0), 119);
   assert.equal(hash(p.variantFit), "2db62bc94ca9ed0f");
