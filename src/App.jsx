@@ -18,6 +18,7 @@ import {
   getSlotById, getVariantById, calcTotals, usesBlockBase,
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
+import { isUncheckedRun, bestCountableRun } from "./lib/runChecks.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -2673,27 +2674,30 @@ function CustomFeatures({ value, onChange }) {
 // Proof is a visible state, not a footnote. A run backed by attached evidence —
 // a Draggy datalog (splits) or a slip/video — is a LOG; anything else is a CLAIM.
 // The distinction is load-bearing: no datalog, no leaderboard rank.
-function runProof(run) {
+// BUG-033 (Darrell's ruling): a 60-130 time nothing can check is a claim,
+// whatever is attached. Callers pass { unchecked } from lib/runChecks.js.
+function runProof(run, { unchecked = false } = {}) {
   // An attached log file is the strongest evidence; Draggy-derived splits and a
   // slip/video remain evidence too, which is what the shipped runs carry.
   const hasDatalog = !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0);
   const hasSlip    = !!run.videoUrl;
-  const proven     = hasDatalog || hasSlip;
+  const proven     = (hasDatalog || hasSlip) && !unchecked;
   return {
-    proven, hasDatalog, hasSlip,
+    proven, hasDatalog, hasSlip, unchecked,
     label: proven ? "✓ LOG" : "▲ CLAIM",
     // Spelled out because the glyph must never be the only signal.
     words: proven
       ? (hasDatalog ? "Verified by datalog" : "Verified by time slip")
+      : unchecked ? "Claim — we can't check this time for this car yet"
       : "Claimed — no datalog attached",
   };
 }
 
 // The badge is an <a>, never a <span> — it opens the logged run with its date,
 // DA and fuel. A claim renders in --measure at 75% opacity with a dashed border.
-function ProofBadge({ run, onOpen }) {
+function ProofBadge({ run, onOpen, unchecked = false }) {
   if (!run) return null;
-  const p = runProof(run);
+  const p = runProof(run, { unchecked });
   return (
     <a className={`proof-chip proof-link${p.proven ? " proof-log" : " proof-claim"}`}
       href={`#run-${run.id}`}
@@ -3732,7 +3736,7 @@ function getInitials(name) {
 // Bottom-sheet preview of a build's public profile page.
 // Opened by the owner (Profile → "Preview public page →") or community browsers
 // (Board → Builds → tap a card).
-function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose }) {
+function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [] }) {
   const [pubTab, setPubTab] = useState("build");
   const dialogRef = useDialog(onClose);
   const uid = useId();
@@ -3750,7 +3754,8 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose })
     })
     .filter(Boolean);
   const modCount = installedSlots.length;
-  const best60130 = runs.filter(r => r.type === "60-130" && r.time != null).sort((a,b) => a.time - b.time)[0];
+  // BUG-033: an unchecked 60-130 never becomes the page's best run.
+  const best60130 = bestCountableRun(runs, { modelId: profile.car, installedMap, board });
   const bestTime  = best60130 ? `${best60130.time}s` : (bestRun60130 ? `${bestRun60130.time}s` : "—");
   const fuelGuess = (runs.find(r => r.fuel) || {}).fuel || "—";
   const slug = `theproof.build/${handle}/${model.label.toLowerCase().replace(/\s+/g, "-")}`;
@@ -4277,12 +4282,13 @@ export default function TheProof() {
           const installed = b.installed_map || {};
           const modCount = Object.keys(installed).filter(k => installed[k]).length;
           const userRuns = (runsByUser[p.user_id] || []).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-          const best60 = userRuns.filter(r => r.type === "60-130" && r.time != null).sort((a, b) => a.time - b.time)[0];
           const bestTrapRun = userRuns.filter(r => r.trap != null).sort((a, b) => b.trap - a.trap)[0];
           // #4d leads each card with an hp figure. Computed with the same
           // estimator the Garage uses, so a build never shows one number here
           // and another on its own page.
           const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
+          // BUG-033: only a 60-130 something can check counts as their best.
+          const best60 = bestCountableRun(userRuns, { modelId: car.id, installedMap: installed, board: LEADERBOARD });
           const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_4OT_BASE : car.hp;
           return {
             ...p, installed_map: installed, modCount, runs: userRuns,
@@ -4424,6 +4430,9 @@ export default function TheProof() {
   });
   const nextRec = recs[0] || null;
 
+  // BUG-033: the same car, build and board the held check uses.
+  const myCheckCtx = { modelId, installedMap, board: liveLeaderboard, offset: myBandOffset };
+  const myProof = run => runProof(run, { unchecked: isUncheckedRun(run, myCheckCtx) });
   // Leaderboard placement is gated on evidence: only datalog/slip-backed runs
   // can place, and the number of runs that could NOT place is counted so the
   // consequence can be stated rather than the runs quietly disappearing.
@@ -4431,9 +4440,9 @@ export default function TheProof() {
     // "Rank my proven runs" off means the row is withheld from the board; the
     // runs themselves are untouched and still show on Times.
     const sixty = rankMyRuns ? runs.filter(r => r.type === "60-130" && r.time != null) : [];
-    const proven = sixty.filter(r => runProof(r).proven)
+    const proven = sixty.filter(r => myProof(r).proven)
       .sort((a, b) => parseFloat(a.time) - parseFloat(b.time))[0] || null;
-    return { proven, claimCount: sixty.filter(r => !runProof(r).proven).length };
+    return { proven, claimCount: sixty.filter(r => !myProof(r).proven).length };
   })();
   // ── PLAUSIBILITY, THIS BUILD (09) ───────────────────────────────────────
   // A logged run is judged against its own trap speed where it has one, and
@@ -4673,7 +4682,7 @@ export default function TheProof() {
     // "Verified" is the app's own test today (evidence attached, not held).
     // Target 40–60% in range; no PII, only the build's bucket.
     if (r.type === "60-130" && r.time != null && likely && !likely.none
-        && runProof(r).proven && !judgeMyRun(r).held) {
+        && myProof(r).proven && !judgeMyRun(r).held) {
       const actual = Number(r.time);
       track("projection_compared", {
         model_id:   currentModel.id,
@@ -4905,7 +4914,8 @@ Fields to extract:
     conflicts.forEach(c => allIssues.push({type:"conflict", msg:`${canonicalSlotName(slot)} conflicts with ${canonicalSlotName(getSlotById(c))||c}`}));
   });
 
-  const bestRun60130 = runs.filter(r=>r.type==="60-130" && r.time != null).sort((a,b)=>parseFloat(a.time)-parseFloat(b.time))[0];
+  // BUG-033: an unchecked 60-130 is a claim and never the Garage's best run.
+  const bestRun60130 = bestCountableRun(runs, myCheckCtx) || undefined;
   // The verdict on the number the Garage would otherwise headline. A run does
   // not have to be datalogged to be checked — a claim that the model cannot
   // account for is exactly the case #7a exists to surface.
@@ -4955,7 +4965,7 @@ Fields to extract:
   const runCardsJSX = filteredRuns.map(run => {
     const isOpen   = selectedRunId===run.id;
     const hasSplits = run.splits && Object.keys(run.splits).length>0;
-    const proof     = runProof(run);
+    const proof     = myProof(run);
     return (
       <div key={run.id} id={`run-${run.id}`}
         className={`run-card${isOpen?" selected":""}${proof.proven?"":" run-claim"}`}>
@@ -5116,7 +5126,7 @@ Fields to extract:
               <>
                 <div className="gh-stat-row">
                   <span className="gh-stat-val">{bestRun60130.time}</span>
-                  {runProof(bestRun60130).proven
+                  {myProof(bestRun60130).proven
                     ? <span className="gh-stat-sfx gh-gain"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
                     : <span className="gh-stat-sfx">claim</span>}
                 </div>
@@ -5427,7 +5437,7 @@ Fields to extract:
           </div>
         </div>
         <div className="tm-hero-right">
-          <ProofBadge run={bestRun60130}
+          <ProofBadge run={bestRun60130} unchecked={isUncheckedRun(bestRun60130, myCheckCtx)}
             onOpen={id=>{ setActiveTab("times"); setSelectedRunId(id); }} />
           {fieldPercentile != null && (
             <div className="tm-hero-pct">faster than {fieldPercentile}% of field</div>
@@ -5693,7 +5703,7 @@ Fields to extract:
         return s ? { name: canonicalSlotName(s), brand: getVariantById(sid, vid)?.brand || "" } : null;
       })
       .filter(Boolean);
-    const best = runs.filter(r => r.type === "60-130" && r.time != null).sort((a, b) => a.time - b.time)[0];
+    const best = bestCountableRun(runs, myCheckCtx);   // BUG-033: never an unchecked claim
     const fuel = (runs.find(r => r.fuel) || {}).fuel || "—";
     const initials = getInitials(profile.name);
     // Rank is a real placement or nothing — never a placeholder number.
@@ -6666,6 +6676,7 @@ Fields to extract:
           installedMap={installedMap}
           bestRun60130={bestRun60130}
           runs={runs}
+          board={liveLeaderboard}
           onClose={()=>setShowPublicPage(false)}
         />
       )}
@@ -6677,6 +6688,7 @@ Fields to extract:
           installedMap={viewedBuild.installed_map || {}}
           bestRun60130={viewedBuild.bestT60130 != null ? { time: viewedBuild.bestT60130 } : null}
           runs={viewedBuild.runs || []}
+          board={liveLeaderboard}
           onClose={()=>setViewedBuild(null)}
         />
       )}
