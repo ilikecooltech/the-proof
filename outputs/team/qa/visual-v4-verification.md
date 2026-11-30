@@ -457,3 +457,68 @@ New shots:
 - `68-regate-881d787-parts-320`
 - `69-regate-881d787-retired-part-installed-375`
 - `70-regate-881d787-milltek-resonated-375`
+
+
+---
+
+# MERGE GATE: `fix/map-names-reflow` @ `36b7178` (2026-11-30, Sofia)
+
+From `main` @ `6a0f45e`. 5 commits: `3ed299e` (BUG-056 `.bmap-text{flex:1}`), `d8a7b5b` / `c32646a` (BUG-055 plan lines, Milltek shorts), `4ac01e6` (AWE AirGate / ARM Catless DP / TGK BOV Kit shorts), `36b7178` (Theo's ruling: one line first, "kept at end-state", ≤ 359px tighter rows, stacked KEEPS/ORPH marker). Worktree `fix-055-056` is clean at `36b7178`. Tests **125/125**, build OK, lint 6 (baseline).
+
+## Verdict: **FAIL** on two of Theo's added bars (BUG-057). Everything else passes.
+1. **Planner end clearance:** scrolled to the end, the last row touches the bottom nav: **0.0px at 375, −0.4px at 320** (bar ≥ 16px). It already did this on `6a0f45e`. The Garage clears by 54.5 / 55.0px.
+2. **Name column at 320:** the Garage "Cat-back exhaust" installed card is **59.8%** of its card (bar ≥ 60%). If "row" includes the × remove button, every installed row is 49–56%. Theo needs to say which width counts. The Planner is 63–70% on every row.
+
+Fix for (1): ≥ 16px bottom padding on the Planner scroll content. Fix for (2): 1–2px off the card's gap or price width for that row, or Theo's ruling on the denominator. Expect a 10-minute re-gate.
+
+## Method
+- Pinned exports of `36b7178` and `6a0f45e` through the demo stubs (`QA_SNAP`). A preliminary pass on `c32646a` was run while Jun applied Theo's ruling; only the tip is reported.
+- Seeds:
+  - demo build
+  - `seedStale` (retired intake)
+  - R-MR1 A (`milltek_res` → catback)
+  - R-MR1 B (awe_cb + the duplicate)
+  - new `seedMilltekNo.js`: catback `milltek_cb` + catback_full `milltek_nonres`, so both "no res" shorts render
+  - the 17-row seed
+- Headless Chrome at 375 and 320 (DPR 2, mobile), live resizes in both directions, rotation 812 × w.
+- Per row:
+  - sub-line visual lines (per character), clipping, segments past the column, wrap points, hyphen splits, ids
+  - row height
+  - name-column width ÷ card (`.bmap-body`) and ÷ whole row (`.bmap-row`)
+  - price font / align / white-space / line count
+  - any sub-line segment rect overlapping the price's x-range
+- Clearance: scroll every scroller to its end, then last `.bmap-row` bottom vs nav top (and `#demo-badge` top).
+- Node walk of `buildMapSubLines(kind:"plan")` over the whole catalog.
+
+## Results
+| Check | 375 | 320 | Evidence |
+|---|---|---|---|
+| BUG-056 grow-back (no reload) | **PASS**: 375 → 320 → 375 restored exactly (Garage and Planner, all 5 seeds) | **PASS**: 320 → 375 → 320 restored exactly | e.g. Planner "AWE AirGate · kept at end-state" (375) ↔ "AWE · kept at end-state" (320) |
+| Rotation (812 × w and back) | 0 clipped, page height = viewport | same | |
+| No clip / segment past column / mid-word | 0 / 0 / 0 (Garage 18, Planner 12–14, Parts 32 + 32) | 0 / 0 / 0 | all seeds |
+| Wrap only after "·", no hyphen split | 0 bad wraps, 0 hyphen splits | same | "kept at end-state" never splits |
+| Planner wrap count (demo) | 3 of 13 wrap | **5 of 13 wrap** (ARM Catless DP, 034 Motorsport, Motul X-cess, Michelin PS4S, Turbosmart TS1). Jun reported 3 | Shots 73, 74 |
+| Planner keeps name + reason | every row "· kept at end-state" | same | Walk: 357 lists / 527 lines, 0 without a reason, 0 without a name, 0 segments > 34, 0 ids |
+| Price | Plex Mono, `text-align:right`, `nowrap`, one line, right edges aligned (Garage 294 installed / 344 others, Planner 344) | same (243 / 293; 293) | Shot 71 |
+| No sub-line under the price | 0 | 0 | 31 rows × 5 seeds |
+| Name column ≥ 60% at 320 | n/a | Planner 63–70% **PASS**. Garage card 60–72%, **Cat-back 59.8% FAIL** (49–56% incl. ×) | Shots 72, 74 |
+| Rows ≥ 44px | Garage 51–65, Planner 51–65, Parts 48–68 | Parts up to 81 | none under 44 |
+| Bottom clearance (scrolled to end) | Garage **54.5px** PASS. Planner **0.0px FAIL** | Garage **55.0px** PASS. Planner **−0.4px FAIL** | Shots 77–80. `6a0f45e`: Planner 0.3px |
+| DEMO pill | demo harness only (`demo/demo-boot.js`, not in `src/`): over the Planner's last row by 13px. Not gated | same | Shot 81 |
+| Milltek shorts | R-MR1 A "Milltek Resonated · installed"; no-res seed "Milltek Non-Resonated · installed" → "Milltek no res · installed" when narrowed | | Shot 75 |
+| Page text vs `6a0f45e` | Planner 13 lines ("· kept at end-state", new shorts). Garage and Parts 2 lines each ("ARM Catless DP · installed", "TGK BOV Kit · 21% …"). All other views identical | Planner 13 lines | |
+| Regression | Board ranks 05/06/07 + result line, NOT RANKED, About line, R-MR1 A/B, BUG-038/045/047/048 (28 states at 812) | result line breaks only after "·" | |
+| axe / console | 0 / 0 | 0 / 0 | every run |
+
+New shots:
+- `71-gate-36b7178-garage-price-right-375`
+- `72-gate-36b7178-garage-320`
+- `73-gate-36b7178-planner-kept-at-end-state-375`
+- `74-gate-36b7178-planner-stacked-marker-320`
+- `75-gate-36b7178-milltek-non-resonated-375`
+- `76-gate-36b7178-parts-320`
+- `77-gate-clearance-garage-end-375`
+- `78-gate-clearance-garage-end-320`
+- `79-gate-FAIL-planner-last-row-touches-nav-375`
+- `80-gate-FAIL-planner-last-row-touches-nav-320`
+- `81-gate-demo-pill-over-planner-last-row-375-demo-only`

@@ -62,8 +62,9 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-052 | P2 | Layout 375px | Parts sub-lines fit the 34-char budget but still clip at 375 when the row has a tag chip: 10 of 32 rows end in "…", losing the gain or the prerequisite ("TGK 60mm · supports tur…", "44% run this · needs HPF…"); 23 of 32 at 320 | **Fixed** @ `881d787` (Parts and build maps: 0 clipped at 375/320, verified 2026-11-30) |
 | BUG-053 | P2 | Layout 320px | `5b3a5f3`: a sub-line segment wider than the build-map column is now cut off silently (no ellipsis). Garage: the "·" after "AWE Touring Edition" (6px). Planner: "ARM Motorsports Catless R" (38px: "ace DP" lost) | **Fixed** @ `881d787` (verified 2026-11-30: 0 clipped and 0 segments past the column, on every seed, at 375 and 320) |
 | BUG-054 | P3 | Layout 375/320px | `5b3a5f3`: Planner sub-lines still wrap at a hyphen: "survives end-" / "state" (1 row at 375, 4 at 320). `breakAfterDots` only protects spaces; "X-cess", "Slip-On" can split the same way | **Fixed** @ `881d787` (verified 2026-11-30: segments are nowrap; 0 hyphen splits) |
-| BUG-055 | P3 | Copy | `5b3a5f3` Planner map: when name + reason > 34 chars, the reason is dropped for the full name ("ARM Motorsports Catless Race DP", "034 Motorsport", "Turbosmart TS1 Hybrid": 3 of 13 demo rows). A shorter name would keep the reason. The R-MR1 build reads "Milltek res · survives end-state" (catalog `short` "Milltek res" reads like a typo) | Open (Theo/Jun) |
-| BUG-056 | P3 | Layout (resize) | `881d787`: after a live resize the build-map sub-line can stay on a shorter name until reload. The Garage/Planner text column (`.bmap-text`, `flex:0 1 auto`) sizes to its content, so once SubLine picks a short name, the column shrinks and the long name never measures as fitting again | Open (not a gate; fix is `.bmap-text{flex:1}`) |
+| BUG-055 | P3 | Copy | `5b3a5f3` Planner map: when name + reason > 34 chars, the reason is dropped for the full name ("ARM Motorsports Catless Race DP", "034 Motorsport", "Turbosmart TS1 Hybrid": 3 of 13 demo rows). A shorter name would keep the reason. The R-MR1 build reads "Milltek res · survives end-state" (catalog `short` "Milltek res" reads like a typo) | **Fixed on `fix/map-names-reflow` @ `36b7178`** (verified 2026-11-30: reason kept on every Planner line, Milltek shorts "Milltek w/ res" / "Milltek no res"). Not merged: the gate fails on BUG-057 |
+| BUG-056 | P3 | Layout (resize) | `881d787`: after a live resize the build-map sub-line can stay on a shorter name until reload. The Garage/Planner text column (`.bmap-text`, `flex:0 1 auto`) sizes to its content, so once SubLine picks a short name, the column shrinks and the long name never measures as fitting again | **Fixed on `fix/map-names-reflow` @ `36b7178`** (verified 2026-11-30: names grow back 375→320→375 and 320→375→320 on Garage and Planner, every seed). Not merged: the gate fails on BUG-057 |
+| BUG-057 | P2 | Layout (Theo gate) | `36b7178`: (a) Planner scrolled to the end, the last row's bottom touches the bottom nav (0.0px at 375, −0.4px at 320; Theo's bar ≥ 16px; same on `6a0f45e`). (b) At 320 the Garage "Cat-back exhaust" installed card's name column is 59.8% of the card (Theo's bar ≥ 60%); 49–56% for every installed row if the × remove button counts as part of the row | Open (blocks `fix/map-names-reflow`) |
 
 ---
 
@@ -458,3 +459,32 @@ In the Planner, "survives end-state" breaks as "end-" / "state": 1 row at 375 (M
   - BUG-055 (P3, Planner reason dropped for a long name; "Milltek res")
   - BUG-056 (P3, sticky short name after widening)
   - Info: for single-option slots with no run %, the last Parts candidate is an empty string. It's never reached at ≥ 320 ("034 Motorsport" fits), but a narrower column would show a blank sub-line rather than a broken word.
+
+### BUG-057 · P2 · Planner end clearance and one Garage name column miss Theo's bars (`fix/map-names-reflow` @ `36b7178`)
+**(a) Planner bottom clearance.**
+- **Steps:** Garage → Your goal (Planner). Scroll the Planner to its end at 375 and at 320.
+- **Actual:** the last row ("TCU / ZF8 tune") ends at y = 737.0 (375) / 737.4 (320), and the nav starts at 737.0. That's **0.0px / −0.4px** of clearance, so the card's bottom border sits on the nav's top edge. Shots 79, 80. The same on `6a0f45e` (0.3px), so it predates this branch, but Theo made it a gate item.
+- **Garage** for comparison: 54.5px / 55.0px. Shots 77, 78.
+- **Expected:** ≥ 16px clearance to the nav.
+- **Fix:** bottom padding ≥ 16px on the Planner's scroll content (`.garage-area` in the planner view).
+- **DEMO pill:** `#demo-badge` comes from `demo/demo-boot.js` only, not from `src/`, so it doesn't exist in production. In the demo harness it sits at y 724–744, over the Planner's last row (−13px; shot 81). Recorded, not gated.
+
+**(b) Name column at 320.**
+- **Steps:** measure `.bmap-text` width ÷ the row's width, Garage at 320.
+- **Actual:** with the card (`.bmap-body`) as the row, 17 of 18 rows are 60–72%, but **Cat-back exhaust is 59.8%** (its "$1,749" price is the widest). With the whole `.bmap-row` including the separate 44px × remove button, all 7 installed rows are **49–56%**. The Planner is 63–70% on every row at 320.
+- **Jun's 61.7%** matches neither the minimum nor these denominators. Theo should confirm which width "the row" means. If it's the card, a 1–2px tighter gap or price width fixes it. If it includes ×, the installed rows need a different layout.
+- **Shots:** 72 (Garage 320), 74 (Planner 320).
+
+## Merge gate: `fix/map-names-reflow` @ `36b7178` (2026-11-30, Sofia) · **FAIL** (BUG-057 a and b only)
+- **BUG-056: PASS.** Garage and Planner names grow back on 375 → 320 → 375 and 320 → 375 → 320 without a reload, on every seed (demo, stale, R-MR1 A/B, Milltek no-res). Rotation 375×812 → 812×375 → back: 0 clipped. Prices are right-aligned (`text-align:right`), IBM Plex Mono, `nowrap`, one line; no sub-line runs under a price (0 overlaps in 18 Garage + 13 Planner rows × 5 seeds × 2 widths).
+- **BUG-055: PASS.** My walk of every Planner candidate (357 lists, 527 lines) found every line with its name and its reason, 0 segments over 34, 0 ids. On screen:
+  - every Planner row ends "· kept at end-state"
+  - wrapped rows: 3/13 at 375, 5/13 at 320 on the demo build. Jun reported 10/13 one-line at 320 (3 wrapped); I measure 8/13 (5 wrapped: ARM Catless DP, 034 Motorsport, Motul X-cess, Michelin PS4S, Turbosmart TS1)
+  - wraps only after "·": 0 hyphen splits, 0 clipped, 0 segments past the column, 0 mid-word breaks
+  - Milltek: "Milltek Resonated · installed" (R-MR1 A), and "Milltek no res · installed" when narrowed, "Milltek Non-Resonated" when wide (the no-res seed)
+- **Rows ≥ 44px:** every map and Parts row is ≥ 44px (Garage 51–65, Planner 51–65, Parts 48–81). None under 44.
+- **Page text vs `6a0f45e`:**
+  - Planner: 13 lines (375 and 320), all "· kept at end-state", with the new shorts
+  - Garage and Parts: 2 lines each ("ARM Catless DP · installed", "TGK BOV Kit · 21% …")
+  - Everything else identical: Times, board, Builds, Profile (About line), Setup
+- **Regression: PASS.** Board ranks and the result line (one line at 375, break after "·" at 320), NOT RANKED, R-MR1 A/B ("about the same as your Resonated"), BUG-038/045/047, BUG-048 (28 states at 812). axe 0, 0 console errors. Tests **125/125**, build OK, lint 6 (baseline).
