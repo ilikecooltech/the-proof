@@ -789,7 +789,7 @@ function ProgressionBar({
   hp, wishlistHp = 0, ceiling = CEILINGS.daily, goalHp = null,
   // The readout carries its unit: every number on this bar is wheel hp.
   nowLabel = "WHP", wishLabel = "PLANNED", ariaLabel,
-  // #4b hatches in --verify and labels the delta, not the absolute: the bar is
+  // #4b labels the delta, not the absolute (the hatch is --model, v4 §9.4): the bar is
   // showing what ONE part unlocks, which is a gain, not a plan.
   wishGain = false, ceilingLabel = null, hideTopEnd = false,
 }) {
@@ -1025,7 +1025,7 @@ button.hdr-slug{cursor:pointer}
    Bracket marker in mono, not a filled orb; every row ends in a price. */
 .slot-mark{font-family:var(--font-mono);font-size:11.5px;font-weight:400;flex:none;color:var(--text-3)}
 .slot-mark-inst{color:var(--text-hi)}
-.slot-mark-wish{color:var(--relevant)}
+.slot-mark-wish{color:var(--model)}
 .slot-mark-warn{color:var(--caution)}
 .slot-mark-conflict{color:var(--danger)}
 .slot-price{font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);flex:none;white-space:nowrap}
@@ -1087,8 +1087,8 @@ button.hdr-slug{cursor:pointer}
 /* Blue: a fact about relevance to your car, not an action. Held at the 10px
    floor rather than the mockup's 8.5px (06-accessibility.md). */
 .vc-rec-chip{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  text-transform:uppercase;color:var(--relevant);border:1px solid var(--relevant-bd);
-  border-radius:var(--r-chip);padding:2px 5px;flex:none;font-size:8.5px}
+  text-transform:uppercase;color:var(--text-2);border:1px solid var(--line);
+  border-radius:var(--r-chip);padding:2px 5px;flex:none}
 .vc-rec-curated{color:var(--text-2);border-color:var(--line-dashed)}
 .vc-actions{display:flex;align-items:center;gap:7px;margin-top:11px}
 .vc-rating{font-family:var(--font-mono);font-size:11px;color:var(--text-3);white-space:nowrap}
@@ -1100,14 +1100,14 @@ button.hdr-slug{cursor:pointer}
 .vc-like-n{margin-left:2px;padding-left:6px;border-left:1px solid currentColor;opacity:.85;font-size:10px;letter-spacing:.04em}
 
 /* ── RECOMMENDED FOR YOUR BUILD ── */
-.rfy{border:1px solid rgba(68,153,255,.3);background:linear-gradient(180deg,rgba(68,153,255,.09),rgba(68,153,255,.03));border-radius:8px;padding:10px;margin-bottom:8px}
+.rfy{border:1px solid var(--line-strong);background:var(--surface-raised);border-radius:8px;padding:10px;margin-bottom:8px}
 .rfy-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-.rfy-badge{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);font-weight:700}
+.rfy-badge{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);font-weight:700}
 .rfy-ctx{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
 .rfy-pick{font-family:var(--font-ui);font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:#fff;display:flex;align-items:baseline;gap:8px}
 .rfy-price{font-family:var(--font-mono);font-size:12px;color:var(--readout);font-weight:700}
 .rfy-why{font-size:11px;color:var(--text);line-height:1.5;font-weight:300;margin-top:3px}
-.rfy-alts{margin-top:8px;padding-top:7px;border-top:1px solid rgba(68,153,255,.18);display:flex;flex-direction:column;gap:5px}
+.rfy-alts{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
 .rfy-alt{font-size:10px;line-height:1.45}
 .rfy-alt-name{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-right:6px}
 .rfy-alt-why{color:var(--dim);font-weight:300}
@@ -1165,7 +1165,7 @@ button.hdr-slug{cursor:pointer}
 .g-track{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
 .g-fill{height:100%;border-radius:2px;transition:width .4s cubic-bezier(.4,0,.2,1)}
 .ghp{background:var(--fill-neutral)}
-.gtq{background:linear-gradient(90deg,#0080ff,#00e4ff)}
+.gtq{background:var(--fill-neutral)}
 .gcost{background:var(--fill-neutral)}
 .speed-row{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:6px}
 .speed-box{flex:1;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:2px}
@@ -1196,7 +1196,7 @@ button.hdr-slug{cursor:pointer}
 /* ── LEADERBOARD ── */
 .lb-area{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
 .lb-time{text-align:right;flex-shrink:0}
-.lc-tuner{background:rgba(68,153,255,.1);color:var(--blue);border-color:rgba(68,153,255,.25)}
+.lc-tuner{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
 .lc-turbo{background:rgba(200,200,220,.07);color:var(--text-2);border-color:var(--line-dashed)}
 .lc-fuel{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
 .lc-mani{background:rgba(180,120,255,.08);color:#c080ff;border-color:rgba(180,120,255,.2)}
@@ -1288,7 +1288,7 @@ button.hdr-slug{cursor:pointer}
   background:var(--action);color:var(--on-action);font-family:var(--font-ui);font-weight:700;
   font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
 .g-tertiary{width:100%;min-height:44px;margin-top:4px;border:none;background:transparent;
-  color:var(--relevant);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
+  color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
   text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 
 /* Section headings are Mono 10/600 .16em --text-3 with an optional counter on
@@ -1302,7 +1302,7 @@ button.hdr-slug{cursor:pointer}
 .section-title button:active{color:#fff;border-color:var(--action)}
 .mod-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;margin-bottom:5px;background:rgba(255,255,255,.02);border:1px solid transparent}
 .mod-row.installed{border-color:var(--line-strong);background:var(--surface)}
-.mod-row.wishlist{border-color:rgba(68,153,255,.15);background:rgba(68,153,255,.03)}
+.mod-row.wishlist{border-color:var(--model-bd);background:var(--surface)}
 .mo-inst{background:var(--surface-raised);color:var(--text-hi)}
 .mod-name{flex:1;min-width:0}
 .mod-n{font-family:var(--font-ui);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#fff;line-height:1.2}
@@ -1314,10 +1314,10 @@ button.hdr-slug{cursor:pointer}
 .bt-card{flex:1;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;position:relative;overflow:hidden}
 .bt-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
 .bt-card.speed-card::before{background:var(--fill-neutral)}
-.bt-card.strip-card::before{background:linear-gradient(90deg,var(--blue),#00e4ff)}
+.bt-card.strip-card::before{background:var(--fill-neutral)}
 .bt-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .bt-val{font-family:var(--font-ui);font-weight:700;font-size:28px;color:var(--readout);line-height:1}
-.bt-val.blue{color:var(--blue)}
+.bt-val.blue{color:var(--readout)}
 .bt-unit{font-size:13px;font-weight:400;color:var(--muted);margin-left:1px}
 .bt-sub{font-size:10px;color:var(--muted);margin-top:3px;font-family:var(--font-mono)}
 .add-run-btn{width:100%;padding:12px;border:1px dashed var(--border);background:transparent;color:var(--muted);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;border-radius:8px;cursor:pointer;transition:all .15s;margin-bottom:10px}
@@ -1375,14 +1375,14 @@ button.hdr-slug{cursor:pointer}
 .tc-grid{stroke:rgba(255,255,255,.06);stroke-width:1}
 .tc-axis-lbl{fill:var(--dim);font-family:var(--font-mono);font-size:10px}
 .tc-ref-line{stroke:var(--text-3);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.tc-real-dot{fill:var(--blue);stroke:#0a0a0c;stroke-width:1}
+.tc-real-dot{fill:var(--text-hi);stroke:#0a0a0c;stroke-width:1}
 .tc-you-dot{fill:var(--model);stroke:#0a0a0c;stroke-width:1.5}
 .tc-you-line{stroke:var(--model);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
 .tc-legend{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
 .tc-legend-item{display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .tc-legend-item i{width:12px;height:3px;border-radius:2px;display:inline-block;flex-shrink:0}
 .tc-sw-ref{background:var(--text-3)}
-.tc-sw-real{background:var(--blue);width:8px;height:8px;border-radius:50%}
+.tc-sw-real{background:var(--text-hi);width:8px;height:8px;border-radius:50%}
 .tc-sw-you{background:var(--model);width:8px;height:8px;border-radius:50%}
 .tc-stat{margin-top:10px;padding:8px 10px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px;font-size:11px;color:var(--text);line-height:1.5}
 .tc-stat strong{color:var(--text-hi)}
@@ -1517,7 +1517,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .mtbtn.active.wish{background:var(--action-bg);color:var(--action)}
 .mtbtn-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
 .dot-inst{background:var(--text-hi)}
-.dot-wish{background:var(--blue)}
+.dot-wish{background:var(--model)}
 /* ── BOARD TOGGLE (Times ↔ Builds) ── */
 .board-toggle{display:flex;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:10px;flex-shrink:0}
 /* ── MODEL FILTER BAR ── */
@@ -1614,14 +1614,13 @@ details[open] .tc-table-toggle::before{content:'▾ '}
    right edge. Pin it instead. */
 .pbar-ceiling-lbl-end{transform:none}
 .pbar-track{position:relative;height:8px;border-radius:2px;background:var(--track);overflow:hidden}
-.pbar-fill{position:absolute;top:0;left:0;height:100%;border-radius:2px;background:var(--fill-neutral);
+.pbar-fill{position:absolute;top:0;left:0;height:100%;border-radius:2px;background:var(--model);
   transition:width .25s ease}
 /* The hatch is drawn from 0 to the projected total and sits UNDER the solid
    fill, so the two can never disagree about where "now" ends. */
 .pbar-ceiling-lg .pbar-ceiling-lbl{font-size:11.5px}
 .pbar-wish{position:absolute;top:0;left:0;height:100%;border-radius:2px;transition:width .25s ease;
-  background:repeating-linear-gradient(115deg,rgba(200,200,220,.5) 0 4px,rgba(200,200,220,.14) 4px 8px)}
-.pbar-wish-gain{background:repeating-linear-gradient(45deg,rgba(92,200,255,.6) 0 2px,transparent 2px 5px)}
+  background:repeating-linear-gradient(45deg,rgba(92,200,255,.5) 0 2px,transparent 2px 5px)}
 .pbar-tick{position:absolute;top:0;width:2px;height:100%;background:var(--text-hi);transition:left .25s ease}
 .pbar-tick-goal{background:var(--text-hi)}
 .pbar-labels{position:relative;height:13px;margin-top:3px}
@@ -1631,7 +1630,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   letter-spacing:.04em}
 .pbar-now{transform:translateX(-100%);color:var(--text-hi);font-weight:600}
 .pbar-now-left{transform:none}
-.pbar-wish-lbl{padding-left:5px;color:var(--text-3)}
+.pbar-wish-lbl{padding-left:5px;color:var(--model)}
 /* #4b labels the delta in --verify, tight to the hatch. */
 .pbar-wish-lbl-gain{padding-left:3px;color:var(--model)}
 .pbar-goal-lbl{transform:translateX(-50%);color:var(--text-hi);font-weight:600}
@@ -1660,7 +1659,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .act-card-reason{font-size:13.5px;line-height:1.5;color:var(--text-2);text-wrap:pretty;
   border-left:2px solid var(--line-dashed);padding-left:11px;margin-top:9px}
 /* Blue = a fact about relevance to your car, not an action. */
-.act-card-proof{color:var(--relevant);font-weight:600}
+.act-card-proof{color:var(--text-hi);font-weight:600}
 .act-card-meta{margin:10px 0 0;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;color:var(--text-3)}
 .act-card-actions{display:flex;gap:8px;margin-top:12px}
 .act-alt{min-height:46px;padding:0 13px;border:1px solid var(--line-dashed);border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
@@ -1676,7 +1675,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .act-step-now .act-mark{color:var(--action)}
 .act-gain{flex:none;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
 .act-step-now .act-gain{color:var(--model)}
-.act-browse{width:100%;min-height:44px;margin-top:10px;background:transparent;border:0;color:var(--relevant);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.act-browse{width:100%;min-height:44px;margin-top:10px;background:transparent;border:0;color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .act-when{font-family:var(--font-ui);font-weight:400;font-size:14px;letter-spacing:normal;
   color:var(--text-3)}
 .act-what{flex:1;min-width:0;font-family:var(--font-ui);font-weight:600;font-size:14px;color:var(--text-body);line-height:normal}
@@ -1696,9 +1695,9 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   border:1px solid var(--line-dashed);border-radius:var(--r-row);color:var(--text-2);
   font-family:var(--font-mono);font-size:11.5px;cursor:pointer}
 .plan-donor{display:flex;align-items:center;gap:7px;margin-top:9px;padding:7px 9px;
-  background:var(--relevant-bg);border:1px solid var(--relevant-bd);border-radius:5px}
+  background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:5px}
 .plan-donor-tag{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--relevant)}
+  color:var(--text-2)}
 .plan-donor-txt{font-size:12px;color:var(--text-2);line-height:1.45}
 .plan-goals{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 /* Red is ONLY money wasted at the goal — it is not an error color. */
@@ -1744,7 +1743,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   white-space:nowrap}
 .setup-bar{margin-top:9px}
 .setup-track{position:relative;height:8px;border-radius:2px;background:var(--track);overflow:hidden}
-.setup-fill{height:100%;background:var(--fill-neutral);transition:width .25s ease}
+.setup-fill{height:100%;background:var(--model);transition:width .25s ease}
 .setup-tick{position:absolute;top:0;bottom:0;width:2px;background:var(--text-hi);transition:left .25s ease}
 .setup-bar-lbls{position:relative;height:13px;margin-top:3px;font-family:var(--font-mono);
   font-size:10px;letter-spacing:.04em}
@@ -1850,7 +1849,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-tag{font-family:var(--font-mono);font-size:9px;font-weight:600;letter-spacing:.08em;
   color:var(--text-3);border:1px solid var(--line-dashed);border-radius:var(--r-chip);
   padding:2px 6px;flex:none;white-space:nowrap}
-.cmt-tag-rel{color:var(--relevant);border-color:var(--relevant-bd)}
+.cmt-tag-rel{color:var(--text-2);border-color:var(--line-strong)}
 .cmt-stats{display:flex;align-items:baseline;gap:16px;margin-top:9px}
 .cmt-stat{font-family:var(--font-ui);font-weight:700;font-size:24px;line-height:1;color:var(--text-hi);
   font-variant-numeric:tabular-nums}
@@ -1901,11 +1900,12 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .fb-cap{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.04em;color:var(--text-3);margin-top:1px;line-height:normal}
 
 /* ── HAS YOUR NEXT PART (#4d) ──
-   Leads the card, above the numbers. Blue: a fact about relevance. */
+   Leads the card, above the numbers. A label about relevance, so neutral (v4:
+   blue is only for numbers computed for your car). */
 .cmt-next{display:flex;align-items:center;gap:7px;margin:9px 0 0;padding:7px 9px;
-  border:1px solid var(--relevant-bd);background:var(--relevant-bg);border-radius:5px}
-.cmt-next-tag{font-family:var(--font-mono);font-size:9.5px;font-weight:600;letter-spacing:.1em;
-  color:var(--relevant);flex:none}
+  border:1px solid var(--line-strong);background:var(--surface-raised);border-radius:5px}
+.cmt-next-tag{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
+  color:var(--text-2);flex:none}
 .cmt-next-txt{flex:1;min-width:0;font-family:var(--font-ui);font-weight:600;font-size:13px;line-height:normal;
   color:var(--text-hi);overflow:hidden;text-overflow:ellipsis}
 
@@ -2124,7 +2124,7 @@ ul.bmap-plan{gap:5px}
 .sp-mark-open{color:var(--text-3)}
 .sp-mark-inst{color:var(--text-hi)}
 .sp-mark-next{color:var(--action)}
-.sp-mark-enabler{color:var(--relevant)}
+.sp-mark-enabler{color:var(--text-2)}
 .sp-body{flex:1;min-width:0}
 .sp-name{display:block;font-family:var(--font-ui);font-weight:600;font-size:14px;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2139,7 +2139,7 @@ ul.bmap-plan{gap:5px}
 .sp-gain-none{color:var(--text-3)}
 /* ENABLER, never "+0" — "+0" reads as worthless on a row that unlocks a tier. */
 .sp-enabler-lbl{display:block;font-family:var(--font-mono);font-size:10px;font-weight:600;
-  color:var(--relevant);line-height:1.2}
+  color:var(--text-2);line-height:1.2}
 .sp-price{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:2px}
 .sp-price-only{font-family:var(--font-mono);font-size:10px;color:var(--text-3);flex:none}
 /* ── SLOT EXPANDED (#8b) ── */
@@ -2148,7 +2148,7 @@ ul.bmap-plan{gap:5px}
 .vcard.vrec{border-color:var(--line-strong);background:var(--surface-raised)}
 .vc-fyb-row{display:flex;align-items:center;gap:7px;margin-bottom:8px}
 .vc-fyb{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  text-transform:uppercase;color:var(--relevant);border:1px solid var(--relevant-bd);
+  text-transform:uppercase;color:var(--text-2);border:1px solid var(--line);
   border-radius:var(--r-chip);padding:2px 6px;flex:none}
 .vc-fyb-ev{flex:1;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
 .vc-reason{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-hi);
@@ -3852,7 +3852,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
             <div className="pub-stat-lbl">Mods</div>
           </div>
           <div className="pub-stat-cell">
-            <div className="pub-stat-val" style={{color:"var(--blue)"}}>{fuelGuess}</div>
+            <div className="pub-stat-val">{fuelGuess}</div>
             <div className="pub-stat-lbl">Fuel</div>
           </div>
         </div>
@@ -5897,7 +5897,7 @@ Fields to extract:
             <div className="sc-stat-lbl">Mods</div>
           </div>
           <div className="sc-stat">
-            <div className="sc-stat-val" style={{color:"var(--blue)"}}>{fuel}</div>
+            <div className="sc-stat-val">{fuel}</div>
             <div className="sc-stat-lbl">Fuel</div>
           </div>
         </div>
