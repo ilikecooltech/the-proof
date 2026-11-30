@@ -1840,7 +1840,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-list{display:flex;flex-direction:column;gap:7px;padding:11px 18px 0}
 .cmt-empty{padding:11px 18px;font-size:12px;color:var(--text-3)}
 
-.cmt-card{width:100%;text-align:left;display:block;padding:10px 14px;border:1px solid var(--line);
+.cmt-card{position:relative;width:100%;text-align:left;display:block;padding:10px 14px;border:1px solid var(--line);
   border-radius:var(--r-card);background:var(--surface);cursor:pointer;font-family:inherit;
   transition:border-color .15s}
 /* The card carrying the relevance row is raised, per #4d. */
@@ -1997,7 +1997,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .bmap{display:flex;flex-direction:column;gap:6px;list-style:none;margin:0;padding:0}
 .bmap-dense{gap:5px}
 ul.bmap-plan{gap:5px}
-.bmap-row{display:flex;align-items:stretch;gap:6px}
+.bmap-row{display:flex;align-items:stretch;gap:6px;position:relative}
 /* Every row ends in a price (#4a/#4f). Orphaned money reads red — that is the
    one place --danger is allowed to appear. */
 .bmap-price{font-family:var(--font-mono);font-size:11px;color:var(--text-3);flex:none;white-space:nowrap}
@@ -2041,6 +2041,12 @@ ul.bmap-plan{gap:5px}
 /* Visually hidden, still announced. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
   clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* BUG-048: an absolutely positioned sr-only span with no positioned ancestor
+   is laid out against the page and stretched the document (Builds 2768px,
+   Garage 1508px), so the window scrolled and dragged the tab bar up. Every
+   tab's scroll area is its containing block, so nothing can escape it. */
+.garage-area,.parts-area,.times-area,.lb-area,.profile-area,.build-inner,
+.setup-area,.sp-scroll,.sheet-body{position:relative}
 
 /* Fuel hardware on a stock tune contributes zero to the estimate, so the row
    reads as inert rather than as an available gain. Text stays at the --text-3
