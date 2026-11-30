@@ -942,6 +942,12 @@ const CSS = `
    hairlines become control-weight. */
 @media (prefers-contrast: more){
   :root{--text-3:#B4B4CC;--line:var(--line-control)}
+  .proof-chip,.lb-log,.lb-review,.cmt-proven{border-width:1.5px}
+}
+/* Forced colours: chips keep a border in CanvasText; the SVG glyphs are
+   currentColor, so the word and the glyph carry the meaning. */
+@media (forced-colors: active){
+  .proof-chip,.lb-log,.lb-review,.cmt-proven{border:1px solid CanvasText}
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overscroll-behavior:none}
