@@ -88,14 +88,14 @@ test("App shows quarter-mile/0-60 runs only as claims: no ET best, no trap best,
   assert.ok(/<TuneComparison runs=\{runs\.filter\(r => !isUncheckedRun\(r, myCheckCtx\)\)\}/.test(app));
   assert.ok(/bestTrapRun = userRuns\s*\n?\s*\.filter\(r => r\.trap != null && !isUncheckedRun/.test(app));
   // The run-detail chart still names an unproven run a claim (BUG-045 added "held").
-  assert.ok(/<TrapChart leaderboard=\{liveLeaderboard\} bestRun60130=\{run\}\s*\n\s*kind=\{held \? "held" : !proof\.proven \? "claim" :/.test(app));
+  assert.ok(/<TrapChart leaderboard=\{boardRows\} bestRun60130=\{run\}\s*\n\s*kind=\{held \? "held" : !proof\.proven \? "claim" :/.test(app));
 });
 
 test("BUG-045: the trap chart only calls the verified best \"Your best\"", () => {
   const here = dirname(fileURLToPath(import.meta.url));
   const app = readFileSync(join(here, "../App.jsx"), "utf8");
   // The Trap chart tab plots the verified best (nothing when there is none).
-  assert.ok(/<TrapChart leaderboard=\{liveLeaderboard\} bestRun60130=\{verifiedBest\} \/>/.test(app));
+  assert.ok(/<TrapChart leaderboard=\{boardRows\} bestRun60130=\{verifiedBest\} \/>/.test(app));
   assert.ok(!/bestRun60130=\{bestRun60130/.test(app), "no chart is fed the held-inclusive best");
   // An opened run is "best" only when it IS the verified best; held runs say held.
   assert.ok(/: verifiedBest && run\.id === verifiedBest\.id \? "best" : "run"\} \/>/.test(app));
@@ -179,4 +179,33 @@ test("BUG-038: the Times hero, Profile, share card and public page headline the 
   assert.ok(/const best = verifiedBest;/.test(app), "Profile and share card");
   assert.ok(/bestRun60130=\{verifiedBest\}/.test(app), "own public page");
   assert.ok(/myBoardRuns\.proven && !myRunVerdict\.held\s*\n\s*\? liveLeaderboard/.test(app), "no Profile rank for a held run");
+});
+
+test("BUG-022: Builds leaderboard cards and trap tooltips use the board's derived rank, never the stored one", () => {
+  // The board's own judge and rankBoard over the whole (unfiltered) board.
+  const offset = trapOffset(board, timeForTrap).offset;
+  const all = rankBoard(board, r => judgeTime({ t60130: r.t60130, mph: r.mph, offset, timeForTrap }));
+  const byDriver = Object.fromEntries(all.all.map(j => [j.row.driver, j]));
+  // Skip Hickey (stored rank 5) is held: no rank, held treatment.
+  assert.equal(byDriver["Skip Hickey"].row.rank, 5, "fixture: the stored column says #5");
+  assert.equal(byDriver["Skip Hickey"].held, true);
+  assert.equal(byDriver["Skip Hickey"].rank, null);
+  // Stored 4.33 = #3 here and the derived order agrees with the times; every
+  // car after the held row moves up one (stored Emm #6 → derived #5).
+  assert.equal(byDriver["Adam Emm"].row.rank, 6);
+  assert.equal(byDriver["Adam Emm"].rank, 5);
+  const times = all.ranked.map(j => j.row.t60130);
+  assert.deepEqual(times, [...times].sort((a, b) => a - b));
+
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  // One board for every surface outside Times: same rankBoard, same judge.
+  assert.ok(/const boardAll = rankBoard\(liveLeaderboard, judgeBoardRow\);/.test(app));
+  assert.ok(/const lbAsBuilds = boardAll\.all\.filter\(/.test(app));
+  assert.ok(/lbAsBuilds\.map\(\(\{ row: r, rank, held, verdict \}\)/.test(app));
+  // No rendered surface reads the stored column.
+  assert.ok(!/\{r\.rank\}|#\$\{d\.rank\} \$\{d\.driver\}/.test(app), "stored rank rendered");
+  // Held → ▲ HELD, no ✓ PROVEN; unchecked sheet rows never ✓ PROVEN.
+  const cards = app.slice(app.indexOf("const lbAsBuilds"), app.indexOf("More builds"));
+  assert.ok(/held \? \([\s\S]*?▲ HELD[\s\S]*?\) : verdict\.checked \? \([\s\S]*?✓ PROVEN[\s\S]*?\) : \([\s\S]*?SHEET · UNCHECKED/.test(cards));
 });

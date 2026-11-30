@@ -2500,7 +2500,7 @@ function TrapChart({ leaderboard, bestRun60130, kind = "best" }) {
         )}
         {real.map((d, i) => (
           <circle key={i} cx={d.x} cy={d.y} r="3.4" className="tc-real-dot">
-            <title>{`#${d.rank} ${d.driver}: ${d.t60130}s → ${d.mph} mph (ref ${d.ref})`}</title>
+            <title>{`${d.held ? "HELD " : d.rank != null ? `#${d.rank} ` : ""}${d.driver}: ${d.t60130}s → ${d.mph} mph (ref ${d.ref})`}</title>
           </circle>
         ))}
       </svg>
@@ -5053,6 +5053,23 @@ Fields to extract:
     </div>
   ) : null;
 
+  // ── RANK IS DERIVED, NEVER STORED (09) ───────────────────────────────────
+  // The shipped board placed 4.33 above 4.10 because it rendered whatever the
+  // `rank` column said. Rank is now an ascending sort over VERIFIED rows and
+  // nothing else, so the displayed order cannot disagree with the displayed
+  // times. The band self-calibrates off the whole population, not the filtered
+  // slice, so switching class filters never changes who is held.
+  const lbCalibration = trapOffset(liveLeaderboard, timeForTrap);
+  const judgeBoardRow = r => judgeTime({
+    t60130: r.t60130, mph: r.mph, offset: lbCalibration.offset, timeForTrap,
+  });
+  // BUG-022: the whole board, unfiltered, ranked by the same rankBoard and
+  // judge as Times → Leaderboard on "All". Every surface outside the board that
+  // shows a sheet row's rank or proof (Builds cards, trap-chart tooltips) reads
+  // it from here, never from the stored `rank` column.
+  const boardAll = rankBoard(liveLeaderboard, judgeBoardRow);
+  const boardRows = boardAll.all.map(j => ({ ...j.row, rank: j.rank, held: j.held }));
+
   const runCardsJSX = filteredRuns.map(run => {
     const isOpen   = selectedRunId===run.id;
     const hasSplits = run.splits && Object.keys(run.splits).length>0;
@@ -5125,7 +5142,7 @@ Fields to extract:
           <div className="run-detail" id={`run-detail-${run.id}`}>
             {/* #4c: "TRAP CHART IN DETAIL VIEW" — it is no longer a top-level
                 toggle on Times, it lives here, against the run you opened. */}
-            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run}
+            <TrapChart leaderboard={boardRows} bestRun60130={run}
               kind={held ? "held" : !proof.proven ? "claim" : verifiedBest && run.id === verifiedBest.id ? "best" : "run"} />
             <div className="run-detail-grid">
               {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{surfaceLabel(run.surface)}</span></div>}
@@ -5519,7 +5536,7 @@ Fields to extract:
 
       {timesView === "board" ? renderLeaderboard() : timesView === "trap" ? (
         <div className="tm-body">
-          <TrapChart leaderboard={liveLeaderboard} bestRun60130={verifiedBest} />
+          <TrapChart leaderboard={boardRows} bestRun60130={verifiedBest} />
         </div>
       ) : (
       <>
@@ -6187,16 +6204,6 @@ Fields to extract:
     ? liveLeaderboard
     : liveLeaderboard.filter(r => lbClassOf(r) === lbClass);
 
-  // ── RANK IS DERIVED, NEVER STORED (09) ───────────────────────────────────
-  // The shipped board placed 4.33 above 4.10 because it rendered whatever the
-  // `rank` column said. Rank is now an ascending sort over VERIFIED rows and
-  // nothing else, so the displayed order cannot disagree with the displayed
-  // times. The band self-calibrates off the whole population, not the filtered
-  // slice, so switching class filters never changes who is held.
-  const lbCalibration = trapOffset(liveLeaderboard, timeForTrap);
-  const judgeBoardRow = r => judgeTime({
-    t60130: r.t60130, mph: r.mph, offset: lbCalibration.offset, timeForTrap,
-  });
   const board = rankBoard(lbPool, judgeBoardRow);
   const LB_TOP = 3;
   const lbShown  = board.ranked.slice(0, LB_TOP);
@@ -6387,7 +6394,8 @@ Fields to extract:
   // nobody has published a build yet it draws the SAME population the board
   // does rather than dead-ending.
   const publishedDrivers = new Set(filteredCommunity.map(b => (b.name || "").toLowerCase()));
-  const lbAsBuilds = liveLeaderboard.filter(r => !publishedDrivers.has((r.driver || "").toLowerCase()));
+  // BUG-022: board order and board verdicts (boardAll), not the stored rank.
+  const lbAsBuilds = boardAll.all.filter(j => !publishedDrivers.has((j.row.driver || "").toLowerCase()));
   function renderBuilds() { return (
     <div className="lb-area">
       <div className="cmt-filters">
@@ -6448,7 +6456,7 @@ Fields to extract:
         {lbAsBuilds.length > 0 && (
           <>
             <h2 className="cmt-sect">From the leaderboard · {lbAsBuilds.length}</h2>
-            {lbAsBuilds.map(r => (
+            {lbAsBuilds.map(({ row: r, rank, held, verdict }) => (
               /* Keyed on the driver, not the rank: a quarter-mile-only car has
                  no rank, and `lb-null` would collide across all of them. */
               <button type="button" key={`lb-${r.driver}`} className="cmt-card"
@@ -6467,8 +6475,18 @@ Fields to extract:
                   {r.t60130 != null ? (
                     <>
                       <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
-                      <span className="cmt-proven"><GlyphText text="✓ PROVEN" /></span>
-                      {r.rank != null && <span className="cmt-mods">#{r.rank} on the board</span>}
+                      {held ? (
+                        <span className="proof-chip proof-held">
+                          <span aria-hidden="true"><GlyphText text="▲ HELD" /></span>
+                          <span className="sr-only">Held, not ranked: outside the verified band</span>
+                        </span>
+                      ) : verdict.checked ? (
+                        <span className="cmt-proven"><GlyphText text="✓ PROVEN" /></span>
+                      ) : (
+                        /* v4 §9.1: a sheet row nothing can check. */
+                        <span className="proof-chip proof-claim">SHEET · UNCHECKED</span>
+                      )}
+                      {rank != null && <span className="cmt-mods">#{rank} on the board</span>}
                     </>
                   ) : (
                     <>
