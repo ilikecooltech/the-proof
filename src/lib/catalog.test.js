@@ -1,11 +1,12 @@
 // node --test — catalog data that must agree with the board.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { LEADERBOARD } from "./boardData.js";
-import { getVariantById, listsModel, usesBlockBase, buildCrankTotal, calcTotals } from "./catalog.js";
+import { catalogFor } from "./catalog.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+const LEADERBOARD = P.board.rows;
+const { getVariantById, listsModel, usesBlockBase, buildCrankTotal, calcTotals } = catalogFor(P);
+import { VARIANT_FIT } from "../platforms/audi-40t/fit.js";
 
 const norm = s => String(s || "").toUpperCase().replace(/\s+/g, "");
 
@@ -38,11 +39,10 @@ test("S5/D14: xona_5657 is the XR5756, its label says so, and its board count ma
   assert.ok(rows.length > 0, "the board carries this turbo string");
   const quickest = Math.min(...rows.map(r => r.t60130).filter(t => t != null));
 
-  // VARIANT_FIT lives in App.jsx (not importable from Node), so read its count.
-  const here = dirname(fileURLToPath(import.meta.url));
-  const app = readFileSync(join(here, "../App.jsx"), "utf8");
-  const fit = app.match(/xona_5657:\s*\{[^}]*leaderboard:(\d+)[^}]*why:"([^"]*)"/);
-  assert.ok(fit, "VARIANT_FIT.xona_5657 found");
+  // VARIANT_FIT moved from App.jsx to the 4.0T platform entry (slice 2), so it imports now.
+  const f = VARIANT_FIT.xona_5657;
+  assert.ok(f, "VARIANT_FIT.xona_5657 found");
+  const fit = [null, f.leaderboard, f.why];
   assert.equal(Number(fit[1]), rows.length);
   assert.equal(fit[2].startsWith(`On ${rows.length} board cars · quickest ran ${quickest.toFixed(2)}s`), true, fit[2]);
   assert.ok(!/#\d/.test(fit[2]) && !/#\d/.test(v.notes) && !v.pros.some(p => /#\d/.test(p)), "no rank numbers in copy");

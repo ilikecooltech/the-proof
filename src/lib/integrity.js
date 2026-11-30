@@ -88,6 +88,71 @@ export function trapOffset(rows, timeForTrap) {
   return { offset: +median(deltas).toFixed(3), sample: deltas.length };
 }
 
+// ── PER-DRIVETRAIN OFFSETS (D-3, plan §2.3 / §4.5) ─────────────────────────
+// The pooled offset sits near whichever drivetrain has more rows. On a board
+// that mixes drivetrains (the S58: RWD and xDrive) that leaves the band
+// off-centre for the other one: honest minority runs held, or fakes passed.
+// So on a mixed board a run is judged against its own drivetrain's offset:
+//
+//   1. pooled = trapOffset(all of the board's rows), exactly as before.
+//   2. Guard: if the group's median over ALL its trap rows sits more than
+//      TRAP_TOLERANCE_S (one band width) from pooled, that is bad data, not a
+//      drivetrain effect: the group uses pooled and the board is flagged.
+//      (Checked before step 3 on purpose. After step 3 every qualifying row
+//      is within one band width of pooled, so their median always is too and
+//      a guard placed there could never fire.)
+//   3. A drivetrain's qualifying rows are its trap rows MINUS the rows the
+//      pooled band holds (two passes: a few fast fakes can't drag their own
+//      group's centre toward themselves). ≥ MIN_CALIBRATION_SAMPLE qualifying
+//      rows → that group's median offset.
+//   4. Fewer rows, an unknown drivetrain, or a single-drivetrain board
+//      (`split` false): the pooled offset. The 4.0T is single-drivetrain, so
+//      its offset and held set are exactly what they were.
+//
+// The offsets depend on the board's rows and each row's drivetrain only, never
+// on a filter, so switching filters can never change who is held (A5).
+
+/**
+ * @param rows         the board's rows (one platform's, unfiltered)
+ * @param timeForTrap  the platform's curve
+ * @param drivetrainOf (row) => drivetrain id, or null when unknown
+ * @param split        true when the platform has two or more drivetrains
+ * @returns {{ pooled: {offset, sample}, groups: {[dt]: {offset, sample, used, reason?}}, flagged: string[] }}
+ */
+export function boardOffsets(rows, { timeForTrap, drivetrainOf = () => null, split = false } = {}) {
+  const pooled = trapOffset(rows, timeForTrap);
+  const out = { pooled, groups: {}, flagged: [] };
+  if (!split) return out;
+
+  const byDt = new Map();
+  (rows || []).forEach(r => {
+    const dt = drivetrainOf(r);
+    if (!dt) return;
+    if (!byDt.has(dt)) byDt.set(dt, []);
+    byDt.get(dt).push(r);
+  });
+
+  for (const [dt, list] of byDt) {
+    const raw = trapOffset(list, timeForTrap);
+    if (raw.sample >= MIN_CALIBRATION_SAMPLE && Math.abs(raw.offset - pooled.offset) > TRAP_TOLERANCE_S) {
+      out.groups[dt] = { ...raw, used: false, reason: "guard" };
+      out.flagged.push(dt);
+      continue;
+    }
+    // Held under pooled: never feeds a group.
+    const qualifying = list.filter(r => !judgeTime({ t60130: r.t60130, mph: r.mph, offset: pooled.offset, timeForTrap }).held);
+    const g = trapOffset(qualifying, timeForTrap);
+    out.groups[dt] = g.sample < MIN_CALIBRATION_SAMPLE ? { ...g, used: false, reason: "thin" } : { ...g, used: true };
+  }
+  return out;
+}
+
+/** The offset a row or run with this drivetrain is judged with. */
+export function offsetFor(offsets, drivetrain) {
+  const g = drivetrain ? offsets?.groups?.[drivetrain] : null;
+  return g?.used ? g.offset : offsets.pooled.offset;
+}
+
 /**
  * Judge one 60–130 time against whatever evidence it carries.
  *

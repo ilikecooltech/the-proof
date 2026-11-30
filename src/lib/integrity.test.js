@@ -1,10 +1,16 @@
 // node --test — who is held (lib/integrity.js), ruling R9 / BUG-030.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LEADERBOARD, MODELS, timeForTrap } from "./boardData.js";
-import { buildCrankTotal } from "./catalog.js";
+import { catalogFor } from "./catalog.js";
+import { curveFor } from "./trapCurve.js";
+import { timeModelFor } from "./timeModel.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+const { models: MODELS, board: { rows: LEADERBOARD } } = P;
+const { timeForTrap } = curveFor(P.trapTable);
+const { buildCrankTotal } = catalogFor(P);
 import { trapOffset, judgeTime, rankBoard, rankedView, modelTolerance, heldReason } from "./integrity.js";
-import { likelyTimes } from "./timeModel.js";
+const { likelyTimes } = timeModelFor(P);
 
 const OFFSET = trapOffset(LEADERBOARD, timeForTrap).offset;
 // The demo seed's S6 (demo/seed.js DEMO_INSTALLED_MAP), copied so the test

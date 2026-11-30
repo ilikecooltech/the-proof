@@ -31,17 +31,19 @@ test("BUG-027: N MORE is a real toggle that reads SHOW LESS when open; a filter 
 });
 
 // ── P1-20 (MP-3 → A): whole-board rank under a class filter ─────────────────
-import { LEADERBOARD, timeForTrap } from "./boardData.js";
 import { trapOffset, judgeTime, rankBoard, filterBoard, rankedView } from "./integrity.js";
+import { curveFor } from "./trapCurve.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+const LEADERBOARD = P.board.rows;
+const { timeForTrap } = curveFor(P.trapTable);
 
 const OFFSET = trapOffset(LEADERBOARD, timeForTrap).offset;
 const judge = r => judgeTime({ t60130: r.t60130, mph: r.mph, offset: OFFSET, timeForTrap });
 const ALL = rankBoard(LEADERBOARD, judge);
 const rankOf = new Map(ALL.ranked.map(j => [j.row.driver, j.rank]));
-// The same classifier App uses (App.jsx lbClassOf), read from source so the
-// test follows it.
-const clsSrc = app.slice(app.indexOf("function lbClassOf(run)"), app.indexOf("// ── COMMUNITY BUILD CARD"));
-const lbClassOf = new Function(`${clsSrc}; return lbClassOf;`)();
+// The same classifier App uses (lbClassOf = the platform's classifyRun).
+const lbClassOf = P.classifyRun;
 const keepers = { oem: r => lbClassOf(r) === "oem", single: r => lbClassOf(r) === "single" };
 
 test("P1-20 (1, 3): under every class filter each row keeps its whole-board rank; held and unchecked sets don't move", () => {

@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LEADERBOARD, SHEET_SOURCE, timeForTrap } from "./boardData.js";
+import { curveFor } from "./trapCurve.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+const { rows: LEADERBOARD, seed: SHEET_SOURCE } = P.board;
+const { timeForTrap } = curveFor(P.trapTable);
 import { trapOffset, judgeTime, rankBoard } from "./integrity.js";
 import { sheetRowLabel } from "./sheetLabel.js";
 

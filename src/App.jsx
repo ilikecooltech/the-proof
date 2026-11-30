@@ -9,19 +9,37 @@ import {
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
   enablerMap, groupByStage,
 } from "./lib/stages.js";
-import { trapOffset, judgeTime, rankBoard, filterBoard, rankedView, heldReason } from "./lib/integrity.js";
+import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
-import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
-import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap, SHEET_SOURCE } from "./lib/boardData.js";
+import { lossModel, soleLoss, drivetrainOfModel } from "./lib/units.js";
+import { curveFor } from "./lib/trapCurve.js";
+import { boardOffsetsFor, rowDrivetrain, runDrivetrain } from "./lib/boardRows.js";
+import { getPlatform, aboutPlatformLine } from "./platforms/index.js";
 import { SheetChip } from "./components/SheetChip.jsx";
-import {
-  TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
-  getSlotById, getVariantById, calcTotals, usesBlockBase,
-} from "./lib/catalog.js";
-import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
+import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
+import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 import { partsSubLine } from "./lib/partsRow.js";
+
+// ── PLATFORM ─────────────────────────────────────────────────────────────────
+// The one board this app shows, from the platform registry (src/platforms).
+// Its facts (models, board rows, trap curve, classes, setup options, ceilings)
+// are read from here; there is no switcher and no routing yet.
+const PLATFORM     = getPlatform();
+const MODELS       = PLATFORM.models;
+const LEADERBOARD  = PLATFORM.board.rows;
+const SHEET_SOURCE = PLATFORM.board.seed;
+const TRAP_TABLE   = PLATFORM.trapTable;
+// The libs take a platform (L-13); these bind them to this one, under the
+// names the app has always used.
+const { trapForTime, timeForTrap } = curveFor(TRAP_TABLE);
+const { SLOTS, NORMALIZED_BASE, getSlotById, getVariantById, calcTotals, usesBlockBase, normaliseBuildMap } = catalogFor(PLATFORM);
+const { likelyTimes, partGain, swapGain } = timeModelFor(PLATFORM);
+// One loss for the whole app: right while the board has one drivetrain.
+// soleLoss() throws on a mixed board, where whp must use each car's own
+// drivetrain (lossFor); that change comes with the first such board.
+const { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } = lossModel(soleLoss(PLATFORM));
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -144,33 +162,8 @@ function useDialog(onClose) {
 
 
 // ── OTS vs CUSTOM TUNE — REFERENCE GAINS ─────────────────────────────────────
-// Extensible reference library (same style as TRAP_TABLE) for the "OTS vs Custom"
-// comparison. These are research-derived ESTIMATES from published dyno results —
-// not guarantees. The headline lever is ETHANOL, not the OTS-vs-custom peak gap.
-// Extend by adding platform rows / hardware entries as more dyno data is gathered.
-const TUNE_GAINS = {
-  // Fuel is the biggest single lever: same map, swap 93 oct → E-blend.
-  ethanol: [
-    { platform:"C8 RS6 / RS7 (4.0T)", from:"93 oct", to:"E85 / E40", hp:[75,110], tq:[80,130],
-      evidence:"034 743→817 HP; IE 690→800 HP / 862 ft-lb on E40 (dyno-verified)." },
-    { platform:"C7 S6 / S7 (4.0T)",   from:"93 oct", to:"E85 / E40", hp:[50,70],  tq:[114,114],
-      evidence:"~+50–70 HP and ~+114 ft-lb from the ethanol swap." },
-  ],
-  // Peak-power gap between a strong OTS flex map and a custom map on STOCK turbos.
-  otsVsCustomPeak: { whp:[0,25],
-    note:"Small today — major OTS flex maps are strong. Custom's real value is elsewhere." },
-  // Where custom actually pulls ahead: matching hardware an OTS file can't account for.
-  customValue: [
-    { factor:"Catted downpipes", whp:[23,35], note:"Gains a generic OTS file cannot see or claim." },
-    { factor:"Knock margin",     whp:null,    note:"Calibrated to your fuel, IATs, and octane — safer at the edge." },
-    { factor:"Fuel-specific cal",whp:null,    note:"Dialed for your exact blend rather than a conservative catch-all." },
-  ],
-  // Rolling-metric anchor — the number to feature prominently.
-  rollingAnchor: { label:"APR S6 / S7 · 60–130 mph", fromS:11.32, toS:9.93, deltaS:-1.4 },
-  // Crank↔wheel is stated ONCE, in lib/units.js — this module used to carry a
-  // second, different assumption (a 15–18% range) alongside calcWhp's 15%.
-  disclaimer:"Reference figures are estimates from published dyno results, not guarantees. Actual gains vary with hardware, fuel blend, DA, and tuner.",
-};
+// The platform's reference gains (src/platforms/audi-40t/tuneGains.js).
+const TUNE_GAINS = PLATFORM.tuneGains;
 
 // ── CUSTOM TUNE ADD-ON FEATURES (provider-agnostic) ──────────────────────────
 // Selectable add-on features a custom tune can include — independent of tuner.
@@ -193,36 +186,10 @@ const CUSTOM_FEATURES = [
 const SCORPION = { name:"Dyno Scorpion", url:"https://dynoscorpion.com/" };
 
 // ── BUILD PATH / MOD POPULARITY (recommendation-engine seed) ─────────────────
-// Real usage data: of 63 users who have logged parts, `builds` = how many run each
-// mod. Ordered top-to-bottom by the community's proven progression (intake → downpipe
-// → flex fuel → tune → fueling support → turbo → supporting hardware), which also
-// tracks popularity. `pick` = the popular specific product for that slot, referenced
-// by the catalog's existing variant id. Extend / reweight as the lineup grows.
-//
-// LIVE-DATA SEAM: this is a static seed. To make "What's Next" sharpen over time,
-// replace/merge `builds` with live aggregate counts from real builds (see recommendNext).
-const MOD_PATH_TOTAL = 63;   // denominator for social-proof %
-const MOD_PATH = [
-  { slot:"cai",           builds:48, pick:"tgk_4in" },       // Cold Air / High-Flow Intake
-  { slot:"downpipe",      builds:36, pick:"arm_dp" },        // High-Flow Downpipe
-  { slot:"flex_fuel",     builds:28, pick:"cobb_flex" },     // Flex Fuel / Ethanol Kit
-  { slot:"ecu_s2",        builds:24, pick:"apr_s2" },        // Stage 2 OTS Tune
-  { slot:"ecu_custom",    builds:27, pick:"ds1_srm" },       // Custom ECU Tune
-  { slot:"hpfp",          builds:26, pick:"autotech_hpfp" }, // HPFP internals
-  { slot:"port_inj",      builds:14, pick:"srm_port" },      // Port Injection
-  { slot:"turbo_upgrade", builds:31, pick:"ts1" },           // Turbo Upgrade
-  { slot:"wastegate",     builds:18, pick:"tgk_wg" },        // Wastegate
-  { slot:"manifolds",     builds:12, pick:"srm_mani" },      // Upgraded Manifolds
-  { slot:"intercooler",   builds:14, pick:"srm_a2a" },       // Intercooler Upgrade
-  // supporting / secondary mods, by popularity
-  { slot:"catback",       builds:20, pick:"awe_cb" },        // Cat-Back Exhaust
-  { slot:"tcu_tune",      builds:17, pick:"etspec_tcu" },    // TCU / ZF8 Tune
-  { slot:"spark_plugs",   builds:16, pick:"brisk_er10s" },   // Spark Plugs
-  { slot:"bov",           builds:13, pick:"tgk_bov" },       // BOV / Blow-Off Valve
-  { slot:"dsg_tune",      builds:10, pick:"apr_dsg" },       // DSG / S-Tronic Tune
-  { slot:"resx",          builds:9,  pick:"034_resx" },      // Resonator Delete + X-Pipe
-  { slot:"ecu_s1",        builds:6,  pick:"apr_s1" },        // Stage 1 OTS Tune
-];
+// The platform's community stats (src/platforms/audi-40t/community.js): how many
+// of its logged builds run each mod, in the community's progression order.
+const MOD_PATH_TOTAL = PLATFORM.communityStats.total;   // denominator for social-proof %
+const MOD_PATH       = PLATFORM.communityStats.modPath;
 
 // Community-validated "Recommended" pick per slot, derived HONESTLY from MOD_PATH
 // usage data: the most-run product in each slot, with the real social-proof %
@@ -295,8 +262,8 @@ const rankOfStage = s => Math.max(0, REC_STAGE_ORDER.indexOf(s));
 
 // Turbo classes, taken from each turbo's own catalog entry (stock-frame hybrid vs
 // single-turbo conversion). Drives stage inference AND orphan detection.
-const REC_HYBRID_TURBOS     = new Set(["ts1", "ts2plus", "pp_rs_plus"]);
-const REC_BIG_SINGLE_TURBOS = new Set(["xona_5357", "xona_5657", "xona_6564", "g40_1150", "g45_1500"]);
+const REC_HYBRID_TURBOS     = new Set(PLATFORM.turboClasses.hybrid);
+const REC_BIG_SINGLE_TURBOS = new Set(PLATFORM.turboClasses.bigSingle);
 
 // Slots you buy ONCE and live with: judge fit against where the build is HEADED,
 // so we don't sell someone a hybrid turbo they're about to throw away. Every other
@@ -309,15 +276,10 @@ const REC_BUY_ONCE_SLOTS = new Set([
 
 // The 4.0T models the community data actually comes from. Recommendations for the
 // 2.0T / 3.0T cars still work, but the popularity signal is flagged as directional.
-const REC_4OT_MODELS = new Set(["s6", "s7", "a8", "s8", "rs6", "rs7"]);
+const REC_4OT_MODELS = new Set(PLATFORM.boardModels);
 
 // Optional user-set power goal (crank HP) → the stage that goal implies.
-const REC_GOAL_BANDS = [
-  { maxHp:550,      stage:"s1" },
-  { maxHp:700,      stage:"s2" },
-  { maxHp:900,      stage:"s3_hybrid" },
-  { maxHp:Infinity, stage:"big_single" },
-];
+const REC_GOAL_BANDS = PLATFORM.goalBands;
 function stageForGoalHp(hp) {
   const n = Number(hp);
   if (!Number.isFinite(n) || n <= 0) return null;
@@ -325,113 +287,8 @@ function stageForGoalHp(hp) {
 }
 
 // ── VARIANT FIT CONFIG ──────────────────────────────────────────────────────
-// Per-product fitment, transcribed from that product's own catalog notes/cons.
-// Extend by adding a variant id — anything absent is simply neutral on fit and is
-// ranked on popularity + this model's power delta. Keys:
-//   stages          build stages the product is correct for
-//   models          allow-list of model ids (fitment)
-//   notModels       deny-list of model ids (fitment)
-//   needsVariant    variant ids that must already be in the build (+ needsWhy)
-//   needsSlot       slot ids that must be filled first, on safety grounds (+ needsWhy)
-//   orphanedBy      end-states that make this product throwaway money
-//   leaderboard     number of NUMBERED leaderboard placements the catalog cites
-//   caveat          catalog-stated condition that makes it a poor default pick
-//   why             the one-line product fact behind the recommendation
-const VARIANT_FIT = {
-  // ── SPARK PLUGS — heat range must track tune stage. Too cold for the build
-  // fouls; too hot risks pre-ignition. Straight out of the catalog notes.
-  ngk_stock:     { stages:["stock","s1"], why:"OEM heat range 8 at 0.028\" — the correct plug for stock and Stage 1." },
-  brisk_er12s:   { stages:["stock","s1"], why:"One step colder than OEM — 034's OEM+ pick for a Stage 1 daily driver." },
-  ngk_s1_s2:     { stages:["s1","s2"],    why:"Same OEM plug regapped to 0.026\" — the community standard for Stage 1–2." },
-  ngk_s2_tight:  { stages:["s2"],         why:"0.024\" gap holds spark at Stage 2 cylinder pressure on E30–E50." },
-  brisk_er10s:   { stages:["s2","s3_hybrid"], why:"1–2 steps colder with a non-projected tip — the Stage 2–3 standard through 700+ HP." },
-  ngk_s3_hybrid: { stages:["s3_hybrid"], orphanedBy:["big_single"],
-                   why:"Heat range 9 at 0.022\" — stops pre-ignition at 600–750 whp on E50–E75 hybrid turbos." },
-  denso_race:    { stages:["big_single"], why:"Coldest production plug — for 750–1000+ whp singles on E65+. Poor cold start; not a street plug." },
-
-  // ── TURBOS — hybrid (stock frame) vs single-turbo conversion.
-  ts1:        { stages:["s2","s3_hybrid"], orphanedBy:["big_single"], leaderboard:1,
-                why:"Hybrid on the stock frame — OEM housings retained, the easiest step up from Stage 2." },
-  ts2plus:    { stages:["s3_hybrid"], orphanedBy:["big_single"], leaderboard:1,
-                why:"More aggressive hybrid than the TS1 — better top end, still stock location." },
-  pp_rs_plus: { stages:["s2","s3_hybrid"], orphanedBy:["big_single"],
-                caveat:"No published dyno data yet.",
-                why:"Drop-in billet pair rated to 750 hp — the value hybrid route, no housing mods." },
-  xona_5357:  { stages:["big_single"], leaderboard:1, why:"Compact single — fastest spool of the singles, the street/strip balance." },
-  // leaderboard = board rows whose turbo is this variant's boardTurbo
-  // ("XR5756": Romero, Trombley, Jones). "XR5757S" (Kasaraneni, 1/4 only) is a
-  // different part and is not counted. Copy never states a rank (BUG-022).
-  xona_5657:  { stages:["big_single"], leaderboard:3, why:"On 3 board cars · quickest ran 4.10s. Needs E60+ and a custom map." },
-  xona_6564:  { stages:["big_single"], leaderboard:1, caveat:"A built engine is recommended for full power.",
-                why:"Highest ceiling on the list — leaderboard #2 at 4.49s." },
-  g40_1150:   { stages:["big_single"], leaderboard:2, why:"Broad-powerband Garrett single, proven on two leaderboard cars." },
-  g45_1500:   { stages:["big_single"], leaderboard:1, why:"Larger Garrett single — more top end than the G40, more lag with it." },
-
-  // ── TUNE — stage has to match the hardware and the fuel it's calibrated for.
-  apr_s1:  { stages:["stock","s1"], orphanedBy:["big_single"], why:"Benchmark Stage 1 OTS file with the deepest 4.0T logging base." },
-  cobb_s1: { stages:["stock","s1"], orphanedBy:["big_single"], why:"Handheld flash/revert — the choice if you need to go back to stock for dealer visits." },
-  srm_s1:  { stages:["stock","s1"], orphanedBy:["big_single"], why:"Mail-in Softronic service — smoothest delivery, lowest Stage 1 price." },
-  uni_s1:  { stages:["stock","s1"], orphanedBy:["big_single"], why:"Strong torque curve with E30-capable maps out of the box." },
-  apr_s2:  { stages:["s2"], orphanedBy:["big_single"], why:"The benchmark Stage 2 file — most published dyno data on the platform." },
-  srm_s2:  { stages:["s2"], orphanedBy:["big_single"], why:"Most affordable Stage 2, and it shows up on higher-stage leaderboard builds." },
-  uni_s2:  { stages:["s2"], orphanedBy:["big_single"], why:"Strong mid-range with an E30 map included." },
-  ds1_srm: { stages:["s3_hybrid","big_single"], why:"ECU + TCU tuned together — the platform behind the SRM850 / SRM1000 kits." },
-  loadlogic:{ stages:["big_single"], leaderboard:2, why:"Tuner on leaderboard #1 and #3 — big-single maps pushed safely at the limit." },
-  c4_tuning:{ stages:["big_single"], leaderboard:4, why:"On four leaderboard builds — big single turbo maps on E-fuel are the specialty." },
-  etspec:  { stages:["s3_hybrid","big_single"], why:"Remote-friendly and frequently the co-tuner on leaderboard cars." },
-  selftuned:{ stages:["s3_hybrid","big_single"], leaderboard:1, caveat:"Highest-risk path — a mistuned map on this engine is expensive.",
-             why:"Proven possible — leaderboard #5 runs a self-tune." },
-
-  // ── FUELING — ethanol capability and flow have to line up with the power target.
-  autotech_hpfp:{ why:"The benchmark DLC-coated HPFP kit — what most serious 4.0T tuners specify. Both pumps included." },
-  "034_hpfp":   { why:"50% flow increase, DLC coated, drop-in to the factory housings." },
-  ie_hpfp:      { why:"Constant-diameter piston, dyno-tested per pump, 2 complete kits included." },
-  loba_hpfp:    { why:"Highest flow rate of the four — the European flex-fuel favourite." },
-  cobb_flex:    { needsVariant:["cobb_s1"], needsWhy:"the COBB flex kit reads through the Accessport, so it needs a COBB tune",
-                  stages:["s1","s2"], why:"Sensor + Accessport integration with real-time blend detection." },
-  walbro_flex:  { stages:["s2","s3_hybrid","big_single"], why:"Full injector upgrade — the headroom for E75+ and pure E85. Custom tune mandatory." },
-  srm_port:     { stages:["s3_hybrid","big_single"], why:"On 7 of the top 10 60–130 builds — port injection is what uncorks the OEM DI limit." },
-  gen_port:     { stages:["s3_hybrid","big_single"], why:"Shop-built port injection — works with any manifold, more integration time." },
-  meth_kit:     { stages:["s2","s3_hybrid"], orphanedBy:["big_single"],
-                  why:"Charge cooling at a fraction of port-injection cost — the Stage 2/hybrid stopgap." },
-  stock_lines:  { stages:["stock","s1","s2"], why:"Factory lines are fine to roughly 650 crank HP — no reason to spend here yet." },
-  "6an":        { stages:["s2"], orphanedBy:["big_single"], why:"~9.5mm ID — removes the OEM rubber restriction for 650–750 HP builds." },
-  "8an":        { stages:["s3_hybrid"], why:"~11mm ID for 750–900 HP — the popular pairing with an HPFP upgrade and port injection." },
-  "10an":       { stages:["big_single"], why:"~14mm ID, standard on the SRM850/1000 kits — required past 900 HP." },
-
-  // ── AIRFLOW / SUPPORTING HARDWARE
-  tgk_4in:  { why:"4.0T-specific single 4\" merged inlet feeding both turbos — loudest induction on the platform." },
-  tgk_5in:  { needsVariant:["tgk_4in"], needsWhy:"the 5\" kit is a conversion of the TGK 4\" intake, not a standalone",
-              stages:["s3_hybrid","big_single"], why:"2,000+ CFM — the airflow to feed a 1000+ HP build." },
-  srm_intake:{ notModels:["a8","s8"], stages:["s3_hybrid","big_single"],
-              why:"Full 2.5\" runner to the turbo inlet — frees 3–4 PSI at the top end. Core of the SRM850/1000 kits." },
-  srm_s8_intake:{ models:["a8","s8"], stages:["s3_hybrid","big_single"],
-              why:"The D4-specific dual 3\" version — the C7 Luftwaffe does not fit this chassis. Needs an A2A intercooler." },
-  ie_cai:   { stages:["stock","s1","s2"], why:"Full carbon housing — the best IAT reduction of the bolt-on intakes." },
-  ecs_cai:  { stages:["stock","s1"], why:"Best-value direct-fit kit for a Stage 1 build on a budget." },
-  awe_cai:  { stages:["s1","s2"], why:"No-MAF design — the Stage 2 favourite, no MAF scaling to worry about." },
-  arm_dp:   { why:"Verified 37whp / 42wtq, same-side routing, and explicitly compatible with every turbo upgrade." },
-  ie_dp:    { stages:["s2"], why:"Cast set that deletes the OEM crossover — the common Stage 2 downpipe on this platform." },
-  milltek_dp:{ stages:["s1","s2"], why:"The high-flow cat option if you live somewhere catless is not workable." },
-  srm_a2a:  { stages:["s3_hybrid","big_single"], why:"Full air-to-air conversion on a CSF core — the leaderboard standard, and it integrates port injection." },
-  ie_fmic:  { stages:["s2","s3_hybrid"], why:"Best-value front-mount A2A for a build that is not going full SRM ecosystem." },
-  ecs_fmic: { stages:["stock","s1","s2"], orphanedBy:["big_single"],
-              why:"Budget direct-fit A2A — the catalog notes it falls off past 600 whp." },
-  // Wastegate actuators are gated on an upgraded turbo: the catalog is explicit that
-  // a 60mm gate cannot dial down on OEM S6/S7 turbos and risks overspin.
-  tgk_wg:   { stages:["s3_hybrid","big_single"], needsSlot:["turbo_upgrade"],
-              needsWhy:"a 60mm gate cannot dial down on OEM S6/S7 turbos — overspin risk until the turbos are upgraded",
-              why:"60mm diaphragm holding 30+ PSI while keeping the factory vacuum gate — no MAC valve." },
-  tial_wg:  { stages:["s3_hybrid","big_single"], needsSlot:["turbo_upgrade"],
-              needsWhy:"upgraded actuators are a turbo-build part — stock turbos do not need them",
-              why:"Included in the SRM1000 kit — the proven actuator on top builds." },
-  srm_wg:   { stages:["s3_hybrid","big_single"], needsSlot:["turbo_upgrade"],
-              needsWhy:"upgraded actuators are a turbo-build part — stock turbos do not need them",
-              why:"SRM's own high-vacuum actuators — native to a DS1 + SRM manifold build." },
-  gfb_dv:   { stages:["stock","s1"], orphanedBy:["big_single","s3_hybrid"],
-              why:"Cheap fix for the failure-prone OEM plastic valve — not a high-boost part." },
-  tgk_bov:  { stages:["s2","s3_hybrid","big_single"], why:"Converts the OEM electronic diverters to mechanical — kills a real boost-leak path at high power." },
-};
+// Per-product fitment lives in the platform entry (src/platforms/audi-40t/fit.js).
+const VARIANT_FIT = PLATFORM.variantFit;
 
 // Model-fitment gate: does this variant physically fit / suit this car?
 function fitBlocksModel(fit, modelId) {
@@ -511,7 +368,7 @@ function recommendProduct(slotId, build = {}, vehicle = {}) {
 
   const installed = pruneMap(build.installed);
   const wishlist  = pruneMap(build.wishlist);
-  const modelId   = vehicle.modelId || "s7";
+  const modelId   = vehicle.modelId || PLATFORM.defaultModelId;
   const goalHp    = vehicle.goalHp ?? null;
 
   // Current stage from what's actually installed; end state from the furthest of
@@ -618,7 +475,7 @@ function recommendProduct(slotId, build = {}, vehicle = {}) {
     notes.push(`Skip if going big single: ${orphanNames.join(", ")} — a single turbo replaces them.`);
   }
   if (!REC_4OT_MODELS.has(modelId)) {
-    notes.push("Popularity data comes from 4.0T builds — treat it as directional on this engine.");
+    notes.push(`Popularity data comes from ${PLATFORM.engine} builds — treat it as directional on this engine.`);
   }
   excluded.forEach(x => notes.push(`${x.variant.brand} ${x.variant.label} not shown as a pick — ${x.reason}.`));
 
@@ -757,7 +614,7 @@ function surfaceLabel(s) {
 // Raised from 1040 because the top of this platform moved: the big singles in
 // the catalog are quoted past what a 1040 scale could show without pinning the
 // fill to 100% and losing the difference between a 1,050 hp car and a 1,350 one.
-const HP_SCALE_TOP = 1400;
+const HP_SCALE_TOP = PLATFORM.hpScaleTop;
 
 // "1400+ TOP END" is a near-ceiling, not a hard max — the `+` is load-bearing.
 // Never relabel it MAX.
@@ -765,13 +622,12 @@ const HP_SCALE_TOP = 1400;
 // These stay in CRANK, because that is how the community quotes them and how
 // the recommendation bands and stageForGoalHp() read them. whpCeiling() is
 // what puts them on the bar, so a 750 crank daily ceiling renders as 638 whp.
-const CEILINGS = {
-  daily:  { hp: 750,  label: "DAILY"     },  // reliable, stock turbos
-  // Stage 3 is BIG TURBOS. A big single is one option inside it — a bigger
-  // ceiling and a different set of trade-offs, not a different tier.
-  hybrid: { hp: 850,  label: "BIG TURBO" },  // upgraded / hybrid, keeps the fuel system
-  single: { hp: 1040, label: "BIG SINGLE"},  // one big turbo, orphans OEM-turbo parts
-};
+//
+// daily = reliable, stock turbos; hybrid = upgraded / hybrid, keeps the fuel
+// system; single = one big turbo, orphans OEM-turbo parts. Stage 3 is BIG
+// TURBOS. A big single is one option inside it — a bigger ceiling and a
+// different set of trade-offs, not a different tier.
+const CEILINGS = PLATFORM.ceilings;
 
 // Bound to the app's one scale so no caller passes it by hand.
 const pctOfScale = v => pctOf(v, HP_SCALE_TOP);
@@ -2704,7 +2560,7 @@ function TuneComparison({ runs }) {
           ))}
 
           <div className="tcmp-disclaimer">
-            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss (4.0T AWD, Mustang-dyno basis).
+            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss ({PLATFORM.engine} {PLATFORM.drivetrains[0].label}, {PLATFORM.loss.awd.basis}).
           </div>
         </>
       )}
@@ -3293,18 +3149,9 @@ function PartSheet({
 // Full C7/D4 4.0T production span — deliberately NOT narrowed to the mockup's
 // three chips, which would strip valid years off existing profiles. The row
 // scrolls horizontally; each pill keeps #5a's exact geometry.
-const SETUP_YEARS  = [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019];
-const SETUP_STAGES = [
-  { id: "stock",  label: "Stock",  hp: 0,   slot: null },
-  { id: "s1",     label: "STG 1",  hp: 100, slot: "ecu_s1" },
-  { id: "s2",     label: "STG 2",  hp: 118, slot: "ecu_s2" },
-  { id: "custom", label: "Custom", hp: 170, slot: "ecu_custom" },
-];
-const SETUP_FUELS = [
-  { id: "p91", label: "91/93", hp: 0 },
-  { id: "e30", label: "E30",   hp: 36 },
-  { id: "e85", label: "E85",   hp: 70 },
-];
+const SETUP_YEARS  = PLATFORM.setup.years;
+const SETUP_STAGES = PLATFORM.setup.stages;
+const SETUP_FUELS  = PLATFORM.setup.fuels;
 // The notes quote their OWN ceiling, converted — a hand-typed "750 hp" here
 // would sit next to a bar reading 638 whp and mean something different.
 const SETUP_ENDS = [
@@ -3392,7 +3239,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
     return next;
   })();
   const modelHp = (MODELS.find(m => m.id === model) || MODELS[0]).hp;
-  const base    = usesBlockBase(prospective, model) ? NORMALIZED_4OT_BASE : modelHp;
+  const base    = usesBlockBase(prospective, model) ? NORMALIZED_BASE : modelHp;
   // Fuel blend is the one thing the build estimate does not model, so it comes
   // from the doc's table rather than being invented per part.
   // Floored at stock: no part list makes a car slower than the factory did
@@ -3438,7 +3285,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
               <button key={y} type="button" className={`setup-pill${on(year === y)}`}
                 aria-pressed={year === y} onClick={() => touch(setYear)(y)}>
                 <span className="setup-pill-lbl">{y}</span>
-                {y === 2016 && <span className="setup-pill-note">86% of members</span>}
+                {y === PLATFORM.communityStats.yearShare.year && <span className="setup-pill-note">{PLATFORM.communityStats.yearShare.label}</span>}
               </button>
             ))}
           </div>
@@ -3699,7 +3546,7 @@ function plannerRows(goalHp, installedMap, wishlistMap) {
 
 // Representative goal for each band in REC_GOAL_BANDS — the number a builder
 // actually names, mapped onto the stage that goal implies.
-const GOAL_CHOICES = [550, 700, 900, 1040];
+const GOAL_CHOICES = PLATFORM.goalPresets;
 
 function PlannerScreen({
   goalHp, onSetGoal, model, currentHp, installedMap, wishlistMap, leaderboard,
@@ -3843,7 +3690,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
   const [pubTab, setPubTab] = useState("build");
   const dialogRef = useDialog(onClose);
   const uid = useId();
-  const model = MODELS.find(m => m.id === (profile.car || "s7")) || MODELS.find(m=>m.id==="s7");
+  const model = MODELS.find(m => m.id === (profile.car || PLATFORM.defaultModelId)) || MODELS.find(m=>m.id===PLATFORM.defaultModelId);
   const handle = profile.name
     ? `@${profile.name.toLowerCase().replace(/\s+/g, "_")}`
     : "@yourname";
@@ -3858,7 +3705,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
     .filter(Boolean);
   const modCount = installedSlots.length;
   // BUG-033/038: the page's best is verified only: never a claim, never held.
-  const pageCtx = { modelId: profile.car, installedMap, board };
+  const pageCtx = { platform: PLATFORM, modelId: profile.car, installedMap, board };
   const best60130 = bestVerifiedRun(runs, pageCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, pageCtx) }).proven });
   const bestTime  = best60130 ? `${best60130.time}s` : (bestRun60130 ? `${bestRun60130.time}s` : "—");
   const fuelGuess = (runs.find(r => r.fuel) || {}).fuel || "—";
@@ -3940,27 +3787,15 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
 
 // ── LEADERBOARD CLASSES (04-screens.md #4e) ─────────────────────────────────
 // A car lands in a class because of the turbo it actually runs, not a label
-// somebody typed. "Full weight" is the whole field — the default view.
-const LB_CLASSES = [
-  { id: "all",    label: "Full weight" },
-  { id: "oem",    label: "OEM turbo"   },
-  { id: "single", label: "Big single"  },
-];
-
-// Single-turbo upgrades name a frame (G30, G42, XR/Xona, G45, EFR…) or a bare
-// inducer size ("71mm"). A hybrid is still an OEM-location turbo, which is what
-// the "OEM turbo" class is actually asking, so stock-frame rebuilds stay there.
-function lbClassOf(run) {
-  const t = String(run.turbo || "").toLowerCase().trim();
-  if (!t) return "oem";
-  if (/stock|oem|hybrid|^ts\d|k04|is38/.test(t)) return "oem";
-  if (/^g\d|garrett|xona|^xrc?\d|efr|precision|borg|^\d{2,3}\s?mm|single/.test(t)) return "single";
-  return "oem";
-}
+// somebody typed. "Full weight" is the whole field — the default view. The
+// classes and the turbo-name classifier are the platform's
+// (src/platforms/audi-40t/classes.js).
+const LB_CLASSES = PLATFORM.boardClasses;
+const lbClassOf  = PLATFORM.classifyRun;
 
 // ── COMMUNITY BUILD CARD ────────────────────────────────────────────────────
 function CommunityBuildCard({ build, onView, userCar, nextRec }) {
-  const model = MODELS.find(m => m.id === build.car) || MODELS.find(m=>m.id==="s7");
+  const model = MODELS.find(m => m.id === build.car) || MODELS.find(m=>m.id===PLATFORM.defaultModelId);
   const slotNames = Object.entries(build.installed_map || {})
     .filter(([, vid]) => !!vid)
     .map(([sid]) => canonicalSlotName(getSlotById(sid)) || sid)
@@ -4096,7 +3931,7 @@ export default function TheProof() {
   const [wishlistMap,  setWishlistMap]  = useState({});
   const [buildMode, setBuildMode]   = useState("installed");
   const [profile, setProfile]       = useState({
-    name: "", car: "s7", year: "2016", color: "", nickname: "", tuner: "", note: "", public: false
+    name: "", car: PLATFORM.defaultModelId, year: "2016", color: "", nickname: "", tuner: "", note: "", public: false
   });
   const [profileSaved, setProfileSaved] = useState(false);
   // #7f visibility switch. Off means the user's own row is withheld from the
@@ -4384,22 +4219,22 @@ export default function TheProof() {
       const joined = (profs || [])
         .map(p => {
           const b = buildMap[p.user_id] || {};
-          const installed = b.installed_map || {};
+          const installed = normaliseBuildMap(b.installed_map || {});   // R-MR1
           const modCount = Object.keys(installed).filter(k => installed[k]).length;
           const userRuns = (runsByUser[p.user_id] || []).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
           // #4d leads each card with an hp figure. Computed with the same
           // estimator the Garage uses, so a build never shows one number here
           // and another on its own page.
-          const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
+          const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === PLATFORM.defaultModelId);
           // BUG-033: only a 60-130 something can check counts as their best.
           // BUG-038: a build's best (and its ✓ PROVEN) is verified only.
-          const buildCtx = { modelId: car.id, installedMap: installed, board: LEADERBOARD };
+          const buildCtx = { platform: PLATFORM, modelId: car.id, installedMap: installed, board: LEADERBOARD };
           const best60 = bestVerifiedRun(userRuns, buildCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, buildCtx) }).proven });
           // A trap counts as a best only on a 60-130 run something checked.
           const bestTrapRun = userRuns
-            .filter(r => r.trap != null && !isUncheckedRun(r, { modelId: car.id, installedMap: installed, board: LEADERBOARD }))
+            .filter(r => r.trap != null && !isUncheckedRun(r, { platform: PLATFORM, modelId: car.id, installedMap: installed, board: LEADERBOARD }))
             .sort((a, b) => b.trap - a.trap)[0];
-          const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_4OT_BASE : car.hp;
+          const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_BASE : car.hp;
           return {
             ...p, installed_map: installed, modCount, runs: userRuns,
             estHp: modCount ? Math.max(car.hp, carBase + calcTotals(installed, p.car).hp) : car.hp,
@@ -4420,18 +4255,19 @@ export default function TheProof() {
       try {
         // Profile
         const { data: prof } = await sb.from("profiles").select("*").eq("user_id", uid).single();
-        if (prof) setProfile({ name:prof.name||"", car:prof.car||"s7", year:prof.year||"2016",
+        if (prof) setProfile({ name:prof.name||"", car:prof.car||PLATFORM.defaultModelId, year:prof.year||"2016",
           color:prof.color||"", nickname:prof.nickname||"", tuner:prof.tuner||"", note:prof.note||"" });
 
         // Build (installed + wishlist)
         const { data: build } = await sb.from("builds").select("*").eq("user_id", uid).single();
-        if (build?.installed_map) setInstalledMap(build.installed_map);
-        if (build?.wishlist_map)  setWishlistMap(build.wishlist_map);
+        // R-MR1: saved pairs that moved slot are read where they live now.
+        if (build?.installed_map) setInstalledMap(normaliseBuildMap(build.installed_map));
+        if (build?.wishlist_map)  setWishlistMap(normaliseBuildMap(build.wishlist_map));
 
         // Community leaderboard (falls back to hardcoded LEADERBOARD if empty).
         // `board` is the sheet tab the row came from (P0-06). A table that
         // predates the column reads it as null rather than dropping it.
-        const { data: lb } = await sb.from("leaderboard").select("*").order("rank");
+        const { data: lb } = await sb.from(PLATFORM.board.table).select("*").order("rank");
         if (lb?.length) setLiveLeaderboard(lb.map(r => ({
           rank:r.rank, driver:r.driver, car:r.car, tuner:r.tuner,
           t60130:r.t60130, et:r.et, mph:r.mph, turbo:r.turbo, fuel:r.fuel,
@@ -4446,7 +4282,7 @@ export default function TheProof() {
     loadLikes();        // community like counts + this user's own likes
   }, []);
 
-  const currentModel = MODELS.find(m => m.id === profile.car) || MODELS.find(m=>m.id==="s7");
+  const currentModel = MODELS.find(m => m.id === profile.car) || MODELS.find(m=>m.id===PLATFORM.defaultModelId);
   const modelId = currentModel.id;
 
   // Stats for installed
@@ -4482,8 +4318,8 @@ export default function TheProof() {
   // Normalize base HP for non-RS 4.0T when aftermarket tuning mods are present
   // (S6/S7/A8/S8 are the same block — stock differences are OEM turbo/tune only)
   // Only a tune or turbo with a stated gain moves the base (R6a, usesBlockBase).
-  const baseHp        = usesBlockBase(installedMap, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
-  const baseHpCombined= usesBlockBase({ ...installedMap, ...wishlistMap }, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
+  const baseHp        = usesBlockBase(installedMap, modelId) ? NORMALIZED_BASE : currentModel.hp;
+  const baseHpCombined= usesBlockBase({ ...installedMap, ...wishlistMap }, modelId) ? NORMALIZED_BASE : currentModel.hp;
 
   // Floored at the model's own stock (spec §1): normalising an S8 to the 450
   // block baseline must never show it slower than it left the factory.
@@ -4501,10 +4337,15 @@ export default function TheProof() {
   // ── LIKELY TIMES (P1-10) ────────────────────────────────────────────────
   // One projection, from lib/timeModel.js, read by the Garage, Profile, the
   // part card, the live region AND the plausibility check. The offset is the
-  // same trapOffset() the board and the held check use, computed once here,
-  // so a projected (time, trap) pair can never be held by the band that
-  // judges the board.
-  const myBandOffset = trapOffset(liveLeaderboard, timeForTrap).offset;
+  // same board offsets the held check uses, computed once here, so a projected
+  // (time, trap) pair can never be held by the band that judges the board.
+  // D-3: offsets are per drivetrain on a mixed board (pooled below 4 trap
+  // rows, and always pooled on a single-drivetrain board like the 4.0T). A
+  // projection uses this car's drivetrain; a RUN is judged with the drivetrain
+  // in its own car_snapshot (offsetForRun), never the car as saved today.
+  const lbOffsets = boardOffsetsFor(PLATFORM, liveLeaderboard);
+  const offsetForRun = run => offsetFor(lbOffsets, runDrivetrain(PLATFORM, run));
+  const myBandOffset = offsetFor(lbOffsets, drivetrainOfModel(PLATFORM, modelId));
   const likely = likelyTimes({ modelId, crankTotal: totalHp, offset: myBandOffset, board: liveLeaderboard });
   const likelyRange = rangeText(likely);
   // What one part takes off this build (lib/timeModel.js partGain: the build
@@ -4541,7 +4382,7 @@ export default function TheProof() {
   const nextRec = recs[0] || null;
 
   // BUG-033: the same car, build and board the held check uses.
-  const myCheckCtx = { modelId, installedMap, board: liveLeaderboard, offset: myBandOffset };
+  const myCheckCtx = { platform: PLATFORM, modelId, installedMap, board: liveLeaderboard, offsets: lbOffsets };
   const myProof = run => runProof(run, { unchecked: isUncheckedRun(run, myCheckCtx) });
   // Leaderboard placement is gated on evidence: only datalog/slip-backed runs
   // can place, and the number of runs that could NOT place is counted so the
@@ -4565,7 +4406,7 @@ export default function TheProof() {
       t60130: run.time,
       mph: run.type === "60-130" ? (run.trap ?? null) : null,
       modelTime: likely?.p50 ?? null,
-      offset: myBandOffset,
+      offset: offsetForRun(run),
       timeForTrap,
     });
   }
@@ -5085,10 +4926,10 @@ Fields to extract:
   // `rank` column said. Rank is now an ascending sort over VERIFIED rows and
   // nothing else, so the displayed order cannot disagree with the displayed
   // times. The band self-calibrates off the whole population, not the filtered
-  // slice, so switching class filters never changes who is held.
-  const lbCalibration = trapOffset(liveLeaderboard, timeForTrap);
+  // slice, so switching class filters never changes who is held (D-3: each
+  // row's own drivetrain offset, from lbOffsets, computed on every row).
   const judgeBoardRow = r => judgeTime({
-    t60130: r.t60130, mph: r.mph, offset: lbCalibration.offset, timeForTrap,
+    t60130: r.t60130, mph: r.mph, offset: offsetFor(lbOffsets, rowDrivetrain(PLATFORM, r)), timeForTrap,
   });
   // BUG-022: the whole board, unfiltered, ranked by the same rankBoard and
   // judge as Times → Leaderboard on "All". Every surface outside the board that
@@ -5506,7 +5347,9 @@ Fields to extract:
       const verdict = judgeTime({
         t60130: t,
         mph: runForm.trap ? parseFloat(runForm.trap) : null,
-        modelTime: likely?.p50 ?? null, offset: myBandOffset, timeForTrap,
+        // The run as it will be saved: no car_snapshot until P0-04, so the
+        // same pooled-or-drivetrain offset judgeMyRun will give it afterwards.
+        modelTime: likely?.p50 ?? null, offset: offsetForRun({}), timeForTrap,
       });
       // Held, or unchecked (BUG-036: a claim that won't be placed, never the rank line).
       const c = presaveVerdictConsequence(verdict,
@@ -6067,9 +5910,9 @@ Fields to extract:
 
       <div className="pf-card pfx-about">
         <div className="pf-title">About Proof.Build</div>
-        Proof.Build is a performance build platform for the Audi 4.0T community. Configure your current setup, plan your next mods, log your times, and discover what upgrades fit your goals — backed by real community data, real vendor specs, and a verified leaderboard.<br/><br/>
-        Platform: C7 / C7.5 (2013–2018) · S6 · S7 · RS6 · RS7<br/>
-        Leaderboard data: Real community runs from the Audi 4.0T Drag Racing Leaderboard.<br/>
+        Proof.Build is a performance build platform for the {PLATFORM.label} community. Configure your current setup, plan your next mods, log your times, and discover what upgrades fit your goals — backed by real community data, real vendor specs, and a verified leaderboard.<br/><br/>
+        {aboutPlatformLine(PLATFORM)}<br/>
+        Leaderboard data: Real community runs from the {SHEET_SOURCE.name}.<br/>
         Parts data: Verified against SRM, TGK Motorsport, 034 Motorsport, Autotech, IE, ECS, ARM, JXB Performance.<br/><br/>
         <span style={{color:"var(--fill-neutral)"}}>theproof.build</span> · Coming soon
       </div>
@@ -6505,7 +6348,7 @@ Fields to extract:
               model the community hasn't posted yet is how this tab used to
               dead-end. "Like yours" is opt-in. */}
           <button className={`csbtn${buildSort==="all4"?" on":""}`} aria-pressed={buildSort==="all4"}
-            onClick={()=>setBuildSort("all4")}>All 4.0T</button>
+            onClick={()=>setBuildSort("all4")}>All {PLATFORM.engine}</button>
           <button className={`csbtn${buildSort==="like"?" on":""}`} aria-pressed={buildSort==="like"}
             onClick={()=>setBuildSort("like")}>Like yours</button>
           <button className={`csbtn${buildSort==="fast"?" on":""}`} aria-pressed={buildSort==="fast"}
@@ -6534,9 +6377,9 @@ Fields to extract:
             way out, instead of "0 builds". */}
         {!communityLoading && buildSort === "like" && sameModelCount === 0 && (
           <div className="cmt-nearby">
-            <div className="cmt-nearby-hd">No {currentModel.label} 4.0T builds yet</div>
+            <div className="cmt-nearby-hd">No {currentModel.label} {PLATFORM.engine} builds yet</div>
             <p className="cmt-nearby-body">
-              Showing all 4.0T instead — <strong>{communityCount} build{communityCount===1?"":"s"}</strong> share
+              Showing all {PLATFORM.engine} instead — <strong>{communityCount} build{communityCount===1?"":"s"}</strong> share
               your engine. Post yours and you&rsquo;d be the first {currentModel.label}.
             </p>
             <button className="cmt-publish" onClick={()=>{ setActiveTab("profile"); track("publish_prompt",{from:"builds"}); }}>

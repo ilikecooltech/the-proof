@@ -18,25 +18,15 @@
 // data problem, not physics, and must not ship.
 export const GATE = { minRows: 5, bMin: 0.75, bMax: 1.25 };
 
+import { modelIdForCar, rowDrivetrain } from "./boardRows.js";
+
+export { modelIdForCar };
+
 const num = v => {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
-
-// Board `car` strings are chassis-code + model ("C7.5 RS7P", "D4.5 A8L").
-// Only the 4.0T models map: an A6/A7 badge alone doesn't say 2.0T or 3.0T,
-// and S5/A5 rows are engine swaps with no MODELS entry.
-const CAR_TOKEN_TO_MODEL = { RS6: "rs6", RS7: "rs7", S6: "s6", S7: "s7", S8: "s8", A8: "a8" };
-export function modelIdForCar(car) {
-  if (typeof car !== "string") return null;
-  const tokens = car.toUpperCase().split(/\s+/);
-  for (const raw of tokens) {
-    const t = raw.replace(/(L|P)$/, "");
-    if (CAR_TOKEN_TO_MODEL[t]) return CAR_TOKEN_TO_MODEL[t];
-  }
-  return null;
-}
 
 /** C = mean(ET × trap) over every row carrying both, and its relative σ. */
 export function etTrapConstant(board) {
@@ -54,13 +44,14 @@ export function etTrapConstant(board) {
  * Fit b and σ. Returns the fit plus a per-row residual table; `ok` is false
  * (with `reason`) when the gate fails.
  */
-export function fitCalibration(board, models) {
+export function fitCalibration(board, models, platform) {
+  if (!platform) throw new Error("fitCalibration needs the platform (car tokens, drivetrains)");
   const byId = new Map(models.map(m => [m.id, m]));
   const { C, sigmaC, n: nC } = etTrapConstant(board);
   const rows = [];
   (board || []).forEach(r => {
     const t = num(r.t60130), mph = num(r.mph);
-    const id = modelIdForCar(r.car);
+    const id = modelIdForCar(r.car, platform);
     const m = id && byId.get(id);
     // A model with no sourced anchor (t60130 null, P1-11 S2) can't calibrate.
     if (t === null || mph === null || !m || !C || num(m.t60130) === null || num(m.et) === null) return;
@@ -96,7 +87,26 @@ export function fitCalibration(board, models) {
   if (rows.length < GATE.minRows) { ok = false; reason = `n = ${rows.length} < ${GATE.minRows}`; }
   else if (!(b >= GATE.bMin && b <= GATE.bMax)) { ok = false; reason = `b = ${b.toFixed(3)} outside [${GATE.bMin}, ${GATE.bMax}]`; }
 
-  return { ok, reason, b, sigma, sigmaRms, C, sigmaC, nC, n: rows.length, rmsS, bias, rows };
+  return { ok, reason, b, sigma, sigmaRms, C, sigmaC, nC, n: rows.length, rmsS, bias, rows,
+    byDrivetrain: cByDrivetrain(board, platform) };
+}
+
+// D-3: a drivetrain's own C, only on a board that mixes drivetrains and only
+// when that drivetrain has at least this many ET + trap rows. It feeds the ET
+// estimate alone, never rank or the held check. A single-drivetrain board
+// (the 4.0T) never gets one, so its JSON and its estimates don't change.
+export const MIN_DRIVETRAIN_C_ROWS = 5;
+
+/** `{ [drivetrain]: { C, sigmaC, n } }` for drivetrains at ≥ 5 rows, or null. */
+export function cByDrivetrain(board, platform) {
+  if (!platform || platform.drivetrains.length < 2) return null;
+  const out = {};
+  for (const { id: dt } of platform.drivetrains) {
+    const rows = (board || []).filter(r => rowDrivetrain(platform, r) === dt);
+    const c = etTrapConstant(rows);
+    if (c.n >= MIN_DRIVETRAIN_C_ROWS) out[dt] = c;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Error of an arbitrary exponent on the same rows (the "today" comparison). */

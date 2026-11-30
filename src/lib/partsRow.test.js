@@ -1,8 +1,12 @@
 // node --test — P1-19: the Parts row sub-line never prints a slot or variant id.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { SLOTS, getSlotById, getVariantById } from "./catalog.js";
-import { toWhpGain } from "./units.js";
+import { catalogFor } from "./catalog.js";
+import { lossModel, soleLoss } from "./units.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+const { SLOTS, getSlotById, getVariantById } = catalogFor(P);
+const { toWhpGain } = lossModel(soleLoss(P));
 import { partsSubLine, SUB_LINE_MAX, namesOf } from "./partsRow.js";
 import { shortSlotName } from "./stages.js";
 

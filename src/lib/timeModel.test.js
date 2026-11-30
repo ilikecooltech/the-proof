@@ -4,16 +4,24 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { MODELS, LEADERBOARD, timeForTrap } from "./boardData.js";
-import { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } from "./units.js";
-import { SLOTS, buildCrankTotal } from "./catalog.js";
-import { fitCalibration } from "./calibration.js";
+import { lossModel } from "./units.js";
+import { catalogFor } from "./catalog.js";
+import { fitCalibration as fitIn } from "./calibration.js";
 import { trapOffset, judgeTime } from "./integrity.js";
-import {
-  likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, inShownRange,
-  partGain, gainText, swapGain, swapText, resolveCalibration, hasAnchor,
-  FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
-} from "./timeModel.js";
+import { curveFor } from "./trapCurve.js";
+import { timeModelFor, rangeText, inShownRange, gainText, swapText, hasAnchor } from "./timeModel.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+// The suite runs on the 4.0T, bound once, under the names it always used.
+const { models: MODELS, board: { rows: LEADERBOARD } } = P;
+const { timeForTrap } = curveFor(P.trapTable);
+const { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } = lossModel(P.loss.awd);
+const { SLOTS, buildCrankTotal } = catalogFor(P);
+const fitCalibration = (board, models) => fitIn(board, models, P);
+const {
+  likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, partGain, swapGain, resolveCalibration,
+  FALLBACK_CALIBRATION, CALIBRATION, boardModels: FOUR_LITRE,
+} = timeModelFor(P);
 
 // ── units.js ───────────────────────────────────────────────────────────────
 test("stock whp matches the spec table exactly", () => {
