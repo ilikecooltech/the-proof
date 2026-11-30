@@ -14,7 +14,10 @@ const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex").s
 const p = getPlatform("audi-40t");
 
 test("registry: one live platform, the 4.0T, and it is the current one", () => {
-  assert.equal(PLATFORMS.length, 1);
+  // Guard: units.js, catalog.js, timeModel.js, calibration.js and App.jsx read
+  // getPlatform() once at import. That is only right with one platform; the
+  // slice that passes the platform in (sizing slice 3) must land before a second.
+  assert.equal(PLATFORMS.length, 1, "module-level platform reads remain: parameterise them before adding a platform");
   assert.equal(CURRENT_PLATFORM_ID, "audi-40t");
   assert.equal(getPlatform(), p);
   assert.deepEqual(livePlatforms().map(x => x.id), ["audi-40t"]);
