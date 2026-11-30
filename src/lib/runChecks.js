@@ -68,6 +68,24 @@ export function presaveVerdictConsequence(verdict, heldText) {
   return null;
 }
 
+/**
+ * BUG-038: the best VERIFIED 60-130, the only run that may headline as a best
+ * (Times hero, Profile, share card, public page, build cards). Verified is the
+ * same predicate the board uses for your row: evidence (`isProven`, the
+ * caller's runProof) AND checked AND not held. A held run or a claim is never
+ * returned, even when it is the fastest; the next verified run is, or null.
+ * `judge` defaults to judgeRunFor; App passes its own judgeMyRun so the held
+ * call is the exact one the Garage and the board make.
+ */
+export function bestVerifiedRun(runs, ctx, { isProven, judge } = {}) {
+  if (typeof isProven !== "function") throw new Error("bestVerifiedRun needs isProven");
+  const verdictOf = judge || (r => judgeRunFor(r, ctx));
+  return (runs || [])
+    .filter(r => is60130Time(r) && !isUncheckedRun(r, ctx) && isProven(r))
+    .filter(r => { const v = verdictOf(r); return v.checked !== false && !v.held; })
+    .sort((a, b) => parseFloat(a.time) - parseFloat(b.time))[0] || null;
+}
+
 /** The best 60-130 that can count as a best run: checked (held or not, as before). */
 export function bestCountableRun(runs, ctx) {
   return (runs || [])

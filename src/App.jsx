@@ -19,7 +19,7 @@ import {
   getSlotById, getVariantById, calcTotals, usesBlockBase,
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
-import { isUncheckedRun, bestCountableRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -1726,6 +1726,10 @@ details[open] .tc-table-toggle::before{content:'▾ '}
    No opacity: the old .75 dropped the meta text to 4.19:1. */
 .run-card.run-claim{border-style:dashed;border-color:var(--line-control);background:transparent}
 .run-card.run-claim .run-time-big{color:var(--text-2)}
+/* v4 §9.5 held card: caution fill, solid caution border, time --text-3. */
+.run-card.run-held{border-color:var(--caution-bd);background:var(--caution-bg)}
+.run-card.run-held .run-time-big{color:var(--text-3)}
+.proof-held{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
 
 /* ── VEHICLE SETUP (#5a) ──
    Chip on-state is SEL from the mockup's own logic class:
@@ -1873,7 +1877,8 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 /* Readout L (§5): Plex Mono 600 40px, unit 16px. */
 .tm-hero-val{font-family:var(--font-mono);font-weight:600;font-size:40px;line-height:1;
   letter-spacing:normal;color:var(--readout);font-variant-numeric:tabular-nums}
-.tm-hero-val.tm-claim{color:var(--text-2)}
+/* BUG-038: no verified run, no number. */
+.tm-hero-none{font-family:var(--font-ui);font-weight:600;font-size:17px;line-height:1.3;color:var(--text-2)}
 .tm-hero-unit{font-size:16px;font-weight:500;color:var(--text-2);margin-left:2px}
 .tm-hero-right{text-align:right;padding-bottom:4px}
 .tm-hero-pct{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);margin-top:5px}
@@ -2296,7 +2301,6 @@ ul.bmap-plan{gap:5px}
 .pfx-stat-val{display:block;font-family:var(--font-mono);font-weight:600;font-size:19px;line-height:1.1;
   color:var(--text-hi)}
 .pfx-readout{color:var(--readout)}
-.pfx-claim{color:var(--text-2)}
 .pfx-model{color:var(--model)}
 .pfx-est{font-size:15px;line-height:21px;white-space:nowrap}
 .pfx-none{color:var(--text-3)}
@@ -3825,8 +3829,9 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
     })
     .filter(Boolean);
   const modCount = installedSlots.length;
-  // BUG-033: an unchecked 60-130 never becomes the page's best run.
-  const best60130 = bestCountableRun(runs, { modelId: profile.car, installedMap, board });
+  // BUG-033/038: the page's best is verified only: never a claim, never held.
+  const pageCtx = { modelId: profile.car, installedMap, board };
+  const best60130 = bestVerifiedRun(runs, pageCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, pageCtx) }).proven });
   const bestTime  = best60130 ? `${best60130.time}s` : (bestRun60130 ? `${bestRun60130.time}s` : "—");
   const fuelGuess = (runs.find(r => r.fuel) || {}).fuel || "—";
   const slug = `theproof.build/${handle}/${model.label.toLowerCase().replace(/\s+/g, "-")}`;
@@ -4358,7 +4363,9 @@ export default function TheProof() {
           // and another on its own page.
           const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
           // BUG-033: only a 60-130 something can check counts as their best.
-          const best60 = bestCountableRun(userRuns, { modelId: car.id, installedMap: installed, board: LEADERBOARD });
+          // BUG-038: a build's best (and its ✓ PROVEN) is verified only.
+          const buildCtx = { modelId: car.id, installedMap: installed, board: LEADERBOARD };
+          const best60 = bestVerifiedRun(userRuns, buildCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, buildCtx) }).proven });
           // A trap counts as a best only on a 60-130 run something checked.
           const bestTrapRun = userRuns
             .filter(r => r.trap != null && !isUncheckedRun(r, { modelId: car.id, installedMap: installed, board: LEADERBOARD }))
@@ -4994,6 +5001,11 @@ Fields to extract:
   // not have to be datalogged to be checked — a claim that the model cannot
   // account for is exactly the case #7a exists to surface.
   const bestRunVerdict = judgeMyRun(bestRun60130);
+  // BUG-038: the only run that may headline as "your best" (Times hero,
+  // Profile, share card, public page). Same predicate as your board row:
+  // evidence (myProof) AND checked AND not held (judgeMyRun). A held run or a
+  // claim never headlines; with no verified run the hero says so.
+  const verifiedBest = bestVerifiedRun(runs, myCheckCtx, { isProven: r => myProof(r).proven, judge: judgeMyRun });
   // Quarter-mile runs are never checked (judgeTime is 60-130 only), so they are
   // claims (Darrell, 2026-11-30): the tile shows the LATEST one, labelled a
   // claim, never a "best".
@@ -5043,9 +5055,11 @@ Fields to extract:
     const isOpen   = selectedRunId===run.id;
     const hasSplits = run.splits && Object.keys(run.splits).length>0;
     const proof     = myProof(run);
+    // BUG-038: held wins over evidence. A held run is never shown as ✓ LOG.
+    const held      = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
     return (
       <div key={run.id} id={`run-${run.id}`}
-        className={`run-card${isOpen?" selected":""}${proof.proven?"":" run-claim"}`}>
+        className={`run-card${isOpen?" selected":""}${held?" run-held":proof.proven?"":" run-claim"}`}>
         <button className="run-del" aria-label={`Delete the ${run.type} run logged ${run.date}`}
           onClick={e=>{e.stopPropagation();deleteRun(run.id);}}>
           <span aria-hidden="true">×</span>
@@ -5057,9 +5071,9 @@ Fields to extract:
           <span className="run-date">{run.date}</span>
           <span className="run-proof-row">
             <span className="run-type">{run.type}</span>
-            <span className={`proof-chip${proof.proven?" proof-log":" proof-claim"}`}>
-              <span aria-hidden="true"><GlyphText text={proof.label} /></span>
-              <span className="sr-only">{proof.words}</span>
+            <span className={`proof-chip${held?" proof-held":proof.proven?" proof-log":" proof-claim"}`}>
+              <span aria-hidden="true"><GlyphText text={held ? "▲ HELD" : proof.label} /></span>
+              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : proof.words}</span>
             </span>
           </span>
         </div>
@@ -5420,8 +5434,8 @@ Fields to extract:
     .filter(r => !judgeTime({ t60130: r.t60130, mph: r.mph, offset: myBandOffset, timeForTrap }).held)
     .map(r => Number(r.t60130)).filter(Number.isFinite);
   const fieldPercentile = (() => {
-    if (!bestRun60130 || judgeMyRun(bestRun60130).held) return null;
-    const mine = parseFloat(bestRun60130.time);
+    if (!verifiedBest) return null;
+    const mine = parseFloat(verifiedBest.time);
     if (!Number.isFinite(mine) || verifiedField.length === 0) return null;
     return Math.round((verifiedField.filter(t => t > mine).length / verifiedField.length) * 100);
   })();
@@ -5511,14 +5525,20 @@ Fields to extract:
         <div className="tm-hero-left">
           <div className="tm-hero-lbl">Your best</div>
           <div className="tm-hero-row">
-            <span className={`tm-hero-val${bestRun60130 && !myProof(bestRun60130).proven ? " tm-claim" : ""}`}>
-              {runsLoading ? "…" : bestRun60130 ? bestRun60130.time : "—"}
-              <span className="tm-hero-unit">s</span>
-            </span>
+            {runsLoading ? (
+              <span className="tm-hero-val">…</span>
+            ) : verifiedBest ? (
+              <span className="tm-hero-val">
+                {verifiedBest.time}
+                <span className="tm-hero-unit">s</span>
+              </span>
+            ) : (
+              <span className="tm-hero-none">No verified run yet</span>
+            )}
           </div>
         </div>
         <div className="tm-hero-right">
-          <ProofBadge run={bestRun60130} unchecked={isUncheckedRun(bestRun60130, myCheckCtx)}
+          <ProofBadge run={verifiedBest} unchecked={isUncheckedRun(verifiedBest, myCheckCtx)}
             onOpen={id=>{ setActiveTab("times"); setSelectedRunId(id); }} />
           {fieldPercentile != null && (
             <div className="tm-hero-pct">faster than {fieldPercentile}% of field</div>
@@ -5532,7 +5552,7 @@ Fields to extract:
           ranking and the percentile above it. */}
       <FieldBands
         times={verifiedField}
-        mine={bestRun60130 && !judgeMyRun(bestRun60130).held ? parseFloat(bestRun60130.time) : null}
+        mine={verifiedBest ? parseFloat(verifiedBest.time) : null}
       />
 
       <h2 className="section-title">
@@ -5791,13 +5811,14 @@ Fields to extract:
         return s ? { name: canonicalSlotName(s), brand: getVariantById(sid, vid)?.brand || "" } : null;
       })
       .filter(Boolean);
-    const best = bestCountableRun(runs, myCheckCtx);   // BUG-033: never an unchecked claim
+    const best = verifiedBest;   // BUG-033/038: never a claim, never held
     const fuel = (runs.find(r => r.fuel) || {}).fuel || "—";
     const initials = getInitials(profile.name);
     // Rank is a real placement or nothing — never a placeholder number.
     // NULL IS NOT ZERO (09): quarter-mile-only entries have no 60–130 time, and
     // Number(null) is 0, which would count every one of them as faster than you.
-    const myRank = myBoardRuns.proven
+    // BUG-038: the same gate as your board row: a held run has no rank.
+    const myRank = myBoardRuns.proven && !myRunVerdict.held
       ? liveLeaderboard.filter(r => Number.isFinite(Number(r.t60130)) && r.t60130 != null
           && Number(r.t60130) < parseFloat(myBoardRuns.proven.time)).length + 1
       : null;
@@ -5824,7 +5845,7 @@ Fields to extract:
           </span>
           <span className="pfx-stat">
             {best || !likelyRange ? (
-              <span className={`pfx-stat-val ${best && !myProof(best).proven ? "pfx-claim" : "pfx-readout"}`}>{best ? best.time : "—"}</span>
+              <span className="pfx-stat-val pfx-readout">{best ? best.time : "—"}</span>
             ) : (
               <>
                 <span className="pfx-stat-val pfx-model pfx-est" aria-hidden="true">{likelyRange.text}</span>
@@ -6762,7 +6783,7 @@ Fields to extract:
         <PublicPageSheet
           profile={profile}
           installedMap={installedMap}
-          bestRun60130={bestRun60130}
+          bestRun60130={verifiedBest}
           runs={runs}
           board={liveLeaderboard}
           onClose={()=>setShowPublicPage(false)}

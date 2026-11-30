@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LEADERBOARD, timeForTrap } from "./boardData.js";
 import { trapOffset, judgeTime, rankBoard } from "./integrity.js";
-import { isUncheckedRun, bestCountableRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE, latestQuarterMileClaim } from "./runChecks.js";
+import { isUncheckedRun, bestCountableRun, bestVerifiedRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE, latestQuarterMileClaim } from "./runChecks.js";
 
 const board = LEADERBOARD;
 const withLog = (time, extra = {}) => ({ id: `r${time}`, type: "60-130", time, splits: { "60-100": 1.1 }, datalog: { name: "x.csv" }, ...extra });
@@ -128,4 +128,40 @@ test("every own-run proof label in App.jsx goes through the unchecked check", ()
   assert.deepEqual(bare, [], "a bare runProof(run) would label an unchecked run as proven");
   assert.ok(!/\.filter\(r\s*=>\s*r\.type\s*===\s*"60-130"\s*&&\s*r\.time\s*!=\s*null\)\.sort/.test(app),
     "best-run picks go through bestCountableRun");
+});
+
+test("BUG-038: a held run is never picked as the best, however fast", () => {
+  const ctx = { modelId: "rs7", installedMap: {}, board };
+  const isProven = r => !!r.datalog || !!r.videoUrl;
+  const held = withLog(4.3);                                  // datalog attached, outside the band
+  const slipHeld = { id: "slip", type: "60-130", time: 0.5, videoUrl: "https://x" };
+  const verified = withLog(8.5);
+  const claim = { id: "c", type: "60-130", time: 8.2 };       // checked, no evidence
+  assert.equal(judgeRunFor(held, ctx).held, true);
+  assert.equal(judgeRunFor(slipHeld, ctx).held, true);
+  // Alone, a held run gives no best at all ("No verified run yet").
+  assert.equal(bestVerifiedRun([held], ctx, { isProven }), null);
+  assert.equal(bestVerifiedRun([slipHeld, held], ctx, { isProven }), null);
+  // Beside a slower verified run, the verified run is the best.
+  assert.equal(bestVerifiedRun([held, slipHeld, verified], ctx, { isProven }), verified);
+  // A quicker claim never headlines either.
+  assert.equal(bestVerifiedRun([claim, verified], ctx, { isProven }), verified);
+  // An unchecked run (A6 2.0T, no trap) is never verified.
+  assert.equal(bestVerifiedRun([withLog(0.5)], { modelId: "a6_20t", board }, { isProven }), null);
+  // The caller's own held verdict is honoured (App passes judgeMyRun).
+  assert.equal(bestVerifiedRun([verified], ctx, { isProven, judge: () => ({ checked: true, held: true }) }), null);
+  // bestCountableRun is unchanged: it still returns the checked run, held or not.
+  assert.equal(bestCountableRun([held, verified], ctx), held);
+});
+
+test("BUG-038: the Times hero, Profile, share card and public page headline the verified best only", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  assert.ok(/const verifiedBest = bestVerifiedRun\(runs, myCheckCtx, \{ isProven: r => myProof\(r\)\.proven, judge: judgeMyRun \}\)/.test(app));
+  assert.ok(/<ProofBadge run=\{verifiedBest\}/.test(app), "hero badge is the verified best");
+  assert.ok(!/<ProofBadge run=\{bestRun60130\}/.test(app));
+  assert.ok(/No verified run yet/.test(app));
+  assert.ok(/const best = verifiedBest;/.test(app), "Profile and share card");
+  assert.ok(/bestRun60130=\{verifiedBest\}/.test(app), "own public page");
+  assert.ok(/myBoardRuns\.proven && !myRunVerdict\.held\s*\n\s*\? liveLeaderboard/.test(app), "no Profile rank for a held run");
 });
