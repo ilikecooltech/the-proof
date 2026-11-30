@@ -61,18 +61,19 @@ export function partsSubLine(slot, { variantId, installed, enabler, missing, run
     const target = getSlotById(enabler.targetId);
     const what = `${verb} ${shortSlotName(target)}`;
     const gain = `${what} +${toWhpGain(enabler.targetGain)}`;
-    // Keep the part's name before the gain: drop "+N" if that is what it takes.
-    for (const tail of [gain, what]) {
-      const n = pick(names, [tail]);
-      if (n) return join([n, tail]);
-    }
-    return gain;
+    // Theo: the number outranks the name. {name} · {gain}, then {gain}, then
+    // {what} only if the gain alone is still over the limit.
+    const n = pick(names, [gain]);
+    if (n) return join([n, gain]);
+    return fits(gain) ? gain : what;
   }
   const pct = runPct != null ? `${runPct}% run this` : null;
   if (missing.length) {
-    const needs = `needs ${missing.map(m => shortSlotName(getSlotById(m))).join(" + ")}`;
-    const line = join([pct, needs]);
-    return fits(line) ? line : needs;
+    const parts = missing.map(m => shortSlotName(getSlotById(m)));
+    const all = `needs ${parts.join(" + ")}`;
+    // Drop the % first, then cap the list: "needs custom map + 2 more".
+    for (const line of [join([pct, all]), all]) if (fits(line)) return line;
+    return parts.length > 1 ? `needs ${parts[0]} + ${parts.length - 1} more` : all;
   }
   // Fuel hardware makes nothing until a tune can command it — the estimator
   // credits it with zero, so the row says so rather than implying the gain

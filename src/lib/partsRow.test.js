@@ -99,7 +99,10 @@ test("P1-19: within a slot, no two variants produce the same line in the same st
     if (slot.variants.length < 2) continue;
     states.push({ missing: [], enabler: { kind: "supports", targetId: otherSlot(slot).id, targetGain: 243 } });
     for (const st of states) {
-      const lines = slot.variants.map(v => partsSubLine(slot, { ...st, variantId: v.id }, deps));
+      let lines = slot.variants.map(v => partsSubLine(slot, { ...st, variantId: v.id }, deps));
+      // Theo: on an enabler line the gain outranks the name, so a line that
+      // had to drop the name ("supports stage 1 +219") is allowed to repeat.
+      if (st.enabler) lines = lines.filter(l => l.includes(" · "));
       assert.equal(new Set(lines).size, lines.length, `${slot.id} ${JSON.stringify(st)}: ${lines.join(" | ")}`);
     }
     states.pop();
@@ -121,4 +124,32 @@ test("P1-19: Theo's sample lines", () => {
   assert.equal(line("fuel_lines", "10an", { installed: true }), "R/E -10AN · installed");
   assert.equal(line("ecu_s1", "srm_s1", { runPct: 10 }), `SRM · 10% run this · ${getSlotById("ecu_s1").variants.length} options`);
   assert.equal(line("port_inj_full", "nos_port", { installed: true }), "Nitrous Outlet · installed");
+});
+
+test("P1-19 (Theo): enabler lines keep the gain over the name, and drop the gain only if still over 34", () => {
+  const enabler = (slotId, variantId, targetId, kind = "supports") =>
+    partsSubLine(getSlotById(slotId), { variantId, missing: [], enabler: { kind, targetId, targetGain: 280 } }, deps);
+  const g = toWhpGain(280);
+  assert.equal(enabler("ecu_custom", "ds1_srm", "turbo_upgrade", "gates"), `DS1 · gates turbo +${g}`);
+  // Too long with any name: the number stays, the name goes.
+  const noName = enabler("turbo_upgrade", "g40_1150", "ecu_s1");
+  assert.equal(noName, `supports stage 1 +${g}`);
+  // And every enabler line, named or not, fits.
+  for (const slot of SLOTS) for (const v of [...slot.variants, { id: undefined }]) for (const t of SLOTS.slice(0, 8)) {
+    const l = partsSubLine(slot, { variantId: v.id, missing: [], enabler: { kind: "supports", targetId: t.id, targetGain: 1000 } }, deps);
+    assert.ok(l.length <= SUB_LINE_MAX, `${slot.id}/${v.id}: "${l}"`);
+  }
+});
+
+test("P1-19 (Theo): a long needs list caps as \"needs {first} + {k} more\"", () => {
+  const slot = getSlotById("turbo_upgrade");
+  const missing = ["ecu_custom", "hpfp", "port_inj", "downpipe"].filter(id => getSlotById(id));
+  assert.ok(missing.length >= 3);
+  const line = partsSubLine(slot, { variantId: "ts1", missing, runPct: 49 }, deps);
+  const first = shortSlotName(getSlotById(missing[0]));
+  assert.equal(line, `needs ${first} + ${missing.length - 1} more`);
+  assert.ok(line.length <= SUB_LINE_MAX, line);
+  // Two short names that fit are listed in full, with the % when it fits.
+  const two = partsSubLine(slot, { variantId: "ts1", missing: ["downpipe"], runPct: 49 }, deps);
+  assert.ok(!/more$/.test(two) && two.length <= SUB_LINE_MAX, two);
 });
