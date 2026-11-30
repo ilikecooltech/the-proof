@@ -645,3 +645,60 @@ Darrell: "proceed with the multi platform design". The work is on `feat/platform
 **Verification:** `npm test` 83/83 (77 + 6). Build OK (958.1 kB). Lint: the same 6 problems, none new. I diffed the page text across landing, Garage, Parts (including a turbo part sheet with fit reasons and "% of 63 logged builds"), Times and board ×3 classes, Builds, Profile and Setup against `d35411e`. After `92a1cdb` it was identical. After `9add9f3` the only difference is the About line ("C7 / C7.5 (2013–2018) · S6 · S7 · RS6 · RS7" → "4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8").
 
 **Next: slice 3**, the libs take a platform as a parameter, plus the D-3 per-drivetrain offset as ruled in plan §2.3 / §4.5: two passes, the 0.6 s guard, the 4.0T byte-identical, Sofia's A1–A10. Not started.
+
+### Slice 3 (L-13, D-3) and R-MR1 (2026-11-30, `feat/platform-registry`, local; draft PR #6 has up to `9add9f3`)
+
+**Commits:** `6f90d8c` refactor: the libs take a platform · `2a62fc5` feat(integrity): per-drivetrain offsets (D-3) · `6fdcc93` fix(parts): R-MR1.
+
+**What changed (`6f90d8c`, refactor only):**
+- No module in `src/lib` imports the registry any more:
+  - `lossModel(loss)`, `catalogFor(platform)` and `timeModelFor(platform)` replace the old globals;
+  - `fitCalibration(board, models, platform)`;
+  - `ctx.platform` is required by `judgeRunFor` and the other run checks.
+- `boardData.js` is gone. The curve lookups moved to a pure `trapCurve.js` with `curveFor(table)`.
+- Calibration is per platform: the JSON moved to `src/platforms/audi-40t/`, with a `calibrationFallback` field, and `npm run calibrate -- --platform <id>`.
+- `boardRows.js`: `rowsForPlatform` (D-1: rows with no platform belong to the one platform with `legacyRows: true`), `modelIdForCar`, `rowDrivetrain`, `runDrivetrain`.
+- `App.jsx` binds the libs to `PLATFORM` under the old names. `soleLoss()` throws on a mixed board, so whp can't silently use one drivetrain's loss for everyone. Per-car loss comes with the S58 UI.
+- Same numbers: the calibration JSON regenerates byte-identical, and a 480-point grid of estimates and verdicts hashes the same as `d35411e`.
+
+**D-3 (`2a62fc5`), how I implemented Priya's rules:**
+- `boardOffsets()` keeps the pooled offset. On a board with ≥ 2 drivetrains it adds one offset per drivetrain, used when that drivetrain has ≥ 4 qualifying trap rows.
+- Rows held under the pooled offset never feed a group.
+- **Guard placement (Priya, please confirm):** the 0.6 s guard is checked on the group's raw median, *before* the held-row exclusion. Checked after the exclusion it could never fire, because every remaining row is within 0.6 s of pooled, and so is their median.
+- Drivetrain sources:
+  - a board row: its `car_snapshot.model`, else its sheet `car` string;
+  - a user run: `car_snapshot.model` only, else unknown, which means pooled;
+  - this branch has no `car_snapshot` yet (P0-04), so every user run is pooled today.
+- Offsets come from the platform's own rows, unfiltered.
+- Per-drivetrain C needs ≥ 5 ET+trap rows and a mixed board, and is used for ET only.
+- The 4.0T never splits.
+
+**A1–A10** (`src/platforms/platforms.test.js`, on the fixture board `__fixtures__/testV8x.js`: 10 xDrive + 4 RWD; Sofia can swap in real S58 rows):
+- **Pass:** A2, A3, A4 (outcome recorded: a car saved as RWD that's really xDrive, 0.50 s quick on the RWD offset, isn't held), A6 (plus a separate guard test), A7, A8, A9, A10.
+- **A1: passes, with a spec note.** A run exactly at the RWD median can't have been held under pooled, because the guard keeps groups ≤ 0.6 s from pooled. The test uses an honest run inside the RWD band that the pooled band holds. **Priya: please reword A1.**
+- **A5: the held set is invariant under drivetrain, chassis and class filters (pass).** The rank-number half is MP-3 (slice 4) and isn't asserted.
+- **A10 (4.0T):** offset −0.322 (n 8), held set [Skip Hickey], the same board-order hash, and the same 480-point grid as `d35411e`.
+
+**Fixture leak check:**
+- Lib outputs on the fixture contain no "4.0T", "Audi", "86%" or 4.0T model/variant ids.
+- A source test fails if any `src/lib` module imports `src/platforms` or calls `getPlatform()`. This replaces slice 1's one-platform guard.
+- Theo's rendered-DOM check on a fixture platform needs a way to boot the app on another platform (routing, slice 6). Not done here.
+
+**R-MR1 (`6fdcc93`):**
+- `milltek_res` is removed from `catback_full`.
+- `normaliseBuildMap()` (registry `buildRemaps`) moves `catback_full: milltek_res` to `catback`, or drops it if `catback` is taken. It applies to own installed/wishlist and community builds.
+- The uniqueness allow-list is empty.
+
+AC results:
+1. Pass: one slot, no exceptions.
+2. Pass: both maps load as ruled, and every pair resolves.
+3. Pass by construction: the card reads `likeCounts[v.id]`, which a test checks. The live count wasn't checked against prod.
+4. Pass: the `catback_full` sheet no longer lists it (page text: "8 options", was 9).
+
+The read-only count query for Darrell is `eng/r-mr1-milltek-count.sql`.
+
+**Verification:** `npm test` 101/101. Build OK. Lint: the same 6 problems, none new. Page-text diff vs `d35411e` across every tab, a part sheet and Setup: only the D-4 About line and the `catback_full` row's "9 options" → "8 options".
+
+**Found, not fixed:** the Parts row meta prints a raw variant id ("akra_slip · 8 options" under "Cat-back · full system"). It's in `d35411e` too (`App.jsx` slot meta: `[variantId, pct, opts]`). Copy bug for Theo/Priya.
+
+**Next:** slice 4 (MP-3 whole-board rank under filters, visible) or slice 5 (the `platform` column SQL for Darrell), whichever Priya sequences.
