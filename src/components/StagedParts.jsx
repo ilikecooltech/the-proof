@@ -1,5 +1,6 @@
 import { useId } from "react";
 import { SORT_KEYS } from "../lib/stages.js";
+import { SubLine } from "./SubLine.jsx";
 
 // ── STAGED PARTS LIST (10-parts-picker-staged.md · #8a) ─────────────────────
 // Every slot on one screen, grouped by stage and ranked WITHIN each stage by
@@ -49,13 +50,18 @@ function Row({ row, onOpen }) {
       <button type="button" className={cls} onClick={() => onOpen(row.slotId)} aria-haspopup="dialog">
         <Marker row={row} />
         <span className="sp-body">
-          <span className="sp-name">{row.name}</span>
-          <span className="sp-sub">{row.sub}</span>
+          {/* The shipped app's POPULAR / BEST VALUE / RACE / TURBO MUST badges
+              survive the restructure (08 §preserve). BUG-052: the badge rides
+              the name line and drops under the name when both don't fit, so
+              it never takes width from the sub-line. */}
+          <span className="sp-head">
+            <span className="sp-name">{row.name}</span>
+            {row.tag && <span className={`sp-tag ${row.tagClass}`}>{row.tag}</span>}
+          </span>
+          {/* BUG-052: may wrap, but only after a "·", so the end of the line
+              (the gain, the prerequisite, "installed") is never cut. */}
+          <SubLine className="sp-sub" lines={row.subLines} />
         </span>
-        {/* The shipped app's POPULAR / BEST VALUE / RACE / TURBO MUST badges
-            survive the restructure (08 §preserve) — #8a adds no badge, so this
-            is additive and never displaces the sort key. */}
-        {row.tag && <span className={`sp-tag ${row.tagClass}`}>{row.tag}</span>}
         <Metric row={row} />
         <span className="sr-only">
           {/* The visible metric is a bare number under a group header that

@@ -37,6 +37,20 @@ export function namesOf(slot, variantId, getVariantById) {
   return out;
 }
 
+/**
+ * One line per name list: all names (today's line), then only names shorter
+ * than the longest, and so on, then none. Shorter names, never longer ones.
+ */
+function alternatives(names, lineFor) {
+  const out = [lineFor(names)];
+  const lengths = [...new Set(names.map(n => n.length))].sort((a, b) => b - a);
+  for (const len of lengths) {
+    const line = lineFor(names.filter(n => n.length < len));
+    if (!out.includes(line)) out.push(line);
+  }
+  return out;
+}
+
 /** The first name whose line, with `rest`, fits; null when none does. */
 function pick(names, rest) {
   return names.find(n => fits(join([n, ...rest]))) ?? null;
@@ -53,8 +67,20 @@ function named(names, tail) {
  * @param state  { variantId, installed, enabler, missing, runPct, fuelInert }
  * @param deps   { getSlotById, getVariantById, toWhpGain }
  */
-export function partsSubLine(slot, { variantId, installed, enabler, missing, runPct, fuelInert }, { getSlotById, getVariantById, toWhpGain }) {
-  const names = namesOf(slot, variantId, getVariantById);
+export function partsSubLine(slot, state, deps) {
+  return partsSubLines(slot, state, deps)[0];
+}
+
+/**
+ * The same line with ever shorter names (BUG-053): the first is partsSubLine;
+ * each next one drops the longest remaining name, the last carries none. The
+ * row shows the first whose segments fit its measured column (SubLine).
+ */
+export function partsSubLines(slot, state, deps) {
+  return alternatives(namesOf(slot, state.variantId, deps.getVariantById), names => partsLine(slot, state, deps, names));
+}
+
+function partsLine(slot, { installed, enabler, missing, runPct, fuelInert }, { getSlotById, toWhpGain }, names) {
   if (installed) return names.length ? named(names, "installed") : "Installed";
   if (enabler) {
     const verb = enabler.kind === "gates" ? "gates" : "supports";
@@ -89,3 +115,52 @@ export function partsSubLine(slot, { variantId, installed, enabler, missing, run
   if (fits(join([pct, opts]))) return join([pct, opts]);
   return pct || pick(names, []) || "";
 }
+
+// ── GARAGE BUILD MAP SUB-LINE (BUG-051) ─────────────────────────────────────
+// The Garage build map's line under each slot, on the same naming rule as the
+// Parts rows: the part's name ("{brand} {label}", else short, else brand) and
+// the row's reason, within SUB_LINE_MAX, never a slot or variant id.
+//
+//   installed  "{name} · installed", or "Installed" with no catalog variant
+//   next       "{name} · clears {chip}" (the chip it clears), else "{name}",
+//              else "next up"; the chip outranks the name if both can't fit
+//   open       "{name} · {pct}% of builds" for the path's popular pick,
+//              else "{pct}% of builds"
+//   plan       the Planner map: "{name} · {tail}" ("survives end-state",
+//              "replaced at the goal", "buy once, at the goal"), else "{name}"
+//              (the row's KEEPS / ORPH marker carries the reason), else "{tail}"
+
+/**
+ * @param slot   the catalog slot
+ * @param state  { kind: "inst" | "next" | "open" | "plan", variantId, pct, clears, tail }
+ * @param deps   { getVariantById }
+ */
+export function buildMapSubLine(slot, state, deps) {
+  return buildMapSubLines(slot, state, deps)[0];
+}
+
+/** buildMapSubLine with ever shorter names, as partsSubLines (BUG-053). */
+export function buildMapSubLines(slot, state, deps) {
+  return alternatives(namesOf(slot, state.variantId, deps.getVariantById), names => buildMapLine(state, names));
+}
+
+function buildMapLine({ kind, pct, clears, tail: planTail }, names) {
+  if (kind === "plan") {
+    // The Planner row's marker already says KEEPS / ORPH, so the part's name
+    // outranks the reason: "{name} · {tail}", then "{name}", then "{tail}".
+    const n = pick(names, [planTail]);
+    if (n) return join([n, planTail]);
+    return pick(names, []) ?? planTail;
+  }
+  if (kind === "inst") return names.length ? named(names, "installed") : "Installed";
+  if (kind === "next") {
+    if (clears) return named(names, `clears ${clears}`);
+    return pick(names, []) ?? "next up";
+  }
+  const tail = pct != null ? `${pct}% of builds` : null;
+  if (!tail) return pick(names, []) ?? "";
+  return named(names, tail);
+}
+
+// Where a sub-line may wrap, and the narrow-column fallback, live in
+// components/SubLine.jsx (BUG-052/053/054).

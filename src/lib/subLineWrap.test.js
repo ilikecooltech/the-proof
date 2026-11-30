@@ -1,0 +1,67 @@
+// node --test — BUG-052/053/054: sub-lines wrap only after a "·", never at a
+// space or hyphen inside a name, fall back to shorter names before they would
+// clip, and break a word rather than hide it.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { catalogFor } from "./catalog.js";
+import { lossModel, soleLoss } from "./units.js";
+import { getPlatform } from "../platforms/index.js";
+import { partsSubLines, buildMapSubLines, partsSubLine, buildMapSubLine, namesOf } from "./partsRow.js";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const app = readFileSync(join(here, "../App.jsx"), "utf8");
+const staged = readFileSync(join(here, "../components/StagedParts.jsx"), "utf8");
+const subLine = readFileSync(join(here, "../components/SubLine.jsx"), "utf8");
+const css = cls => {
+  const at = app.indexOf(`\n.${cls}{`);
+  return at < 0 ? "" : app.slice(at, app.indexOf("}", at) + 1);
+};
+const P = getPlatform("audi-40t");
+const { SLOTS, getSlotById, getVariantById } = catalogFor(P);
+const { toWhpGain } = lossModel(soleLoss(P));
+const deps = { getSlotById, getVariantById, toWhpGain };
+
+test("BUG-053: alternatives start with today's line and only ever shorten the name", () => {
+  for (const slot of SLOTS) for (const v of slot.variants) {
+    const pl = partsSubLines(slot, { variantId: v.id, missing: [], runPct: 25 }, deps);
+    assert.equal(pl[0], partsSubLine(slot, { variantId: v.id, missing: [], runPct: 25 }, deps));
+    assert.equal(new Set(pl).size, pl.length, "no repeats");
+    // Each fallback's name is shorter than the one before it.
+    const nameLen = l => Math.max(0, ...namesOf(slot, v.id, getVariantById).filter(n => l.startsWith(n)).map(n => n.length));
+    for (let i = 1; i < pl.length; i++) assert.ok(nameLen(pl[i]) < nameLen(pl[i - 1]) || nameLen(pl[i]) === 0, `${v.id}: ${pl.join(" | ")}`);
+    for (const st of [{ kind: "inst" }, { kind: "open", pct: 30 }, { kind: "plan", tail: "survives end-state" }]) {
+      const bl = buildMapSubLines(slot, { ...st, variantId: v.id }, { getVariantById });
+      assert.equal(bl[0], buildMapSubLine(slot, { ...st, variantId: v.id }, { getVariantById }));
+      for (let i = 1; i < bl.length; i++) assert.ok(nameLen(bl[i]) < nameLen(bl[i - 1]) || nameLen(bl[i]) === 0, `${v.id}/${st.kind}: ${bl.join(" | ")}`);
+    }
+  }
+  const arm = buildMapSubLines(getSlotById("downpipe"), { kind: "plan", variantId: "arm_dp", tail: "survives end-state" }, { getVariantById });
+  assert.ok(arm.length >= 2 && arm.at(-1).length < arm[0].length, arm.join(" | "));
+  assert.equal(arm.at(-1), "survives end-state", "the last fallback carries no name");
+});
+
+test("BUG-053/054: SubLine renders nowrap segments split after each dot, the text unchanged", () => {
+  assert.ok(subLine.includes('const parts = String(line ?? "").split(" · ");'));
+  assert.ok(subLine.includes('className={current.broken ? "seg seg-break" : "seg"}'));
+  assert.ok(css("seg").includes("white-space:nowrap"), "no wrap at a space or hyphen inside a segment");
+  const brk = css("seg-break");
+  assert.ok(brk.includes("overflow-wrap:anywhere") && brk.includes("white-space:normal"), "last resort breaks, never clips");
+  assert.ok(!/\\u2011|\\u00a0/.test(subLine), "the text keeps its own hyphens and spaces");
+});
+
+test("BUG-052/053: Parts rows, the Garage map and the Planner all render through SubLine", () => {
+  assert.ok(staged.includes('<SubLine className="sp-sub" lines={row.subLines} />'));
+  assert.ok(app.includes('<SubLine className="bmap-sub" lines={r.sub} />'), "Garage map");
+  assert.equal(app.split('<SubLine className="bmap-sub"').length - 1, 3, "Garage map + two Planner lines");
+  assert.ok(!/breakAfterDots/.test(app + staged));
+  for (const cls of ["sp-sub", "bmap-sub"]) {
+    const rule = css(cls);
+    assert.ok(rule.includes("white-space:normal") && !rule.includes("text-overflow:ellipsis"), rule);
+  }
+  const head = staged.slice(staged.indexOf('<span className="sp-head">'), staged.indexOf('<SubLine className="sp-sub"'));
+  assert.ok(head.includes('<span className="sp-name">') && head.includes("className={`sp-tag"), "tag inside the name line");
+  assert.ok(css("sp-head").includes("flex-wrap:wrap"));
+});

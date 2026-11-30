@@ -20,7 +20,8 @@ import { SheetChip } from "./components/SheetChip.jsx";
 import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
 import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
-import { partsSubLine } from "./lib/partsRow.js";
+import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
+import { SubLine } from "./components/SubLine.jsx";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
 // The one board this app shows, from the platform registry (src/platforms).
@@ -1881,8 +1882,10 @@ ul.bmap-plan{gap:5px}
 .bmap-name{font-family:var(--font-ui);font-weight:600;font-size:14.5px;line-height:normal;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bmap-inst .bmap-name{color:var(--text-hi)}
+/* BUG-051/052: named parts make some lines longer; wrap after a "·" rather
+   than clip (components/SubLine), as the Parts rows do. */
 .bmap-sub{font-family:var(--font-mono);font-size:10.5px;letter-spacing:normal;color:var(--text-3);
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  overflow:hidden;white-space:normal;line-height:1.35}
 .bmap-rm{flex-shrink:0;min-width:44px;min-height:44px;display:inline-flex;align-items:center;
   justify-content:center;background:transparent;border:1px solid var(--line-control);border-radius:var(--r-row);
   color:var(--text-3);font-size:18px;line-height:1;cursor:pointer}
@@ -2007,12 +2010,22 @@ ul.bmap-plan{gap:5px}
 .sp-mark-next{color:var(--action)}
 .sp-mark-enabler{color:var(--model)}
 .sp-body{flex:1;min-width:0}
+/* BUG-052: name and badge share a line when they fit; the badge wraps under
+   the name otherwise, leaving the sub-line the body's full width. */
+.sp-head{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:3px;min-width:0}
+.sp-head .sp-name{max-width:100%}
 .sp-name{display:block;font-family:var(--font-ui);font-weight:600;font-size:14px;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-row-inst .sp-name,.sp-row-next .sp-name{color:var(--text-hi)}
 .sp-row-next .sp-name{font-weight:700;font-size:14.5px}
+/* BUG-052: the sub-line wraps rather than clip (break points are only after
+   a "·", see components/SubLine), so a tag chip or a 320px screen never cuts its end.
+   Segments are nowrap; a segment too wide even with the shortest name may
+   break anywhere rather than be clipped (BUG-053). */
+.seg{white-space:nowrap}
+.seg-break{white-space:normal;overflow-wrap:anywhere}
 .sp-sub{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:1px;
-  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  overflow:hidden;white-space:normal;line-height:1.35}
 .sp-metric{text-align:right;flex:none}
 .sp-gain{display:block;font-family:var(--font-ui);font-weight:700;font-size:14px;line-height:1;
   color:var(--model)}
@@ -2673,8 +2686,8 @@ function ProofBadge({ run, onOpen, unchecked = false }) {
 // to both). Two different answers to "what do I do next?" on one screen was the
 // single biggest usability failure in review — this makes disagreeing impossible.
 //
-// Sub-lines carry the snake_case part id plus a short reason and must stay under
-// ~34 characters: the row is ~274px of usable width and this must not wrap.
+// Sub-lines carry the part's name plus a short reason within 34 characters
+// (lib/partsRow.js buildMapSubLine, the Parts rows' naming rule; BUG-051).
 // Which caution chip does fitting `slot` actually clear? Derived by running
 // healthFor against the build with that slot fitted and diffing, so the
 // "clears fuel sys ▲" tie can never drift from the chip it points at.
@@ -2704,7 +2717,7 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
     const name = canonicalSlotName(slot);
     if (isInst) {
       state = "inst"; marker = "[✓]";
-      sub = `${varId} · installed`;
+      sub = buildMapSubLines(slot, { kind: "inst", variantId: varId }, { getVariantById });
       price = variant?.price ?? null;
     } else if (isNext) {
       // #4a/#3a still put the PRODUCT and its price on this row — agreeing at
@@ -2712,11 +2725,10 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
       // same price as the recommendation does.
       state = "next"; marker = "[→]";
       const tie = clearsChip(installed, nextRec.slot, nextRec.variant?.id);
-      const pick = nextRec.variant ? `${nextRec.variant.id} · ${nextRec.variant.label}` : "next up";
-      sub   = tie ? `${pick} · clears ${tie}` : pick;
+      sub   = buildMapSubLines(slot, { kind: "next", variantId: nextRec.variant?.id, clears: tie }, { getVariantById });
       price = nextRec.variant?.price ?? null;
     } else {
-      sub = `${m.pick} · ${pct}% of builds`;
+      sub = buildMapSubLines(slot, { kind: "open", variantId: m.pick, pct }, { getVariantById });
       price = getVariantById(m.slot, m.pick)?.price ?? null;
     }
 
@@ -2735,7 +2747,7 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
             <span className={`bmap-marker bmap-marker-${r.state}`} aria-hidden="true">{r.marker}</span>
             <span className="bmap-text">
               <span className="bmap-name">{r.name}</span>
-              <span className="bmap-sub">{r.sub}</span>
+              <SubLine className="bmap-sub" lines={r.sub} />
             </span>
             {r.price != null && (
               <span className="bmap-price">${r.price.toLocaleString()}</span>
@@ -3627,7 +3639,8 @@ function PlannerScreen({
                   aria-hidden="true">{r.orphaned ? "[✗] ORPH" : "[✓] KEEPS"}</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{r.name}</span>
-                  <span className="bmap-sub">{r.varId} · {r.reason}</span>
+                  <SubLine className="bmap-sub"
+                    lines={buildMapSubLines(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }, { getVariantById })} />
                 </span>
                 {/* Orphaned money reads red; kept money is just money. */}
                 <span className={`bmap-price${r.orphaned ? " bmap-price-orph" : ""}`}>
@@ -3650,9 +3663,8 @@ function PlannerScreen({
                 <span className="bmap-marker bmap-marker-wide bmap-marker-next" aria-hidden="true">[→] NEXT</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{nextRec.variant?.label || nextRec.name}</span>
-                  <span className="bmap-sub">
-                    {nextRec.variant?.id || nextRec.slot} · buy once, at the goal
-                  </span>
+                  <SubLine className="bmap-sub" lines={buildMapSubLines(getSlotById(nextRec.slot),
+                    { kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }, { getVariantById })} />
                 </span>
                 {nextRec.variant?.price != null && (
                   <span className="bmap-price">${nextRec.variant.price.toLocaleString()}</span>
@@ -6496,7 +6508,8 @@ Fields to extract:
   };
 
   // The sub-line under each row: lib/partsRow.js (pure, unit-tested).
-  const subLineFor = (slot, state) => partsSubLine(slot, state, { getSlotById, getVariantById, toWhpGain });
+  // Every alternative, shortest names last; SubLine shows the first that fits.
+  const subLinesFor = (slot, state) => partsSubLines(slot, state, { getSlotById, getVariantById, toWhpGain });
 
   function partsRowFor(slot) {
     if (partsCat !== "all" && slot.cat !== partsCat) return null;
@@ -6527,7 +6540,7 @@ Fields to extract:
       isNext: !installed && nextRec?.slot === slot.id,
       enabler,
       fuelInert,
-      sub: subLineFor(slot, { variantId, installed, enabler, missing: installed ? [] : missing, runPct, fuelInert }),
+      subLines: subLinesFor(slot, { variantId, installed, enabler, missing: installed ? [] : missing, runPct, fuelInert }),
     };
   }
 
