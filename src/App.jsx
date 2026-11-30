@@ -730,6 +730,15 @@ function getDeps(slotId, selectedMap) {
   };
 }
 
+// Run surface: what is STORED stays as it always was, so saved runs keep
+// their value; only what is SHOWN changes. "Street" meant an unprepped
+// surface, but next to the run form's closed-course line (D13) it read as
+// "on the street". Every place a surface is displayed goes through here.
+const SURFACE_LABEL = { Street: "Unprepped surface" };
+function surfaceLabel(s) {
+  return SURFACE_LABEL[s] || s;
+}
+
 
 // ── PROGRESSION SCALE (05-data-and-math.md) ─────────────────────────────────
 // One scale everywhere: 0 → 1400 WHEEL hp. The bar is a display surface, so it
@@ -1279,6 +1288,7 @@ button.hdr-slug{cursor:pointer}
 .add-run-btn:active,.add-run-btn:hover{border-color:var(--action);color:var(--action)}
 .run-form{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
 .rf-title{font-family:var(--font-ui);font-weight:700;font-size:16px;text-transform:uppercase;letter-spacing:.05em;color:#fff;margin-bottom:12px}
+.rf-venue{margin:-4px 0 12px;font-family:var(--font-ui);font-size:13px;line-height:1.4;color:var(--text-2)}
 .rf-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .rf-field{display:flex;flex-direction:column;gap:4px}
 .rf-field.full{grid-column:1/-1}
@@ -5027,7 +5037,7 @@ Fields to extract:
           )}
         </div>
         <div className="run-chips">
-          {run.surface && <span className="run-chip">{run.surface}</span>}
+          {run.surface && <span className="run-chip">{surfaceLabel(run.surface)}</span>}
           {run.fuel    && <span className="run-chip">{run.fuel}</span>}
           {run.tires   && <span className="run-chip">{run.tires}</span>}
           {run.da      && <span className="run-chip">DA: {run.da}</span>}
@@ -5042,7 +5052,7 @@ Fields to extract:
                 toggle on Times, it lives here, against the run you opened. */}
             <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} claim={!proof.proven} />
             <div className="run-detail-grid">
-              {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{run.surface}</span></div>}
+              {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{surfaceLabel(run.surface)}</span></div>}
               {run.fuel    && <div className="rdg-item"><span className="rdg-label">Fuel</span><span className="rdg-val">{run.fuel}</span></div>}
               {run.tuneType && <div className="rdg-item"><span className="rdg-label">Tune</span><span className="rdg-val">{run.tuneType}</span></div>}
               {run.tires   && <div className="rdg-item"><span className="rdg-label">Tires</span><span className="rdg-val">{run.tires}</span></div>}
@@ -5475,6 +5485,13 @@ Fields to extract:
       {runFormOpen && (
         <div className="run-form">
           <div className="rf-title">Log a Run</div>
+          {/* Closed-course line (D13). Every run on the board should come from
+              somewhere it was legal to make it. Shown before any field, so it
+              is read before a time is entered, not after. Wording pending
+              counsel review. */}
+          <p className="rf-venue">
+            Log runs made at a drag strip, a sanctioned roll-race event or a closed course. Never on public roads.
+          </p>
 
           {/* ── DATALOG · REQUIRED TO RANK (#6f) ────────────────────────
               The field the button has always promised. Read in the browser;
@@ -5597,7 +5614,7 @@ Fields to extract:
               <label className="rf-label" htmlFor={`${formUid}-surface`}>Surface</label>
               <select id={`${formUid}-surface`} className="rf-input" value={runForm.surface}
                 onChange={e=>setRunForm(p=>({...p,surface:e.target.value}))}>
-                <option>Street</option>
+                <option value="Street">{surfaceLabel("Street")}</option>
                 <option>Prepped Strip</option>
                 <option>Dragway</option>
                 <option>Roll Race</option>
