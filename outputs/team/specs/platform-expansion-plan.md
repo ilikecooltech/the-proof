@@ -130,7 +130,7 @@ Smaller corrections, now closed:
 
 | # | Case | Expected |
 |---|---|---|
-| A1 | Honest minority run: RWD run at the RWD group's median | Not held (show it *was* held under the pooled offset, to prove the fix) |
+| A1 | Honest minority run (reworded R-S3b): an RWD run on the side of the RWD offset away from pooled, inside the RWD band (\|Δ to RWD offset\| ≤ 0.6 s) and outside the pooled band (\|Δ to pooled\| > 0.6 s); the fixture's RWD and pooled offsets must be ≥ 0.15 s apart. Plus a control run at the RWD median | Not held on the RWD offset, and held by the pooled-only code (proves the fix). The control run is not held either way |
 | A2 | Minority fake: RWD run too fast for the RWD band but inside the pooled band | Held |
 | A3 | Thin group: 3 RWD trap rows | Pooled offset; result identical to the pooled-only code |
 | A4 | Mislabelled drivetrain: an xDrive car saved as an RWD configuration (the §5 K4 case) | Judged on the RWD offset from `car_snapshot`; outcome recorded. Re-saving the car afterwards does not re-judge the run |
@@ -142,6 +142,11 @@ Smaller corrections, now closed:
 | A10 | 4.0T regression | Offset, held set and board byte-identical to `feat/visual-v4` |
 
 Plus the existing K4 cases: a km/h screen, the wrong metric (100-200 km/h), a run from another platform.
+
+*Slice 3 rulings (Priya, 2026-11-30, on Jun's `eng/notes.md` §9 slice 3 questions; code `2a62fc5` on `feat/platform-registry`):*
+- **R-S3a, guard placement: confirmed as built.** The 0.6 s guard compares the group's **raw** median (all its trap rows, before removing pooled-held rows) with pooled. Jun is right: `judgeTime` holds on `|delta| > 0.6` both ways, so after the exclusion every row (and so the median) is within 0.6 s of pooled and the guard could never fire. The raw check is the one that catches a poisoned or mislabelled group. The guard still needs ≥ 4 raw rows; a flagged group uses pooled and goes to Sofia (`flagged[]`). §4.5 is updated to match.
+- **R-S3b, A1 reworded** (table above). The old wording couldn't fail: under the guard, a run at the RWD median is always within 0.6 s of pooled. Jun's test (`run(0.20 + 0.35)` on a 0.5 s gap, plus the at-median control) meets the new wording.
+- **R-S3c, sheet `car` string as a board row's drivetrain source: accepted, for curated sheet rows only.** They're fixed, Darrell-curated data, and `car_snapshot` wins when present. Conditions: (1) user runs never use it (pooled until P0-04's `car_snapshot`, as built); (2) on a platform with ≥ 2 drivetrains, a `carTokens` entry may only map a token that names one drivetrain. A badge sold in both (e.g. "M3 Competition" without "xDrive") maps to null, so the row is pooled, never guessed. Jun adds a registry test for (2) when the first split platform's tokens are written. (3) An unmatched string is null → pooled (as built). No effect on the 4.0T, which never splits.
 
 **Loss constants.** Two drivetrains means two `loss` entries (rwd, xdrive), both shown as starting assumptions until each has a crank/wheel dyno pair (Theo §4 copy, §6.4). Never import the 4.0T constants or its MAG-vs-owner offset (−0.94 s on the 4.0T, −0.6 s on the RS3 8V; Marcus §3).
 
@@ -277,7 +282,8 @@ Free to rename now (L-17 hasn't shipped, no events exist). **Frozen from the fir
 - The offset for a run = the median offset of that board's rows **with the same drivetrain**, when that group has ≥ `MIN_CALIBRATION_SAMPLE` (4) trap rows; otherwise the board's pooled offset.
 - A run's drivetrain comes from its `car_snapshot` model in the registry. Never from a board filter, never from a field on the run form. Unknown drivetrain (swap, "other" chassis): pooled offset.
 - Rows that feed a group offset are the same row set `trapOffset` uses today, minus rows held under the pooled offset (two passes, so a few fast fakes can't drag their own group's centre).
-- **Guard (*my threshold*):** if a group offset differs from the pooled offset by more than `TRAP_TOLERANCE_S` (0.6 s, one band width), use the pooled offset and flag the board for Sofia. A gap that large means bad data, not a drivetrain effect.
+- **Guard (*my threshold*):** if a group's **raw** median offset (all its trap rows, before the pooled-held rows are removed) differs from the pooled offset by more than `TRAP_TOLERANCE_S` (0.6 s, one band width), use the pooled offset and flag the board for Sofia. A gap that large means bad data, not a drivetrain effect. (Clarified R-S3a, §2.3: checked after the exclusion it could never fire.)
+- **Board rows** take their drivetrain from `car_snapshot` when present, else from the sheet `car` string under R-S3c (§2.3). User runs: `car_snapshot` only.
 - **C per drivetrain:** optional, used only when that drivetrain has ≥ 5 ET + trap rows, else the board C. C feeds the ET/trap estimate only, never rank or held.
 - AC and adversarial cases: §2.3 "Mixed-drivetrain integrity". They gate phase 3.
 
