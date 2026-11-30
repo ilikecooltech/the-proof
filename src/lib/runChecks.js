@@ -36,6 +36,25 @@ export function isUncheckedRun(run, ctx) {
   return is60130Time(run) && !judgeRunFor(run, ctx).checked;
 }
 
+// ── WHAT SAVING THIS RUN WOULD DO (pre-save line, BUG-036) ─────────────────
+// One string; Theo owns the final copy.
+export const UNCHECKED_CONSEQUENCE = {
+  tone: "warn", label: "▲ SAVES AS A CLAIM",
+  text: "We can't check this time for this car yet, so it won't be placed.",
+};
+
+/**
+ * The plausibility part of the pre-save line for a 60-130 time: held, or
+ * unchecked (a claim, never placed), or null when the run checks out and the
+ * caller goes on to the evidence and placement lines.
+ */
+export function presaveVerdictConsequence(verdict, heldText) {
+  if (!verdict) return null;
+  if (verdict.held) return { tone: "warn", label: "▲ WILL BE HELD", text: heldText };
+  if (!verdict.checked) return UNCHECKED_CONSEQUENCE;
+  return null;
+}
+
 /** The best 60-130 that can count as a best run: checked (held or not, as before). */
 export function bestCountableRun(runs, ctx) {
   return (runs || [])

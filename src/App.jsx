@@ -18,7 +18,7 @@ import {
   getSlotById, getVariantById, calcTotals, usesBlockBase,
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
-import { isUncheckedRun, bestCountableRun } from "./lib/runChecks.js";
+import { isUncheckedRun, bestCountableRun, presaveVerdictConsequence } from "./lib/runChecks.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -5366,10 +5366,10 @@ Fields to extract:
         mph: runForm.trap ? parseFloat(runForm.trap) : null,
         modelTime: likely?.p50 ?? null, offset: myBandOffset, timeForTrap,
       });
-      if (verdict.held) {
-        return { tone: "warn", label: "▲ WILL BE HELD",
-          text: `${heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange })}. Saved either way, but it will not rank until it checks out.` };
-      }
+      // Held, or unchecked (BUG-036: a claim that won't be placed, never the rank line).
+      const c = presaveVerdictConsequence(verdict,
+        `${heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange })}. Saved either way, but it will not rank until it checks out.`);
+      if (c) return c;
     }
     if (!proven) {
       return { tone: "warn", label: "▲ WON'T RANK",

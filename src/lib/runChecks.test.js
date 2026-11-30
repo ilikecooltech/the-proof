@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { LEADERBOARD, timeForTrap } from "./boardData.js";
 import { trapOffset, judgeTime, rankBoard } from "./integrity.js";
-import { isUncheckedRun, bestCountableRun, judgeRunFor } from "./runChecks.js";
+import { isUncheckedRun, bestCountableRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE } from "./runChecks.js";
 
 const board = LEADERBOARD;
 const withLog = (time, extra = {}) => ({ id: `r${time}`, type: "60-130", time, splits: { "60-100": 1.1 }, datalog: { name: "x.csv" }, ...extra });
@@ -62,6 +62,25 @@ test("board rows are unchanged (sheet rows are judged by the board, not here)", 
   ]);
   assert.deepEqual(b.held.map(j => j.row.driver), ["Skip Hickey"]);
   assert.equal(b.noTime.length, 4);
+});
+
+test("BUG-036: the pre-save line for an unchecked run says claim, not WILL RANK", () => {
+  // The exact form case: an A6 2.0T, 0.50 s, datalog attached, no trap.
+  const unchecked = judgeRunFor(withLog(0.50), { modelId: "a6_20t", board });
+  const c = presaveVerdictConsequence(unchecked, "held text");
+  assert.equal(c, UNCHECKED_CONSEQUENCE);
+  assert.equal(`${c.label} · ${c.text}`, "▲ SAVES AS A CLAIM · We can't check this time for this car yet, so it won't be placed.");
+  assert.ok(!/RANK|#\d/.test(c.label + c.text));
+  // Held still wins, and a run that checks out falls through to the placement line.
+  const held = judgeRunFor(withLog(4.3), { modelId: "rs7", board });
+  assert.equal(presaveVerdictConsequence(held, "held text").label, "▲ WILL BE HELD");
+  assert.equal(presaveVerdictConsequence(judgeRunFor(withLog(8.5), { modelId: "rs7", board }), "x"), null);
+  // App's pre-save line routes the 60-130 verdict through this helper.
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  const fn = app.slice(app.indexOf("function getRunConsequence"), app.indexOf("TIMES · ONE COMPETITIVE SURFACE"));
+  assert.ok(/presaveVerdictConsequence\(verdict/.test(fn));
+  assert.ok(fn.indexOf("presaveVerdictConsequence") < fn.indexOf('"WILL RANK"'));
 });
 
 test("every own-run proof label in App.jsx goes through the unchecked check", () => {
