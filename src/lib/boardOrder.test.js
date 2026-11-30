@@ -69,7 +69,7 @@ test("P1-20 (2, 4, 5, 7): App ranks once, filters the ranked board, and says the
   assert.ok(/<div className="lb-result" aria-live="polite">/.test(lb));
   // Theo: singular at N = 1 (evidence-labels §4), and the only break is after
   // the "·" (a no-break space before it), so N ≥ 10 never strands "·".
-  assert.ok(lb.includes('`${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUN${boardAll.ranked.length === 1 ? "" : "S"}\u00a0u00a0· RANKS ARE FOR THE WHOLE BOARD`'));
+  assert.ok(lb.includes('`${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUN${boardAll.ranked.length === 1 ? "" : "S"}\\u00a0· RANKS ARE FOR THE WHOLE BOARD`'));
   assert.ok(/lbClass !== "all"\s*\n?\s*\?/.test(lb), "hidden on All");
   // The YOU row's number is the whole-board place, the same formula Profile uses.
   assert.ok(/const place = boardAll\.ranked\.filter\(x => Number\(x\.row\.t60130\) < mine\)\.length \+ 1;/.test(lb));
