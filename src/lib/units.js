@@ -30,8 +30,13 @@
 // TOTALS vs GAINS. The fixed 30 hp is paid once per car, never once per part.
 // So a car's total goes through toWhp() and a part's gain goes through
 // toWhpGain(). Feeding a gain to toWhp() would knock 30 hp off every part.
-export const LOSS_PCT = 0.10;
-export const LOSS_FIXED_HP = 30;
+//
+// The constants are the current platform's (src/platforms/audi-40t, loss.awd).
+// One platform and one drivetrain today, so they stay module constants.
+import { getPlatform } from "../platforms/index.js";
+const LOSS = getPlatform().loss.awd;
+export const LOSS_PCT = LOSS.pct;
+export const LOSS_FIXED_HP = LOSS.fixedHp;
 
 const KEEP = 1 - LOSS_PCT;
 

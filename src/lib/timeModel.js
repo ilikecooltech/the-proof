@@ -15,7 +15,7 @@
 // b, σ and C come from timeModel.calibration.json, written by
 // `npm run calibrate`. Never edit the JSON by hand.
 
-import calibrationJson from "./timeModel.calibration.json" with { type: "json" };
+import { getPlatform } from "../platforms/index.js";
 import { MODELS, TRAP_TABLE, trapForTime } from "./boardData.js";
 import { toWhp } from "./units.js";
 import { buildCrankTotal } from "./catalog.js";
@@ -28,7 +28,8 @@ const validCalibration = c =>
   c && [c.b, c.sigma, c.C].every(v => typeof v === "number" && Number.isFinite(v) && v > 0);
 
 let warned = false;
-export function resolveCalibration(c = calibrationJson) {
+// The current platform's fit (its `calibration` is timeModel.calibration.json).
+export function resolveCalibration(c = getPlatform().calibration) {
   if (validCalibration(c)) return c;
   if (!warned) {
     warned = true;
@@ -49,7 +50,8 @@ export const WIDE_FACTOR = 1.5;
 
 // The board runs are all 4.0T. For anything else the board says nothing about
 // the spread, so the range is always the wide one and ET/trap is never shown.
-export const FOUR_LITRE = new Set(["s6", "s7", "rs6", "rs7", "a8", "s8"]);
+// (The six ids are the platform's boardModels, src/platforms/audi-40t.)
+export const FOUR_LITRE = new Set(getPlatform().boardModels);
 
 const num = v => {
   if (v === null || v === undefined || v === "") return null;

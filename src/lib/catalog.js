@@ -4,6 +4,8 @@
 // (P1-10: the whp invariant, parts order, never-slower-than-stock). Moved
 // verbatim out of App.jsx; nothing in here changed when it moved.
 
+import { getPlatform } from "../platforms/index.js";
+
 // 4.0T HP normalization: S6/S7/A8/S8 share the same block; stock HP differences are
 // OEM turbo sizing and factory tune — not engine differences. When aftermarket turbos
 // or tunes are added, the block normalizes to a common output baseline.
@@ -15,8 +17,9 @@ export const TUNING_SLOTS        = new Set(["turbo_upgrade","ecu_s1","ecu_s2","e
 // one these slots must contribute zero (05-data-and-math.md: "fuel is inert
 // without a tune"). Cost still counts: you paid for the parts either way.
 export const FUEL_SLOTS = new Set(["hpfp","flex_fuel","port_inj","fuel_lines","port_inj_full"]);
-export const NON_RS_4OT          = new Set(["s6","s7","a8","s8"]);
-export const NORMALIZED_4OT_BASE = 450; // S6/S7 stock level — the "true" block baseline
+// The 4.0T's block normalisation lives in its platform entry (normalisation).
+export const NON_RS_4OT          = new Set(getPlatform().normalisation.models);
+export const NORMALIZED_4OT_BASE = getPlatform().normalisation.baseHp; // S6/S7 stock level — the "true" block baseline
 
 export const CATEGORIES = ["Engine","Turbos","Fueling","Intake","Exhaust","Intercooler","Cooling","Manifolds","Differential","Drivetrain","Suspension","Brakes","Tires","Maintenance"];
 

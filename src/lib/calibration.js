@@ -18,6 +18,8 @@
 // data problem, not physics, and must not ship.
 export const GATE = { minRows: 5, bMin: 0.75, bMax: 1.25 };
 
+import { getPlatform } from "../platforms/index.js";
+
 const num = v => {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
@@ -27,7 +29,8 @@ const num = v => {
 // Board `car` strings are chassis-code + model ("C7.5 RS7P", "D4.5 A8L").
 // Only the 4.0T models map: an A6/A7 badge alone doesn't say 2.0T or 3.0T,
 // and S5/A5 rows are engine swaps with no MODELS entry.
-const CAR_TOKEN_TO_MODEL = { RS6: "rs6", RS7: "rs7", S6: "s6", S7: "s7", S8: "s8", A8: "a8" };
+// The token map is the platform's carTokens (src/platforms/audi-40t).
+const CAR_TOKEN_TO_MODEL = getPlatform().carTokens;
 export function modelIdForCar(car) {
   if (typeof car !== "string") return null;
   const tokens = car.toUpperCase().split(/\s+/);
