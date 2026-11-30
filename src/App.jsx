@@ -11,7 +11,7 @@ import {
 import { trapOffset, judgeTime, rankBoard, heldReason } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
-import { toWhp, whpCeiling, LOSS_LABEL } from "./lib/units.js";
+import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
 import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap } from "./lib/boardData.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
@@ -3534,7 +3534,7 @@ function TuneComparison({ runs }) {
           ))}
 
           <div className="tcmp-disclaimer">
-            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss (4.0T AWD).
+            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss (4.0T AWD, Mustang-dyno basis).
           </div>
         </>
       )}
@@ -3946,11 +3946,11 @@ function VariantCard({
       <div className="vc-stats">
         {/* WHP is the unit this app shows. The crank column is gone rather
             than sitting next to it inviting the reader to pick one. */}
-        <div className="vcstat"><div className="vcstat-label">+WHP</div><div className={`vcstat-val${hp===0?" zero":""}`}>{hasHp?`+${toWhp(hp)}`:"—"}</div></div>
+        <div className="vcstat"><div className="vcstat-label">+WHP</div><div className={`vcstat-val${hp===0?" zero":""}`}>{hasHp?`+${toWhpGain(hp)}`:"—"}</div></div>
         {/* Torque follows the same drivetrain, so it is stated at the wheels
             too — a card showing wheel hp beside crank torque is the same unit
             mismatch in a different column. */}
-        <div className="vcstat"><div className="vcstat-label">+EST WTQ</div><div className={`vcstat-val${tq===0?" zero":""}`}>{tq>0?`+${toWhp(tq)}`:"—"}</div></div>
+        <div className="vcstat"><div className="vcstat-label">+EST WTQ</div><div className={`vcstat-val${tq===0?" zero":""}`}>{tq>0?`+${toWhpGain(tq)}`:"—"}</div></div>
       </div>
       {hp > 0 && (
         <div className="t-est-row">
@@ -4200,8 +4200,12 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
   const base    = (NON_RS_4OT.has(model) && hasTune) ? NORMALIZED_4OT_BASE : modelHp;
   // Fuel blend is the one thing the build estimate does not model, so it comes
   // from the doc's table rather than being invented per part.
-  const hp      = base + calcTotals(prospective, model).hp + (fuelInert ? 0 : fu.hp);
-  const delta   = hp - modelHp;
+  // Floored at stock: no part list makes a car slower than the factory did
+  // (an S8 with only a custom-tune slot would otherwise drop from 520 to 450).
+  const hp      = Math.max(modelHp, base + calcTotals(prospective, model).hp + (fuelInert ? 0 : fu.hp));
+  // The headline gain is the shown total minus the shown stock, so the two
+  // numbers on screen always subtract to the third.
+  const shownGain = toWhp(hp) - toWhp(modelHp);
 
   const on = v => (v ? " on" : "");
   // update() already re-arms the CTA and reports the draft upward.
@@ -4213,7 +4217,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
         <div className="setup-hero-lbl">Estimated WHP</div>
         <div className="setup-hero-row">
           <span className="setup-hero-hp">{toWhp(hp).toLocaleString()}</span>
-          <span className="setup-hero-delta">+{toWhp(delta)} whp vs stock</span>
+          <span className="setup-hero-delta">+{shownGain} whp vs stock</span>
         </div>
         <div className="setup-bar">
           <div className="setup-track">
@@ -4395,13 +4399,13 @@ function ActivationScreen({ model, baseHp, nextRec, recs, profileName, onStart, 
           <span className="act-hero-hp">{toWhp(baseHp)}</span>
           <span className="act-hero-unit">whp · factory</span>
           {readyHp > 0 && (
-            <span className="act-hero-ready">+{toWhp(readyHp)} whp ready today</span>
+            <span className="act-hero-ready">+{toWhpGain(readyHp)} whp ready today</span>
           )}
         </div>
 
       <ProgressionBar
         hp={toWhp(baseHp)} wishlistHp={toWhp(unlocked)} ceiling={whpCeiling(CEILINGS.daily)}
-        wishLabel={`+${toWhp(readyHp)}`} wishGain
+        wishLabel={`+${toWhpGain(readyHp)}`} wishGain
         ceilingLabel="DAILY SAFE"
         ariaLabel={`Stock ${toWhp(baseHp)} whp. One part takes this to ${toWhp(unlocked)} whp.`}
       />
@@ -4452,7 +4456,7 @@ function ActivationScreen({ model, baseHp, nextRec, recs, profileName, onStart, 
             <span className="act-what">
               {s.label} <span className="act-when">· {s.when}</span>
             </span>
-            {s.gain > 0 && <span className="act-gain">+{toWhp(s.gain)} whp</span>}
+            {s.gain > 0 && <span className="act-gain">+{toWhpGain(s.gain)} whp</span>}
           </li>
         ))}
       </ol>
@@ -5195,7 +5199,7 @@ export default function TheProof() {
           const carBase = (NON_RS_4OT.has(p.car) && hasTune) ? NORMALIZED_4OT_BASE : car.hp;
           return {
             ...p, installed_map: installed, modCount, runs: userRuns,
-            estHp: modCount ? carBase + calcTotals(installed, p.car).hp : car.hp,
+            estHp: modCount ? Math.max(car.hp, carBase + calcTotals(installed, p.car).hp) : car.hp,
             bestT60130: best60?.time ?? null,
             bestTrap: bestTrapRun?.trap ?? null,
           };
@@ -5278,11 +5282,17 @@ export default function TheProof() {
   const baseHpCombined= (NON_RS_4OT.has(modelId) && hasTuningAny)  ? NORMALIZED_4OT_BASE : currentModel.hp;
 
   const speeds  = calcSpeeds(currentModel, installedTotals.hp, baseHp);
-  const totalHp = baseHp + installedTotals.hp;
+  // Floored at the model's own stock (spec §1): normalising an S8 to the 450
+  // block baseline must never show it slower than it left the factory.
+  const totalHp = Math.max(currentModel.hp, baseHp + installedTotals.hp);
+  // Headline gain = shown total − shown stock, not toWhp(sum of parts): for a
+  // normalised S8 those differ, and the Garage showed "+70" on a car whose
+  // total had moved by 10.
+  const shownGainWhp = toWhp(totalHp) - toWhp(currentModel.hp);
   // Where the build lands once the wishlist is fitted, and the safe ceiling that
   // the turbo it is running (or planning) actually allows. Both feed the single
   // ProgressionBar used on Garage, Parts, Activation and the Planner.
-  const projectedHp  = baseHpCombined + installedTotals.hp + wishlistTotals.hp;
+  const projectedHp  = Math.max(currentModel.hp, baseHpCombined + installedTotals.hp + wishlistTotals.hp);
   const buildCeiling = ceilingForBuild({ ...installedMap, ...wishlistMap });
 
   // ── SINGLE SOURCE OF TRUTH FOR "NEXT STEP" ──────────────────────────────
@@ -5957,8 +5967,8 @@ Fields to extract:
             <div className="gh-stat-lbl">Est. WHP</div>
             <div className="gh-stat-row">
               <span className="gh-stat-val">{toWhp(totalHp)}</span>
-              {installedTotals.hp > 0 && (
-                <span className="gh-stat-sfx gh-gain">+{toWhp(installedTotals.hp)}</span>
+              {shownGainWhp > 0 && (
+                <span className="gh-stat-sfx gh-gain">+{shownGainWhp}</span>
               )}
             </div>
           </div>
@@ -7212,7 +7222,7 @@ Fields to extract:
   // the displayed figure and the ordering can never disagree.
   function whpGain(slot) {
     const g = slotGain(slot);
-    return g === null ? null : toWhp(g);
+    return g === null ? null : toWhpGain(g);
   }
   // Enablers are a dependency lookup over the catalog's own `requires` edges,
   // not a hand-maintained list (10 §"Enablers score zero and must not sink").
@@ -7230,7 +7240,7 @@ Fields to extract:
     if (enabler) {
       const verb = enabler.kind === "gates" ? "gates" : "supports";
       const target = getSlotById(enabler.targetId);
-      return `${variantId || slot.id} · ${verb} ${shortSlotName(target)} +${toWhp(enabler.targetGain)}`;
+      return `${variantId || slot.id} · ${verb} ${shortSlotName(target)} +${toWhpGain(enabler.targetGain)}`;
     }
     const pct = runPct != null ? `${runPct}% run this` : null;
     if (missing.length) {
@@ -7295,7 +7305,7 @@ Fields to extract:
     const tuneSlot = getSlotById(idx === STAGE_1 ? "ecu_s1" : "ecu_s2");
     const g = tuneSlot ? slotGain(tuneSlot) : null;
     const n = idx + 1;
-    return g ? `Stage ${n} · +${toWhp(g)} whp` : `Stage ${n}`;
+    return g ? `Stage ${n} · +${toWhpGain(g)} whp` : `Stage ${n}`;
   }
 
   const stageGroups = groupByStage({
