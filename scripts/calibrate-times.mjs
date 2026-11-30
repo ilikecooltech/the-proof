@@ -73,5 +73,10 @@ const out = {
   b: r4(fit.b), sigma: r4(fit.sigma), C: +fit.C.toFixed(1), sigmaC: r4(fit.sigmaC),
   n: fit.n, nC: fit.nC, rows, dataHash, fittedAt: new Date().toISOString(),
 };
+// D-3: a drivetrain's own C, only on a mixed board with ≥ 5 ET + trap rows.
+if (fit.byDrivetrain) {
+  out.byDrivetrain = Object.fromEntries(Object.entries(fit.byDrivetrain)
+    .map(([dt, c]) => [dt, { C: +c.C.toFixed(1), sigmaC: r4(c.sigmaC), n: c.n }]));
+}
 writeFileSync(outPath, JSON.stringify(out, null, 2) + "\n");
 console.log(`\nWrote ${outPath}`);

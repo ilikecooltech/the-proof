@@ -9,11 +9,12 @@ import {
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
   enablerMap, groupByStage, shortSlotName,
 } from "./lib/stages.js";
-import { trapOffset, judgeTime, rankBoard, rankedView, heldReason } from "./lib/integrity.js";
+import { judgeTime, rankBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
-import { lossModel, soleLoss } from "./lib/units.js";
+import { lossModel, soleLoss, drivetrainOfModel } from "./lib/units.js";
 import { curveFor } from "./lib/trapCurve.js";
+import { boardOffsetsFor, rowDrivetrain, runDrivetrain } from "./lib/boardRows.js";
 import { getPlatform, aboutPlatformLine } from "./platforms/index.js";
 import { SheetChip } from "./components/SheetChip.jsx";
 import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
@@ -4331,10 +4332,15 @@ export default function TheProof() {
   // ── LIKELY TIMES (P1-10) ────────────────────────────────────────────────
   // One projection, from lib/timeModel.js, read by the Garage, Profile, the
   // part card, the live region AND the plausibility check. The offset is the
-  // same trapOffset() the board and the held check use, computed once here,
-  // so a projected (time, trap) pair can never be held by the band that
-  // judges the board.
-  const myBandOffset = trapOffset(liveLeaderboard, timeForTrap).offset;
+  // same board offsets the held check uses, computed once here, so a projected
+  // (time, trap) pair can never be held by the band that judges the board.
+  // D-3: offsets are per drivetrain on a mixed board (pooled below 4 trap
+  // rows, and always pooled on a single-drivetrain board like the 4.0T). A
+  // projection uses this car's drivetrain; a RUN is judged with the drivetrain
+  // in its own car_snapshot (offsetForRun), never the car as saved today.
+  const lbOffsets = boardOffsetsFor(PLATFORM, liveLeaderboard);
+  const offsetForRun = run => offsetFor(lbOffsets, runDrivetrain(PLATFORM, run));
+  const myBandOffset = offsetFor(lbOffsets, drivetrainOfModel(PLATFORM, modelId));
   const likely = likelyTimes({ modelId, crankTotal: totalHp, offset: myBandOffset, board: liveLeaderboard });
   const likelyRange = rangeText(likely);
   // What one part takes off this build (lib/timeModel.js partGain: the build
@@ -4371,7 +4377,7 @@ export default function TheProof() {
   const nextRec = recs[0] || null;
 
   // BUG-033: the same car, build and board the held check uses.
-  const myCheckCtx = { platform: PLATFORM, modelId, installedMap, board: liveLeaderboard, offset: myBandOffset };
+  const myCheckCtx = { platform: PLATFORM, modelId, installedMap, board: liveLeaderboard, offsets: lbOffsets };
   const myProof = run => runProof(run, { unchecked: isUncheckedRun(run, myCheckCtx) });
   // Leaderboard placement is gated on evidence: only datalog/slip-backed runs
   // can place, and the number of runs that could NOT place is counted so the
@@ -4395,7 +4401,7 @@ export default function TheProof() {
       t60130: run.time,
       mph: run.type === "60-130" ? (run.trap ?? null) : null,
       modelTime: likely?.p50 ?? null,
-      offset: myBandOffset,
+      offset: offsetForRun(run),
       timeForTrap,
     });
   }
@@ -4915,10 +4921,10 @@ Fields to extract:
   // `rank` column said. Rank is now an ascending sort over VERIFIED rows and
   // nothing else, so the displayed order cannot disagree with the displayed
   // times. The band self-calibrates off the whole population, not the filtered
-  // slice, so switching class filters never changes who is held.
-  const lbCalibration = trapOffset(liveLeaderboard, timeForTrap);
+  // slice, so switching class filters never changes who is held (D-3: each
+  // row's own drivetrain offset, from lbOffsets, computed on every row).
   const judgeBoardRow = r => judgeTime({
-    t60130: r.t60130, mph: r.mph, offset: lbCalibration.offset, timeForTrap,
+    t60130: r.t60130, mph: r.mph, offset: offsetFor(lbOffsets, rowDrivetrain(PLATFORM, r)), timeForTrap,
   });
   // BUG-022: the whole board, unfiltered, ranked by the same rankBoard and
   // judge as Times → Leaderboard on "All". Every surface outside the board that
@@ -5336,7 +5342,9 @@ Fields to extract:
       const verdict = judgeTime({
         t60130: t,
         mph: runForm.trap ? parseFloat(runForm.trap) : null,
-        modelTime: likely?.p50 ?? null, offset: myBandOffset, timeForTrap,
+        // The run as it will be saved: no car_snapshot until P0-04, so the
+        // same pooled-or-drivetrain offset judgeMyRun will give it afterwards.
+        modelTime: likely?.p50 ?? null, offset: offsetForRun({}), timeForTrap,
       });
       // Held, or unchecked (BUG-036: a claim that won't be placed, never the rank line).
       const c = presaveVerdictConsequence(verdict,

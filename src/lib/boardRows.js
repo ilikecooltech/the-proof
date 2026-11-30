@@ -15,6 +15,8 @@
 //                    or a run-form field, and never from the car as it is saved
 //                    today, so re-saving the car never re-judges a run (A4).
 import { drivetrainOfModel } from "./units.js";
+import { boardOffsets } from "./integrity.js";
+import { curveFor } from "./trapCurve.js";
 
 export function rowsForPlatform(rows, platform) {
   return (rows || []).filter(r => (r?.platform != null ? r.platform === platform.id : platform.legacyRows === true));
@@ -46,3 +48,16 @@ export function runDrivetrain(platform, run) {
   return known(platform, id) ? drivetrainOfModel(platform, id) : null;
 }
 
+/**
+ * One board's held-check offsets (D-3): its own rows only (never another
+ * platform's, A8), its own curve, each row's drivetrain from rowDrivetrain,
+ * split by drivetrain only when the platform has more than one.
+ */
+export function boardOffsetsFor(platform, rows) {
+  const own = rowsForPlatform(rows, platform);
+  return boardOffsets(own, {
+    timeForTrap: curveFor(platform.trapTable).timeForTrap,
+    drivetrainOf: r => rowDrivetrain(platform, r),
+    split: platform.drivetrains.length >= 2,
+  });
+}

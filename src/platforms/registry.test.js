@@ -14,7 +14,9 @@ const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex").s
 const p = getPlatform("audi-40t");
 
 test("registry: one live platform, the 4.0T, and it is the current one", () => {
-  assert.equal(PLATFORMS.length, 1, "one platform until the fixture-platform test lands (slice 3, next commit)");
+  // Slice 3 retired the one-platform guard: the libs take a platform now, and
+  // platforms.test.js proves it with a fixture second board.
+  assert.ok(PLATFORMS.some(x => x.id === "audi-40t"));
   assert.equal(PLATFORMS.filter(x => x.legacyRows === true).length, 1, "D-1: exactly one platform owns rows with no platform value");
   assert.equal(CURRENT_PLATFORM_ID, "audi-40t");
   assert.equal(getPlatform(), p);

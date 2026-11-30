@@ -20,7 +20,7 @@
 // ONE platform, so a board's estimates can never use another board's numbers.
 
 import { curveFor } from "./trapCurve.js";
-import { lossModel, lossFor } from "./units.js";
+import { lossModel, lossFor, drivetrainOfModel } from "./units.js";
 import { catalogFor } from "./catalog.js";
 
 const validCalibration = c =>
@@ -87,6 +87,10 @@ export function timeModelFor(platform) {
     const loss = lossFor(platform, model.id);
     return loss ? lossModel(loss).toWhp : null;
   };
+  // C feeds the ET estimate only (D-3): a drivetrain's own C when the fit
+  // carries one (≥ 5 ET + trap rows on a mixed board), else the board's C.
+  const cFor = (model, cal) => cal.byDrivetrain?.[drivetrainOfModel(platform, model.id)]?.C ?? cal.C;
+
   /** p50 only, from wheel hp. */
 
 
@@ -168,7 +172,7 @@ export function timeModelFor(platform) {
     const fastest = TRAP_TABLE[TRAP_TABLE.length - 1].t60130, slowest = TRAP_TABLE[0].t60130;
     if (FOUR_LITRE.has(model.id) && trapNearby >= MIN_NEARBY && tq > fastest && tq < slowest) {
       trap = trapForTime(tq);
-      et = calibration.C / trap;
+      et = cFor(model, calibration) / trap;
     }
     return { p25: h.lo, p50: h.p50, p75: h.hi, wide: h.wide, nearby: h.nearby, et, trap, whp, whp0: toWhp(model.hp) };
   }

@@ -18,7 +18,7 @@
 // data problem, not physics, and must not ship.
 export const GATE = { minRows: 5, bMin: 0.75, bMax: 1.25 };
 
-import { modelIdForCar } from "./boardRows.js";
+import { modelIdForCar, rowDrivetrain } from "./boardRows.js";
 
 export { modelIdForCar };
 
@@ -87,7 +87,26 @@ export function fitCalibration(board, models, platform) {
   if (rows.length < GATE.minRows) { ok = false; reason = `n = ${rows.length} < ${GATE.minRows}`; }
   else if (!(b >= GATE.bMin && b <= GATE.bMax)) { ok = false; reason = `b = ${b.toFixed(3)} outside [${GATE.bMin}, ${GATE.bMax}]`; }
 
-  return { ok, reason, b, sigma, sigmaRms, C, sigmaC, nC, n: rows.length, rmsS, bias, rows };
+  return { ok, reason, b, sigma, sigmaRms, C, sigmaC, nC, n: rows.length, rmsS, bias, rows,
+    byDrivetrain: cByDrivetrain(board, platform) };
+}
+
+// D-3: a drivetrain's own C, only on a board that mixes drivetrains and only
+// when that drivetrain has at least this many ET + trap rows. It feeds the ET
+// estimate alone, never rank or the held check. A single-drivetrain board
+// (the 4.0T) never gets one, so its JSON and its estimates don't change.
+export const MIN_DRIVETRAIN_C_ROWS = 5;
+
+/** `{ [drivetrain]: { C, sigmaC, n } }` for drivetrains at ≥ 5 rows, or null. */
+export function cByDrivetrain(board, platform) {
+  if (!platform || platform.drivetrains.length < 2) return null;
+  const out = {};
+  for (const { id: dt } of platform.drivetrains) {
+    const rows = (board || []).filter(r => rowDrivetrain(platform, r) === dt);
+    const c = etTrapConstant(rows);
+    if (c.n >= MIN_DRIVETRAIN_C_ROWS) out[dt] = c;
+  }
+  return Object.keys(out).length ? out : null;
 }
 
 /** Error of an arbitrary exponent on the same rows (the "today" comparison). */
