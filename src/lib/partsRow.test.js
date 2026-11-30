@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { SLOTS, getSlotById, getVariantById } from "./catalog.js";
 import { toWhpGain } from "./units.js";
-import { partsSubLine, SUB_LINE_MAX } from "./partsRow.js";
+import { partsSubLine, SUB_LINE_MAX, namesOf } from "./partsRow.js";
 import { shortSlotName } from "./stages.js";
 
 const deps = { getSlotById, getVariantById, toWhpGain };
@@ -76,4 +76,49 @@ test("P1-19 (2): enabler lines use the same name rule and never fall back to the
   assert.ok(/^AWE/.test(withName) && / · supports /.test(withName), withName);
   const none = partsSubLine(cat, { variantId: undefined, missing: [], enabler: { kind: "gates", targetId: target.id, targetGain: 40 } }, deps);
   assert.ok(/^gates /.test(none) && !none.includes("catback"), none);
+});
+
+// ── Theo's voice check ────────────────────────────────────────────────────────
+test("P1-19: no sub-line in any state of any slot exceeds SUB_LINE_MAX, and no part is named by a vendor stage", () => {
+  for (const [slot, state, line] of everyLine()) {
+    assert.ok(line.length <= SUB_LINE_MAX, `${slot.id}/${state}: "${line}" is ${line.length}`);
+  }
+  // "needs stage 2" is the app's own tune-stage word for a slot (08 §6) and is
+  // fine; a vendor's product name like "Stage 2+" never names a part here.
+  for (const slot of SLOTS) for (const v of slot.variants) {
+    for (const n of namesOf(slot, v.id, getVariantById)) assert.ok(!/\bstages?\b|\bstg\b/i.test(n), `${v.id}: "${n}"`);
+  }
+});
+
+test("P1-19: within a slot, no two variants produce the same line in the same state", () => {
+  const states = [
+    { missing: [], runPct: null }, { missing: [], runPct: 100 },
+    { missing: [], installed: true }, { missing: [], fuelInert: true },
+  ];
+  for (const slot of SLOTS) {
+    if (slot.variants.length < 2) continue;
+    states.push({ missing: [], enabler: { kind: "supports", targetId: otherSlot(slot).id, targetGain: 243 } });
+    for (const st of states) {
+      const lines = slot.variants.map(v => partsSubLine(slot, { ...st, variantId: v.id }, deps));
+      assert.equal(new Set(lines).size, lines.length, `${slot.id} ${JSON.stringify(st)}: ${lines.join(" | ")}`);
+    }
+    states.pop();
+  }
+});
+
+test("P1-19: short names are 16 characters at most and never a stage name", () => {
+  for (const v of SLOTS.flatMap(s => s.variants)) {
+    if (v.short == null) continue;
+    assert.ok(typeof v.short === "string" && v.short.length > 0 && v.short.length <= 16, `${v.id}: "${v.short}"`);
+    assert.ok(!/\bstages?\b|\bstg\b/i.test(v.short), v.id);
+  }
+});
+
+test("P1-19: Theo's sample lines", () => {
+  const line = (slotId, variantId, st = {}) => partsSubLine(getSlotById(slotId), { variantId, missing: [], ...st }, deps);
+  const gates = { enabler: { kind: "gates", targetId: "turbo_upgrade", targetGain: 280 } };
+  assert.equal(line("ecu_custom", "ds1_srm", gates), `DS1 · gates turbo +${toWhpGain(280)}`);
+  assert.equal(line("fuel_lines", "10an", { installed: true }), "R/E -10AN · installed");
+  assert.equal(line("ecu_s1", "srm_s1", { runPct: 10 }), `SRM · 10% run this · ${getSlotById("ecu_s1").variants.length} options`);
+  assert.equal(line("port_inj_full", "nos_port", { installed: true }), "NOS · installed");
 });

@@ -2,29 +2,50 @@
 // The one mono line under a Parts row's name. Pure, so the unit suite can walk
 // every slot in every state. Moved out of App.jsx (subLineFor).
 //
-// P1-19: the line names the part as the owner reads it, "{brand} {label}",
-// when the whole line fits SUB_LINE_MAX, else the brand alone; then the
-// existing trimming. It never prints a slot id or a variant id: an installed
-// slot with no catalog variant reads "Installed".
-// It must not wrap, so it degrades rather than overflows.
+// P1-19 (with Theo's voice check): the line names the part as the owner reads
+// it. Names are tried in order, "{brand} {label}", then the variant's `short`,
+// then the brand, and the first whose whole line fits SUB_LINE_MAX is used.
+// Vendor "Stage" names never appear (a stage is a tune level, 08 §6), so a
+// name containing one is skipped. Every path respects SUB_LINE_MAX: when no
+// name fits, the line drops the name rather than overflow. It never prints a
+// slot id or a variant id: an installed slot with no catalog variant reads
+// "Installed". It must not wrap, so it degrades rather than overflows.
 import { shortSlotName } from "./stages.js";
 
 export const SUB_LINE_MAX = 34;
 
 const join = parts => parts.filter(Boolean).join(" · ");
+const STAGE_NAME = /\bstages?\b|\bstg\b/i;
+const fits = line => line.length <= SUB_LINE_MAX;
 
-/** The variant's two names: "{brand} {label}" and the brand-only fallback. */
-function namesOf(slot, variantId, getVariantById) {
+/**
+ * The variant's names, longest first: "{brand} {label}", short, brand. A
+ * short or brand that another variant in the same slot shares is dropped, so
+ * two options in one slot never read alike.
+ */
+export function namesOf(slot, variantId, getVariantById) {
   const v = variantId ? getVariantById(slot.id, variantId) : null;
-  if (!v) return null;
+  if (!v) return [];
+  const others = (slot.variants || []).filter(o => o.id !== v.id);
+  const shared = n => others.some(o => o.short === n || o.brand === n);
+  const out = [];
   const full = [v.brand, v.label].filter(Boolean).join(" ");
-  return full ? { full, short: v.brand || full } : null;
+  for (const [n, mustBeOwn] of [[full, false], [v.short, true], [v.brand, true]]) {
+    if (!n || STAGE_NAME.test(n) || out.includes(n) || (mustBeOwn && shared(n))) continue;
+    out.push(n);
+  }
+  return out;
 }
 
-/** The full name when the whole line fits, else the short one. */
-function fitName(names, rest) {
-  if (!names) return null;
-  return join([names.full, ...rest]).length <= SUB_LINE_MAX ? names.full : names.short;
+/** The first name whose line, with `rest`, fits; null when none does. */
+function pick(names, rest) {
+  return names.find(n => fits(join([n, ...rest]))) ?? null;
+}
+
+/** "{name} · {tail}" with the longest name that fits, else just the tail. */
+function named(names, tail) {
+  const n = pick(names, [tail]);
+  return n ? join([n, tail]) : tail;
 }
 
 /**
@@ -34,26 +55,36 @@ function fitName(names, rest) {
  */
 export function partsSubLine(slot, { variantId, installed, enabler, missing, runPct, fuelInert }, { getSlotById, getVariantById, toWhpGain }) {
   const names = namesOf(slot, variantId, getVariantById);
-  if (installed) return names ? join([fitName(names, ["installed"]), "installed"]) : "Installed";
+  if (installed) return names.length ? named(names, "installed") : "Installed";
   if (enabler) {
     const verb = enabler.kind === "gates" ? "gates" : "supports";
     const target = getSlotById(enabler.targetId);
-    const what = `${verb} ${shortSlotName(target)} +${toWhpGain(enabler.targetGain)}`;
-    return join([fitName(names, [what]), what]);
+    const what = `${verb} ${shortSlotName(target)}`;
+    const gain = `${what} +${toWhpGain(enabler.targetGain)}`;
+    // Keep the part's name before the gain: drop "+N" if that is what it takes.
+    for (const tail of [gain, what]) {
+      const n = pick(names, [tail]);
+      if (n) return join([n, tail]);
+    }
+    return gain;
   }
   const pct = runPct != null ? `${runPct}% run this` : null;
   if (missing.length) {
     const needs = `needs ${missing.map(m => shortSlotName(getSlotById(m))).join(" + ")}`;
-    return join([pct, needs]);
+    const line = join([pct, needs]);
+    return fits(line) ? line : needs;
   }
   // Fuel hardware makes nothing until a tune can command it — the estimator
   // credits it with zero, so the row says so rather than implying the gain
   // is available today.
-  if (fuelInert) return join([fitName(names, ["needs tune"]), "needs tune"]);
+  if (fuelInert) return named(names, "needs tune");
   const opts = slot.variants.length > 1 ? `${slot.variants.length} options` : null;
-  const name = fitName(names, [pct, opts]);
-  const full = join([name, pct, opts]);
-  if (full.length <= SUB_LINE_MAX) return full;
-  const trimmed = join([name, pct]);
-  return trimmed.length <= SUB_LINE_MAX ? trimmed : (pct || name || "");
+  // Keep the most: name · % · options, then name · %, then % · options, then
+  // %, then the name alone.
+  for (const rest of [[pct, opts], [pct]]) {
+    const n = pick(names, rest);
+    if (n) return join([n, ...rest]);
+  }
+  if (fits(join([pct, opts]))) return join([pct, opts]);
+  return pct || pick(names, []) || "";
 }
