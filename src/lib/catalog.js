@@ -102,8 +102,27 @@ export function catalogFor(platform) {
     return Math.max(modelHp, base + calcTotals(selectedMap || {}, modelId).hp);
   }
 
+  /**
+   * A saved build map with the platform's `buildRemaps` applied (R-MR1): a
+   * remapped pair moves to its new slot if that slot is empty; if the slot
+   * already holds a part, that part stays and the duplicate is dropped. Never
+   * mutates the input; returns the same object when nothing applies.
+   */
+  function normaliseBuildMap(map) {
+    if (!map || typeof map !== "object") return map;
+    let out = map;
+    for (const r of platform.buildRemaps || []) {
+      if (out[r.slot] !== r.variant) continue;
+      if (out === map) out = { ...map };
+      delete out[r.slot];
+      if (!out[r.to]) out[r.to] = r.variant;
+    }
+    return out;
+  }
+
   return {
     SLOTS, NON_RS, NORMALIZED_BASE,
     getSlotById, getVariantById, usesBlockBase, listsModel, calcTotals, buildCrankTotal,
+    normaliseBuildMap,
   };
 }

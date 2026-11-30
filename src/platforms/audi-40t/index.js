@@ -76,6 +76,14 @@ export const AUDI_40T = {
   // Slot ids are a shared vocabulary across platforms; variant ids must be
   // globally unique (part_likes, builds.installed_map), and a test holds that.
   catalog: SLOTS,                    // was lib/catalog.js SLOTS
+  // Saved builds whose {slot: variant} pair no longer exists, and where it
+  // lives now. Applied when a build is read; the row rewrites itself on the
+  // owner's next save (no Supabase write). R-MR1: the Milltek resonated
+  // cat-back was listed in both cat-back slots under one id; it stays in
+  // `catback` only.
+  buildRemaps: [
+    { slot: "catback_full", variant: "milltek_res", to: "catback" },
+  ],
   variantFit: VARIANT_FIT,           // was App.jsx VARIANT_FIT
   tuneGains: TUNE_GAINS,             // was App.jsx TUNE_GAINS
 

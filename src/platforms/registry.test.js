@@ -8,6 +8,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { catalogFor } from "../lib/catalog.js";
 import { PLATFORMS, CURRENT_PLATFORM_ID, getPlatform, livePlatforms, REQUESTABLE, aboutPlatformLine } from "./index.js";
 
 const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
@@ -190,11 +191,9 @@ test("App.jsx: the 4.0T copy that moved to tokens is not hard-coded any more", (
 });
 
 // ── Slice 2: the catalog, fitment, tune gains and community stats ─────────────
-// Known duplicate, not fixed here: the same Milltek resonated cat-back is listed
-// in both `catback` and `catback_full` under one id. part_likes is keyed by
-// variant id alone, so the two cards share a like count. Renaming it would touch
-// stored builds and likes, so it waits for a ruling (eng/notes.md §9).
-const KNOWN_DUPLICATE_VARIANTS = new Set(["milltek_res"]);
+// R-MR1 removed the one known duplicate (milltek_res lives in `catback` only),
+// so there are no exceptions: every variant id is unique.
+const KNOWN_DUPLICATE_VARIANTS = new Set();
 
 test("ids: variant ids are unique across every platform's catalog (part_likes, installed_map)", () => {
   const seen = new Map();
@@ -207,11 +206,7 @@ test("ids: variant ids are unique across every platform's catalog (part_likes, i
         `variant id ${v.id} in ${where} already used in ${first}`);
     } else seen.set(v.id, where);
   }
-  // The allow-list can only shrink: each entry must still be a real duplicate.
-  for (const id of KNOWN_DUPLICATE_VARIANTS) {
-    const n = PLATFORMS.flatMap(x => x.catalog.flatMap(s => s.variants)).filter(v => v.id === id).length;
-    assert.ok(n > 1, `${id} is no longer duplicated: drop it from KNOWN_DUPLICATE_VARIANTS`);
-  }
+  assert.equal(KNOWN_DUPLICATE_VARIANTS.size, 0, "R-MR1: no exceptions");
 });
 
 test("ids: model ids are unique across every platform (profiles.car)", () => {
@@ -234,9 +229,11 @@ test("ids: slot ids are unique within a platform, and fitment/community refer to
 });
 
 test("4.0T: catalog, fitment, tune gains and community stats are byte-for-byte what shipped at d35411e", () => {
-  assert.equal(hash(p.catalog), "75fa6373f292e141");
+  // The catalog was 75fa6373f292e141 at d35411e (120 variants). R-MR1 then
+  // removed the one duplicate entry (catback_full's milltek_res), nothing else.
+  assert.equal(hash(p.catalog), "165cd7c15edec5ea");
   assert.equal(p.catalog.length, 32);
-  assert.equal(p.catalog.reduce((n, s) => n + s.variants.length, 0), 120);
+  assert.equal(p.catalog.reduce((n, s) => n + s.variants.length, 0), 119);
   assert.equal(hash(p.variantFit), "2db62bc94ca9ed0f");
   assert.equal(hash(p.tuneGains), "56be19e3e001bd5d");
   assert.equal(hash(p.communityStats.modPath), "ee2e9251a55ff783");
@@ -256,4 +253,42 @@ test("D-4: the About line reads exactly as ruled, and breaks only after a ·", (
   // ({chassis}) is optional: a platform without one drops the brackets.
   assert.equal(aboutPlatformLine({ engine: "B58", modelsLine: "M340i · Supra" }).replace(/\u00a0/g, " "),
     "Platform: B58 · M340i · Supra");
+});
+
+// ── R-MR1: milltek_res lives in `catback` only; saved builds follow it ───────
+test("R-MR1 (1, 4): milltek_res is in exactly one slot, catback, and the catback_full sheet no longer lists it", () => {
+  const slotsWith = p.catalog.filter(s => s.variants.some(v => v.id === "milltek_res")).map(s => s.id);
+  assert.deepEqual(slotsWith, ["catback"]);
+  const full = p.catalog.find(s => s.id === "catback_full");
+  assert.ok(!full.variants.some(v => v.id === "milltek_res" || (v.brand === "Milltek" && v.label === "Resonated")));
+  assert.equal(p.catalog.find(s => s.id === "catback").variants.find(v => v.id === "milltek_res").label, "Resonated");
+});
+
+test("R-MR1 (2): saved builds with catback_full: milltek_res load into catback, or drop the duplicate", () => {
+  const { normaliseBuildMap, getVariantById } = catalogFor(p);
+  assert.deepEqual(normaliseBuildMap({ catback_full: "milltek_res" }), { catback: "milltek_res" });
+  assert.deepEqual(normaliseBuildMap({ catback: "awe_cb", catback_full: "milltek_res" }), { catback: "awe_cb" });
+  const kept = { ecu_s2: "apr_s2", catback_full: "milltek_res", downpipe: "arm_dp" };
+  assert.deepEqual(normaliseBuildMap(kept), { ecu_s2: "apr_s2", downpipe: "arm_dp", catback: "milltek_res" });
+  assert.deepEqual(kept, { ecu_s2: "apr_s2", catback_full: "milltek_res", downpipe: "arm_dp" }, "input not mutated");
+  // Untouched maps come back as the same object; other catback_full parts stay.
+  const other = { catback_full: "awe_touring" };
+  assert.equal(normaliseBuildMap(other), other);
+  assert.equal(normaliseBuildMap(null), null);
+  // Neither crashes nor shows a blank part: every pair resolves to a variant.
+  for (const m of [{ catback_full: "milltek_res" }, { catback: "awe_cb", catback_full: "milltek_res" }]) {
+    for (const [slot, id] of Object.entries(normaliseBuildMap(m))) assert.ok(getVariantById(slot, id), `${slot}:${id}`);
+  }
+  // Without the remap, the old pair would no longer resolve (why it's needed).
+  assert.equal(getVariantById("catback_full", "milltek_res"), undefined);
+});
+
+test("R-MR1 (3): like counts are keyed by variant id alone, so the catback card keeps the pre-change count", () => {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  assert.ok(/likeCount=\{likeCounts\[v\.id\] \|\| 0\}/.test(app), "the card reads likeCounts by variant id");
+  assert.ok(!/likeCounts\[[^\]]*slot/i.test(app), "no slot in the like key");
+  // And App reads every saved build through the remap.
+  assert.ok(/setInstalledMap\(normaliseBuildMap\(build\.installed_map\)\)/.test(app));
+  assert.ok(/setWishlistMap\(normaliseBuildMap\(build\.wishlist_map\)\)/.test(app));
+  assert.ok(/const installed = normaliseBuildMap\(b\.installed_map \|\| \{\}\)/.test(app));
 });

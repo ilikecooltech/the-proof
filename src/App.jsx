@@ -33,7 +33,7 @@ const TRAP_TABLE   = PLATFORM.trapTable;
 // The libs take a platform (L-13); these bind them to this one, under the
 // names the app has always used.
 const { trapForTime, timeForTrap } = curveFor(TRAP_TABLE);
-const { SLOTS, NORMALIZED_BASE, getSlotById, getVariantById, calcTotals, usesBlockBase } = catalogFor(PLATFORM);
+const { SLOTS, NORMALIZED_BASE, getSlotById, getVariantById, calcTotals, usesBlockBase, normaliseBuildMap } = catalogFor(PLATFORM);
 const { likelyTimes, partGain, swapGain } = timeModelFor(PLATFORM);
 // One loss for the whole app: right while the board has one drivetrain.
 // soleLoss() throws on a mixed board, where whp must use each car's own
@@ -4215,7 +4215,7 @@ export default function TheProof() {
       const joined = (profs || [])
         .map(p => {
           const b = buildMap[p.user_id] || {};
-          const installed = b.installed_map || {};
+          const installed = normaliseBuildMap(b.installed_map || {});   // R-MR1
           const modCount = Object.keys(installed).filter(k => installed[k]).length;
           const userRuns = (runsByUser[p.user_id] || []).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
           // #4d leads each card with an hp figure. Computed with the same
@@ -4256,8 +4256,9 @@ export default function TheProof() {
 
         // Build (installed + wishlist)
         const { data: build } = await sb.from("builds").select("*").eq("user_id", uid).single();
-        if (build?.installed_map) setInstalledMap(build.installed_map);
-        if (build?.wishlist_map)  setWishlistMap(build.wishlist_map);
+        // R-MR1: saved pairs that moved slot are read where they live now.
+        if (build?.installed_map) setInstalledMap(normaliseBuildMap(build.installed_map));
+        if (build?.wishlist_map)  setWishlistMap(normaliseBuildMap(build.wishlist_map));
 
         // Community leaderboard (falls back to hardcoded LEADERBOARD if empty).
         // `board` is the sheet tab the row came from (P0-06). A table that
