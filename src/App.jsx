@@ -11,7 +11,14 @@ import {
 import { trapOffset, judgeTime, rankBoard, heldReason } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
-import { toWhp, whpCeiling, LOSS_LABEL } from "./lib/units.js";
+import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
+import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap } from "./lib/boardData.js";
+import {
+  TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
+  getSlotById, getVariantById, calcTotals, usesBlockBase,
+} from "./lib/catalog.js";
+import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
+import { isUncheckedRun, bestCountableRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -132,155 +139,6 @@ function useDialog(onClose) {
   return ref;
 }
 
-
-// ── REAL LEADERBOARD DATA (from Audi 4.0T Drag Racing Leaderboard) ────────
-// Last synced: 10 Aug 2026 · source: "Audi 4.0T Drag Racing Leaderboard.xlsx"
-// (docs.google.com/spreadsheets/d/1TDiEgneJfZaGbl3e6lSyOnUFGZA8ljMi)
-//
-// THE SHEET'S SHAPE, AND HOW IT LANDS HERE
-// Three tabs — Fastest Overall, Fastest Stock Turbo (High Comp), Fastest Stock
-// Turbo (Low Comp) — and each tab carries TWO boards: a 1/4-mile board and a
-// 60–130 board. They are different runs by the same people, on different days,
-// at different DAs. One row per driver here, built as:
-//   t60130 · da   ← the 60–130 board (this app's primary metric)
-//   et · mph      ← that driver's 1/4-mile row, where they have one
-//   spec fields   ← the board that supplied t60130, so the spec matches the time
-// A driver who appears on only one of the two boards keeps the other half null.
-// `board` records which tab the row came from; the class filter is still derived
-// from `turbo` (lbClassOf), never from a stored label.
-//
-// `rank` is the sheet's placement, kept only for the Builds cross-link and the
-// Trap Chart tooltip. The leaderboard itself derives rank by ascending sort over
-// verified times (09-data-integrity) and never reads this column. It is stored
-// in agreement with the times so the two can never be seen to disagree; rows
-// with no 60–130 time carry rank:null rather than a placeholder number.
-const LEADERBOARD = [
-  // ── Fastest Overall 4.0T ──────────────────────────────────────────────────
-  { rank:1,  driver:"Level Performance",  car:"C7.5 RS6",   tuner:"Level Performance",    t60130:4.03, et:"9.168",mph:156.60, turbo:"G30-990a",  fuel:"VP Race",   trans:"ZF8HP90",  manifolds:"Billet",  supFuel:"Port/Meth", ic:"W2A",       dp:"Catless", da:"-90ft",   board:"overall" },
-  { rank:2,  driver:"Miguel Romero",      car:"B8.5 S5",    tuner:"Unknown / ET Spec",    t60130:4.10, et:"9.26", mph:153.57, turbo:"XR5756",     fuel:"E75",       trans:"Built",    manifolds:"SRM",     supFuel:"Port/NOS",  ic:"SRM",       dp:"Catless", da:"7932ft",  board:"overall" },
-  { rank:3,  driver:"FE Performance",     car:"D4 S8",      tuner:"C4 / Slavov",          t60130:4.33, et:"9.22", mph:153.33, turbo:"G42",        fuel:"Pump E85",  trans:"Built",    manifolds:"Unknown", supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-141ft",  board:"overall" },
-  { rank:4,  driver:"Chris Clayton",      car:"C7 RS7",     tuner:"C4 / ET Spec",         t60130:4.49, et:null,   mph:null,   turbo:"Xona 6564",  fuel:"E65",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-65ft",   board:"overall" },
-  { rank:5,  driver:"Skip Hickey",        car:"D4.5 S8",    tuner:"Load Logic / ET Spec", t60130:4.71, et:"9.66", mph:140.57, turbo:"71mm",       fuel:"E45",       trans:"Stock",    manifolds:"Klassen", supFuel:"Meth",      ic:"Unknown",   dp:"Catless", da:"192ft",   board:"overall" },
-  { rank:6,  driver:"Adam Emm",           car:"D4 A8L",     tuner:"C4 / ET Spec",         t60130:4.80, et:null,   mph:null,   turbo:"G45-1500",   fuel:"Pump E85",  trans:"Stock",    manifolds:"Unknown", supFuel:"Port",      ic:"Unknown",   dp:"Catless", da:"1990ft",  board:"overall" },
-  { rank:7,  driver:"Daniel Trombley",    car:"C7.5 RS7P",  tuner:"C4 / Slavov",          t60130:4.91, et:null,   mph:null,   turbo:"XR5756",     fuel:"Pump E85",  trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-514ft",  board:"overall" },
-  { rank:8,  driver:"Neil Otis",          car:"D4.5 A8L",   tuner:"Self Tuned",           t60130:4.96, et:"9.73", mph:145.34, turbo:"XRC5357S",   fuel:"E78",       trans:"Stock",    manifolds:"FRA",     supFuel:"Port",      ic:"Sean East", dp:"Catless", da:"-95ft",   board:"overall" },
-  { rank:9,  driver:"Matt Jones",         car:"C7.5 RS7",   tuner:"C4",                   t60130:4.97, et:null,   mph:null,   turbo:"XR5756",     fuel:"E77",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"567ft",   board:"overall" },
-  { rank:10, driver:"Marcus J. Maroney",  car:"C7.5 RS7",   tuner:"Kyle / Unknown",       t60130:5.04, et:"9.67", mph:143.90, turbo:"TS1",        fuel:"E38",       trans:"Stock",    manifolds:"SRM",     supFuel:"Meth",      ic:"SRM",       dp:"Catless", da:"-2539ft", board:"overall" },
-
-  // ── Fastest Stock Turbo 4.0T (Low Comp) ───────────────────────────────────
-  { rank:11, driver:"Nisse Jarnet",       car:"B8 S5",      tuner:"DS1 Stg 2 / Self",     t60130:6.38, et:"10.16",mph:137.45, turbo:"Stock",      fuel:"E30",       trans:"Stock",    manifolds:"Stock",   supFuel:"DI",        ic:"W2A",       dp:"Catless", da:"-829ft",  board:"stock-low" },
-
-  // ── Fastest Stock Turbo 4.0T (High Comp) ──────────────────────────────────
-  { rank:12, driver:"Michael Calin",      car:"D4.5 A8",    tuner:"DS1 Stg 4X / Leistune",t60130:8.02, et:null,   mph:null,   turbo:"Stock",      fuel:"Pump E85",  trans:"Stock",    manifolds:"Stock",   supFuel:"DI",        ic:"Stock",     dp:"Stock",   da:"-473ft",  board:"stock-high" },
-  { rank:13, driver:"Fdot",               car:"D4 A8",      tuner:"DS1 Stg 2 / Jackal",   t60130:8.22, et:"10.81",mph:126.45, turbo:"Stock",      fuel:"E25",       trans:"Stock",    manifolds:"Stock",   supFuel:"DI",        ic:"Stock",     dp:"Stock",   da:"579ft",   board:"stock-high" },
-
-  // ── 1/4-MILE ONLY ─────────────────────────────────────────────────────────
-  // On the sheet's quarter-mile board but not its 60–130 board. They have made
-  // no 60–130 claim, so they carry no time, no rank, and are neither ranked nor
-  // held — rankBoard() keeps them as their own bucket and the board says so.
-  { rank:null, driver:"Rohin Menon",       car:"C7 RS7",    tuner:"C4 / ET Spec",         t60130:null, et:"9.54", mph:147.52, turbo:"G40-1150",   fuel:"Pump E85",  trans:"Built",    manifolds:"Unknown", supFuel:"Port",      ic:"Sean East", dp:"Catless", da:"1683ft",  board:"overall" },
-  { rank:null, driver:"Sreeram Kasaraneni",car:"C7.5 RS7",  tuner:"C4 / Slavov",          t60130:null, et:"9.67", mph:146.52, turbo:"XR5757S",    fuel:"E76",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"1158ft",  board:"overall" },
-  { rank:null, driver:"Andres Cao",        car:"B8.5 A5",   tuner:"Slavov",               t60130:null, et:"9.76", mph:142.38, turbo:"FE Stg 2",   fuel:"Pump E85",  trans:"Stock",    manifolds:"Unknown", supFuel:"Port",      ic:"W2A",       dp:"Catless", da:"1218ft",  board:"overall" },
-  { rank:null, driver:"David Arendt",      car:"C7.5 RS7",  tuner:"Kyle",                 t60130:null, et:"9.86", mph:142.52, turbo:"CTS Stg 1",  fuel:"E40",       trans:"Stock",    manifolds:"Stock",   supFuel:"Meth",      ic:"W2A",       dp:"Catless", da:"-37ft",   board:"overall" },
-];
-
-// ── MODELS ─────────────────────────────────────────────────────────────────
-const MODELS = [
-  { id:"a6_20t", label:"A6 2.0T", engine:"2.0T TFSI",    hp:252, torque:273, t060:6.1, t60130:15.2, et:15.1 },
-  { id:"a6_30t", label:"A6 3.0T", engine:"3.0T TFSI SC", hp:310, torque:325, t060:5.5, t60130:13.1, et:13.8 },
-  { id:"a7_20t", label:"A7 2.0T", engine:"2.0T TFSI",    hp:252, torque:273, t060:6.2, t60130:15.5, et:15.2 },
-  { id:"a7_30t", label:"A7 3.0T", engine:"3.0T TFSI SC", hp:310, torque:325, t060:5.6, t60130:13.4, et:13.9 },
-  { id:"s6",     label:"S6",      engine:"4.0T TFSI",    hp:450, torque:516, t060:4.4, t60130:9.8,  et:12.6 },
-  { id:"s7",     label:"S7",      engine:"4.0T TFSI",    hp:450, torque:516, t060:4.5, t60130:10.1, et:12.7 },
-  { id:"rs6",    label:"RS6",     engine:"4.0T TFSI",    hp:560, torque:516, t060:3.9, t60130:8.2,  et:11.8 },
-  { id:"rs7",    label:"RS7",     engine:"4.0T TFSI",    hp:560, torque:516, t060:3.9, t60130:8.4,  et:11.9 },
-  { id:"a8",     label:"A8 4.0T", engine:"4.0T TFSI",    hp:420, torque:479, t060:4.9, t60130:11.5, et:13.0 },
-  { id:"s8",     label:"S8",      engine:"4.0T TFSI",    hp:520, torque:479, t060:3.9, t60130:9.0,  et:12.2 },
-];
-
-// ── TRAP SPEED REFERENCE LIBRARY ─────────────────────────────────────────────
-// Maps a 60–130 mph roll time (seconds) → expected 1/4-mile trap speed (mph).
-// Baseline reference curve sourced from the Dragy Talk 60-130-vs-trap-speed chart.
-//
-// This is intentionally a standalone, extensible data library — the product's
-// reference "spine." As real runs accumulate (LEADERBOARD + user-logged runs), the
-// Trap Chart overlays actual data points on top of this curve so the baseline can be
-// tuned against reality over time. Extending it:
-//   • Widen coverage      → add { t60130, trap } rows (keep it ordered slowest→fastest).
-//   • Per-vehicle tables  → add sibling tables in the same shape and select by model.
-//   • Blend with data     → weight trapForTime() toward observed points as they grow.
-// Ordered slowest → fastest (descending t60130). Steps are non-uniform by design.
-const TRAP_TABLE = [
-  { t60130:12.0, trap:109   }, { t60130:11.9, trap:109.5 }, { t60130:11.8, trap:110   }, { t60130:11.7, trap:110.5 }, { t60130:11.6, trap:111   },
-  { t60130:11.5, trap:111.5 }, { t60130:11.4, trap:112   }, { t60130:11.3, trap:112.5 }, { t60130:11.2, trap:113   }, { t60130:11.1, trap:113.5 },
-  { t60130:11.0, trap:114   }, { t60130:10.9, trap:114.5 }, { t60130:10.8, trap:115   }, { t60130:10.7, trap:115.5 }, { t60130:10.6, trap:116   },
-  { t60130:10.5, trap:116.5 }, { t60130:10.4, trap:117   }, { t60130:10.3, trap:117.5 }, { t60130:10.2, trap:118   }, { t60130:10.1, trap:118.5 },
-  { t60130:10.0, trap:119   }, { t60130:9.9,  trap:119.5 }, { t60130:9.8,  trap:120   }, { t60130:9.7,  trap:120.5 }, { t60130:9.6,  trap:121   },
-  { t60130:9.5,  trap:121.5 }, { t60130:9.4,  trap:122   }, { t60130:9.3,  trap:122.5 }, { t60130:9.2,  trap:123   }, { t60130:9.1,  trap:123.5 },
-  { t60130:9.0,  trap:124   }, { t60130:8.9,  trap:124.5 }, { t60130:8.8,  trap:125   }, { t60130:8.7,  trap:125.5 }, { t60130:8.6,  trap:126   },
-  { t60130:8.5,  trap:126.5 }, { t60130:8.4,  trap:127   }, { t60130:8.3,  trap:127.5 }, { t60130:8.2,  trap:128   }, { t60130:8.1,  trap:128.5 },
-  { t60130:8.0,  trap:129   }, { t60130:7.9,  trap:129.5 }, { t60130:7.8,  trap:130   }, { t60130:7.7,  trap:130.5 }, { t60130:7.6,  trap:131   },
-  { t60130:7.5,  trap:131.5 }, { t60130:7.4,  trap:132   }, { t60130:7.3,  trap:132.5 }, { t60130:7.2,  trap:133   }, { t60130:7.1,  trap:133.5 },
-  { t60130:7.0,  trap:134   }, { t60130:6.9,  trap:134.5 }, { t60130:6.8,  trap:135   }, { t60130:6.7,  trap:135.5 }, { t60130:6.6,  trap:136   },
-  { t60130:6.5,  trap:136.5 }, { t60130:6.4,  trap:137   }, { t60130:6.3,  trap:137.5 }, { t60130:6.2,  trap:138   }, { t60130:6.1,  trap:138.5 },
-  { t60130:6.0,  trap:139   }, { t60130:5.9,  trap:140   }, { t60130:5.8,  trap:142   }, { t60130:5.7,  trap:143   }, { t60130:5.6,  trap:144   },
-  { t60130:5.5,  trap:145   }, { t60130:5.4,  trap:146   }, { t60130:5.3,  trap:147   }, { t60130:5.2,  trap:148   }, { t60130:5.1,  trap:148.5 },
-  { t60130:5.0,  trap:149   }, { t60130:4.9,  trap:149.5 }, { t60130:4.8,  trap:150   }, { t60130:4.7,  trap:151   }, { t60130:4.6,  trap:152   },
-  { t60130:4.5,  trap:153   }, { t60130:4.4,  trap:154.25}, { t60130:4.3,  trap:155.5 }, { t60130:4.2,  trap:156   }, { t60130:4.1,  trap:157.5 },
-  { t60130:4.0,  trap:159   }, { t60130:3.9,  trap:160.5 }, { t60130:3.8,  trap:161.75}, { t60130:3.7,  trap:163   }, { t60130:3.6,  trap:164.25},
-  { t60130:3.5,  trap:165.5 }, { t60130:3.4,  trap:166.75}, { t60130:3.3,  trap:168   }, { t60130:3.2,  trap:169.25}, { t60130:3.1,  trap:170.5 },
-  { t60130:3.0,  trap:171.75}, { t60130:2.9,  trap:173   }, { t60130:2.8,  trap:174.5 }, { t60130:2.7,  trap:176   }, { t60130:2.6,  trap:177.5 },
-  { t60130:2.5,  trap:180   }, { t60130:2.4,  trap:182   }, { t60130:2.3,  trap:184   }, { t60130:2.2,  trap:186   }, { t60130:2.1,  trap:188   },
-  { t60130:2.0,  trap:190   },
-];
-
-// Estimate 1/4-mile trap speed for ANY 60–130 time — including values that fall
-// between table rows — via linear interpolation. Clamps to the table's covered
-// range at both ends. Returns null for non-numeric input. This is the seam where
-// the reference model can later be blended with observed data.
-function trapForTime(t60130) {
-  const t = Number(t60130);
-  if (!Number.isFinite(t)) return null;
-  const rows = TRAP_TABLE;                  // descending t60130: rows[0] slowest, last fastest
-  const slowest = rows[0];
-  const fastest = rows[rows.length - 1];
-  if (t >= slowest.t60130) return slowest.trap;   // clamp slow end
-  if (t <= fastest.t60130) return fastest.trap;   // clamp fast end
-  for (let i = 0; i < rows.length - 1; i++) {
-    const hi = rows[i];        // larger time
-    const lo = rows[i + 1];    // smaller time
-    if (t <= hi.t60130 && t >= lo.t60130) {
-      const span = hi.t60130 - lo.t60130;
-      if (span === 0) return hi.trap;
-      const frac = (hi.t60130 - t) / span;          // 0 at hi → 1 at lo
-      return +(hi.trap + frac * (lo.trap - hi.trap)).toFixed(2);
-    }
-  }
-  return null;
-}
-
-// The inverse: given a MEASURED trap speed, what 60–130 does the reference
-// curve imply? This is the independent check the plausibility band runs on —
-// both halves are measured quantities, neither is the power model's opinion.
-// Same table, same interpolation, read the other way.
-function timeForTrap(trap) {
-  const v = Number(trap);
-  if (!Number.isFinite(v)) return null;
-  const rows = TRAP_TABLE;                  // descending t60130 → ASCENDING trap
-  if (v <= rows[0].trap) return rows[0].t60130;                      // clamp slow end
-  const last = rows[rows.length - 1];
-  if (v >= last.trap) return last.t60130;                            // clamp fast end
-  for (let i = 0; i < rows.length - 1; i++) {
-    const lo = rows[i], hi = rows[i + 1];   // lo.trap < hi.trap
-    if (v >= lo.trap && v <= hi.trap) {
-      const span = hi.trap - lo.trap;
-      if (span === 0) return lo.t60130;
-      const frac = (v - lo.trap) / span;
-      return +(lo.t60130 + frac * (hi.t60130 - lo.t60130)).toFixed(3);
-    }
-  }
-  return null;
-}
 
 // ── OTS vs CUSTOM TUNE — REFERENCE GAINS ─────────────────────────────────────
 // Extensible reference library (same style as TRAP_TABLE) for the "OTS vs Custom"
@@ -497,7 +355,10 @@ const VARIANT_FIT = {
                 caveat:"No published dyno data yet.",
                 why:"Drop-in billet pair rated to 750 hp — the value hybrid route, no housing mods." },
   xona_5357:  { stages:["big_single"], leaderboard:1, why:"Compact single — fastest spool of the singles, the street/strip balance." },
-  xona_5657:  { stages:["big_single"], leaderboard:2, why:"The leaderboard #1 turbo (4.10s 60–130). Needs E60+ and a custom map." },
+  // leaderboard = board rows whose turbo is this variant's boardTurbo
+  // ("XR5756": Romero, Trombley, Jones). "XR5757S" (Kasaraneni, 1/4 only) is a
+  // different part and is not counted. Copy never states a rank (BUG-022).
+  xona_5657:  { stages:["big_single"], leaderboard:3, why:"On 3 board cars · quickest ran 4.10s. Needs E60+ and a custom map." },
   xona_6564:  { stages:["big_single"], leaderboard:1, caveat:"A built engine is recommended for full power.",
                 why:"Highest ceiling on the list — leaderboard #2 at 4.49s." },
   g40_1150:   { stages:["big_single"], leaderboard:2, why:"Broad-powerband Garrett single, proven on two leaderboard cars." },
@@ -790,926 +651,6 @@ function readPowerGoal() {
   } catch { return null; }
 }
 
-// 4.0T HP normalization: S6/S7/A8/S8 share the same block; stock HP differences are
-// OEM turbo sizing and factory tune — not engine differences. When aftermarket turbos
-// or tunes are added, the block normalizes to a common output baseline.
-// RS6/RS7 have higher compression pistons (genuine engine difference) so they stay higher.
-const TUNING_SLOTS        = new Set(["turbo_upgrade","ecu_s1","ecu_s2","ecu_custom"]);
-// Fuel system hardware makes no power on its own — a stock ECU will not command
-// the extra fuel, so the gain only exists once a tune can exploit it. The
-// catalog's per-variant hp figures all assume that tune is present, so without
-// one these slots must contribute zero (05-data-and-math.md: "fuel is inert
-// without a tune"). Cost still counts: you paid for the parts either way.
-const FUEL_SLOTS = new Set(["hpfp","flex_fuel","port_inj","fuel_lines","port_inj_full"]);
-const NON_RS_4OT          = new Set(["s6","s7","a8","s8"]);
-const NORMALIZED_4OT_BASE = 450; // S6/S7 stock level — the "true" block baseline
-
-const CATEGORIES = ["Engine","Turbos","Fueling","Intake","Exhaust","Intercooler","Cooling","Manifolds","Differential","Drivetrain","Suspension","Brakes","Tires","Maintenance"];
-
-// ── SLOTS ──────────────────────────────────────────────────────────────────
-const SLOTS = [
-
-  // ── ENGINE (ECU TUNE) ─────────────────────────────────────────────────
-  {
-    id:"ecu_s1", cat:"Engine", name:"Stage 1 ECU Tune",
-    desc:"Software-only. No hardware needed. Best starting point.",
-    tag:"POPULAR", requires:[], recommends:["cai","hpfp"], conflicts:["ecu_s2","ecu_custom"],
-    variants:[
-      { id:"apr_s1", buyUrl:"https://www.goapr.com/products/software/ecu_upgrade/parts/ECU-40T-EA824-S67",  brand:"APR",       label:"Stage 1+",        price:799,  rating:4.9,
-        hp:{a6_20t:62,a6_30t:58,a7_20t:62,a7_30t:58,s6:82,s7:82,a8:82,s8:84,rs6:85,rs7:85},
-        torque:{a6_20t:72,a6_30t:68,a7_20t:72,a7_30t:68,s6:105,s7:105,a8:105,s8:108,rs6:110,rs7:110},
-        notes:"Most popular C7 tune. OTS maps, huge community logging base.", difficulty:"Plug & Play",
-        pros:["OTS maps","Wide support","Data logging"],cons:["ECU locked","Dealer detectable"] },
-      { id:"cobb_s1", buyUrl:"", brand:"COBB",      label:"Accessport",      price:695,  rating:4.7,
-        hp:{a6_20t:58,a6_30t:54,a7_20t:58,a7_30t:54,s6:78,s7:78,a8:78,s8:79,rs6:80,rs7:80},
-        torque:{a6_20t:68,a6_30t:64,a7_20t:68,a7_30t:64,s6:98,s7:98,a8:98,s8:99,rs6:100,rs7:100},
-        notes:"Handheld flash/revert. Best for dealer visits and resale.", difficulty:"Plug & Play",
-        pros:["Revert in minutes","Resale value","Easy logging"],cons:["Slightly lower peak"] },
-      { id:"srm_s1", buyUrl:"https://sillyrabbitmotorsport.com/tuning/",  brand:"SRM (Softronic)", label:"Stage 1",   price:650,  rating:4.7,
-        hp:{a6_20t:55,a6_30t:52,a7_20t:55,a7_30t:52,s6:75,s7:75,a8:75,s8:76,rs6:78,rs7:78},
-        torque:{a6_20t:65,a6_30t:62,a7_20t:65,a7_30t:62,s6:95,s7:95,a8:95,s8:96,rs6:98,rs7:98},
-        notes:"Swedish mail-in ECU service. Known for smooth delivery, strong on 3.0T SC.", difficulty:"Plug & Play",
-        pros:["OEM drivability","Budget option","Strong 3.0T maps"],cons:["Mail-in turnaround ~1 wk"] },
-      { id:"uni_s1", buyUrl:"https://www.urotuning.com/products/unitronic-c7-audi-s6-s7-4-0t-performance-software",  brand:"Unitronic", label:"Stage 1",          price:749,  rating:4.8,
-        hp:{a6_20t:60,a6_30t:55,a7_20t:60,a7_30t:55,s6:80,s7:80,a8:80,s8:81,rs6:82,rs7:82},
-        torque:{a6_20t:70,a6_30t:65,a7_20t:70,a7_30t:65,s6:100,s7:100,a8:100,s8:102,rs6:105,rs7:105},
-        notes:"Excellent torque curve. Strong E30-capable maps.", difficulty:"Plug & Play",
-        pros:["Smooth torque","E30 capable","Good support"],cons:["Less US presence"] },
-    ]
-  },
-  {
-    id:"ecu_s2", cat:"Engine", name:"Stage 2 ECU Tune",
-    desc:"Maximizes airflow hardware. Requires downpipe + intake.",
-    tag:"BEST VALUE", requires:["downpipe","cai"], recommends:["intercooler","dsg_tune"], conflicts:["ecu_s1","ecu_custom"],
-    variants:[
-      { id:"apr_s2", buyUrl:"https://www.goapr.com/products/software/ecu_upgrade/parts/ECU-40T-EA824-S67",  brand:"APR",            label:"Stage 2+",    price:899,  rating:4.9,
-        hp:{a6_20t:100,a6_30t:90,a7_20t:100,a7_30t:90,s6:145,s7:145,a8:145,s8:150,rs6:155,rs7:155},
-        torque:{a6_20t:120,a6_30t:110,a7_20t:120,a7_30t:110,s6:175,s7:175,a8:175,s8:190,rs6:205,rs7:205},
-        notes:"Benchmark Stage 2. Prefers APR downpipe for full unlock.", difficulty:"Professional",
-        pros:["Most dyno data","OTS maps"],cons:["APR DP preferred"] },
-      { id:"srm_s2", buyUrl:"https://sillyrabbitmotorsport.com/tuning/",  brand:"SRM (Softronic)", label:"Stage 2",    price:750,  rating:4.7,
-        hp:{a6_20t:93,a6_30t:83,a7_20t:93,a7_30t:83,s6:133,s7:133,a8:133,s8:138,rs6:143,rs7:143},
-        torque:{a6_20t:112,a6_30t:102,a7_20t:112,a7_30t:102,s6:163,s7:163,a8:163,s8:178,rs6:193,rs7:193},
-        notes:"Most affordable Stage 2. Seen on multiple leaderboard builds at higher stages.", difficulty:"Professional",
-        pros:["Best price","Strong 3.0T focus","OEM feel"],cons:["Mail-in downtime"] },
-      { id:"uni_s2", buyUrl:"https://www.urotuning.com/products/unitronic-c7-audi-s6-s7-4-0t-performance-software",  brand:"Unitronic",       label:"Stage 2",    price:849,  rating:4.8,
-        hp:{a6_20t:98,a6_30t:88,a7_20t:98,a7_30t:88,s6:140,s7:140,a8:140,s8:145,rs6:150,rs7:150},
-        torque:{a6_20t:118,a6_30t:108,a7_20t:118,a7_30t:108,s6:172,s7:172,a8:172,s8:186,rs6:200,rs7:200},
-        notes:"Strong mid-range torque. Pairs well with Unitronic Stage 1 owners upgrading.", difficulty:"Professional",
-        pros:["Mid-range torque","E30 map included"],cons:["Fewer V8 community logs"] },
-    ]
-  },
-  {
-    id:"ecu_custom", cat:"Engine", name:"Custom / Race Map",
-    desc:"Tuner-written map specific to your exact hardware. Required for turbo builds.",
-    tag:"RACE", requires:["turbo_upgrade"], recommends:["port_inj","manifolds","flex_fuel"], conflicts:["ecu_s1","ecu_s2"],
-    variants:[
-      { id:"ds1_srm", buyUrl:"https://sillyrabbitmotorsport.com/dyno-spectrum-ds1.html",    brand:"Dyno Spectrum (DS1)", label:"DS1 ECU + ET Spec TCU Combo", price:1299, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"SRM's preferred tuning platform. DS1 ECU + ET Spec TCU combo for ZF8HP or DL501 — $1,299 as a bundle (free overnight shipping). Powers the SRM850 (838whp/744wtq Mustang dyno) and SRM1000 (992whp/919wtq Mustang dyno) kits. The ECU and TCU are tuned together for seamless power delivery across all gears.", difficulty:"Professional",
-        pros:["SRM ecosystem native","ECU+TCU bundled","SRM850/1000 proven","Free overnight shipping"],cons:["SRM parts ecosystem recommended","Less aftermarket community than APR"] },
-      { id:"loadlogic", buyUrl:"", brand:"Load Logic",  label:"Custom Race Map", price:1200, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Leaderboard #1 and #3 60-130 tuner. Works closely with ET Spec. Known for pushing limits safely on big single turbo builds. Often co-tunes with ET Spec on top leaderboard cars.", difficulty:"Professional",
-        pros:["Leaderboard proven (#1, #3, #8)","Aggressive safe maps","ET Spec partnership"],cons:["Access limited","Full supporting mods required"] },
-      { id:"c4_tuning", buyUrl:"", brand:"C4 Tuning",  label:"Custom Race Map",  price:1100, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Appears on #2, #4, #6, #9 leaderboard builds. Specializes in big single turbo maps on E-fuel.", difficulty:"Professional",
-        pros:["Multiple leaderboard entries","E-fuel specialist","Big turbo proven"],cons:["Waitlist common"] },
-      { id:"etspec", buyUrl:"",    brand:"ET Spec",    label:"Custom Race Map",   price:1000, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Partners with Load Logic and C4. Often co-tuner on leaderboard cars. Great for remote tune customers.", difficulty:"Professional",
-        pros:["Co-tunes with Load Logic/C4","Remote-friendly","Community reputation"],cons:["Best with complementary tuner"] },
-      { id:"selftuned", buyUrl:"",  brand:"Self Tuned", label:"DIY Map (COBB/HP Tuners)", price:300, rating:4.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Neil Otis (leaderboard #5, 4.96s) runs a self-tune. High skill ceiling but proven possible.", difficulty:"Professional",
-        pros:["Lowest cost","Full control","Instant revisions"],cons:["High learning curve","Risk if inexperienced"] },
-    ]
-  },
-
-  // ── SPARK PLUGS ───────────────────────────────────────────────────────
-  // 4.0TT uses 8 plugs total. Price shown is per-plug. Set of 8 = price × 8.
-  // Change interval shortens significantly with tune stage and ethanol content.
-  {
-    id:"spark_plugs", cat:"Maintenance", name:"Spark Plugs",
-    desc:"Gap and heat range matter more than brand on the 4.0T. Wrong gap at high boost causes cylinder misfires. Interval drops to 7–10K on Stage 2+ builds.",
-    tag:"MAINTENANCE", requires:[], recommends:["ecu_s1"], conflicts:[],
-    variants:[
-      { id:"ngk_stock", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Engine/Ignition/Spark_Plugs/NGK/",
-        brand:"NGK", label:"SILFER8C7ES — Stock / Stage 1 (0.028\")", price:18, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"OEM plug for all C7/C7.5 4.0T. Part# 06K-905-601-M. Heat range 8. Gap: 0.028\". Audi updated the earlier S6/S7 spec in 2022 to match the RS7 plug — one plug now covers the entire 4.0T range. Fine for stock and Stage 1 builds on 93 octane or E30. Replace every 20–25K miles at stock, 15K at Stage 1. Set of 8 = ~$144.", difficulty:"DIY Friendly",
-        pros:["OEM spec","Same plug for all 4.0T models","Iridium tip","Widely available"],
-        cons:["Gap too wide for Stage 2+","Replace more frequently when tuned"] },
-      { id:"ngk_s1_s2", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Engine/Ignition/Spark_Plugs/NGK/",
-        brand:"NGK", label:"SILFER8C7ES — Stage 1/2 regapped (0.026\")", price:18, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Same NGK SILFER8C7ES OEM plug, regapped to 0.026\" before install. EPL recommends this for Stage 1 performance builds. Tighter gap reduces misfire risk under boost. Community consensus on Audizine and AudiWorld for APR/COBB/Unitronic Stage 1–2. Change every 15–20K miles. Requires a spark plug gap tool — do not install at factory gap.", difficulty:"DIY Friendly",
-        pros:["Community gold standard for S1/S2","Same OEM plug — no compatibility risk","Eliminates gap-related misfires"],
-        cons:["Must regap before install","0.026\" is minimum for daily street use"] },
-      { id:"brisk_er12s", buyUrl:"https://www.034motorsport.com/brisk-racing-er12s-silver-spark-plug.html",
-        brand:"Brisk Racing", label:"ER12S Silver — OEM+ / Stage 1 (0.028\")", price:11, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"034Motorsport lists the Brisk ER12S as the OEM+ stock replacement for the C7 S6/S7/RS7 4.0T. One step colder than OEM. Silver center electrode — better electrical and thermal conductor than iridium. 14mm × 26.5mm reach, gasket seat. Does NOT come pre-gapped — must verify and set gap before install. Torque: 20–30 Nm. Change every 15–20K miles. Best Stage 1 daily driver upgrade with better heat dissipation than OEM NGK.", difficulty:"DIY Friendly",
-        pros:["034Motorsport tested and confirmed","One step colder than OEM","Silver = better conductor than iridium","Better thermal management than NGK OEM"],
-        cons:["Must gap before install","Higher cost per plug than NGK OEM"] },
-      { id:"brisk_er10s", buyUrl:"https://www.034motorsport.com/brisk-racing-er10s-silver-spark-plug.html",
-        brand:"Brisk Racing", label:"ER10S Silver — Stage 2 / Hybrid / Big Turbo (0.024\")", price:11, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Community preferred plug for Stage 2 through 700+ crank HP 4.0T builds. 034Motorsport confirmed for Stage 1/2 and hybrid/big turbo applications. A 4.0T tuner on Audizine stated: 'most run Brisk ER10S' at Stage 3 power levels. 1–2 steps colder than OEM. Non-projected tip handles high boost better — tip won't be blast-eroded by high-velocity charge. Silver electrode: far superior electrical and thermal conductor vs iridium. Gap: 0.024\" — comes unset, must gap before install. Change every 7,000–10,000 miles. Set of 8 = ~$88.", difficulty:"DIY Friendly",
-        pros:["Community Stage 2–3 standard","Non-projected tip for high boost","Silver electrode — best conductor","034Motorsport tested","Fouling resistant"],
-        cons:["Not pre-gapped — must set 0.024\" before install","7–10K change interval","Too cold for stock builds — will foul"] },
-      { id:"ngk_s2_tight", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Engine/Ignition/Spark_Plugs/NGK/",
-        brand:"NGK", label:"SILFER8C7ES — Stage 2 tight gap (0.024\")", price:18, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"NGK SILFER8C7ES regapped to 0.024\" for Stage 2 builds on E30–E50. Tighter gap holds spark under higher cylinder pressure. APR previously recommended Denso IKH24 at this gap but moved back to NGK after cylinder 5 misfire reports on Denso. Change every 10–15K miles.", difficulty:"DIY Friendly",
-        pros:["Proven Stage 2 setup","No Denso misfire risk","E30–E50 capable"],
-        cons:["Too tight for stock — poor idle quality","Must gap precisely"] },
-      { id:"ngk_s3_hybrid", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Engine/Ignition/Spark_Plugs/NGK/",
-        brand:"NGK", label:"Heat Range 9 — Stage 3 / Hybrid Turbo (0.022\")", price:22, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Step up to a colder heat range (HR9 equivalent) for Stage 3 hybrid turbo builds running E50–E75. The colder plug dissipates heat faster under sustained boost — prevents pre-ignition at 600–750 whp. Gap: 0.022\". Required when running SRM or TGK hybrid turbo setups on ethanol. Confirm exact NGK part number with your tuner as it varies by build spec. Change every 8–12K miles.", difficulty:"Professional",
-        pros:["Colder heat range prevents pre-ignition","Required at 600+ whp on E-fuel","Standard on SRM ecosystem builds"],
-        cons:["Confirm part# with tuner","Poor cold-start if heat range too cold for street"] },
-      { id:"denso_race", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Engine/Ignition/Spark_Plugs/Denso/",
-        brand:"Denso", label:"IKH01-27 (#5750) — Single Turbo / Race (0.018–0.020\")", price:38, rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Denso IKH01-27 (part #5750), heat range 27 — coldest production plug for this application. Listed by ECS Tuning as the Stage 3 race plug for the 4.0T. Gap: 0.018–0.020\". For Xona/Garrett single turbo builds on E65+ running 750–1000+ whp. Not for street use — cold start behavior is poor. Change every 5–8K miles or after every track day. ~$38/plug, set of 8 = ~$304.", difficulty:"Professional",
-        pros:["Coldest heat range for max power builds","Race-proven on leaderboard builds","Denso precision manufacturing"],
-        cons:["Race only — poor cold start on street","$38/plug — most expensive option","Must be re-gapped precisely"] },
-    ]
-  },
-
-  // ── ENGINE OIL ────────────────────────────────────────────────────────
-  // 4.0TT capacity: 8.7L / 9.2 quarts. Filter: MAHLE (OEM spec).
-  // VW 502.00 5W-40 high SAPS is the platform standard.
-  // NEVER use oil additives — Audi explicitly warns. Fine oil screen risk on 4.0T.
-  {
-    id:"engine_oil", cat:"Maintenance", name:"Engine Oil",
-    desc:"4.0TT takes 9.2 qts. VW 502.00 5W-40 is the spec. Change interval drops from 10K stock to 3–5K at race boost levels. Always use MAHLE filter.",
-    tag:"MAINTENANCE", requires:[], recommends:[], conflicts:[],
-    variants:[
-      { id:"liquimoly_5w40", buyUrl:"https://www.amazon.com/LIQUI-Molygen-Generation-5W-40-Motor/dp/B076ZQ4KDK",
-        brand:"Liqui-Moly", label:"Leichtlauf High Tech 5W-40 — All Stages", price:12, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Most popular 4.0T oil in the Audizine and AudiWorld communities. Full synthetic, VW 502.00 certified, HTHS 3.5+ mPa·s. Liqui-Moly confirmed this is their recommended oil for the 3.0T and 4.0T. Available in 5L jugs — 2 jugs per change. Price is per liter. Full change kit ~$90–100 with MAHLE filter. Interval: 7,500 miles Stage 1/2; 5,000 miles Stage 3+.", difficulty:"DIY Friendly",
-        pros:["Most popular in community","VW 502.00 certified","German engineering","HTHS 3.5+"],
-        cons:["Pricier than Castrol","Sold in liters — metric conversion needed"] },
-      { id:"motul_xcess_gen2", buyUrl:"https://www.amazon.com/Motul-109776-X-Cess-5-Liter-Bottle/dp/B089MB5NHC",
-        brand:"Motul", label:"8100 X-cess Gen2 5W-40 — All Stages", price:13, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Preferred oil at VW/Audi specialist tuner shops. Full synthetic, VW 502.00 certified. HTHS 3.8 mPa·s in Gen2 — above the 3.5 minimum, better shear resistance under sustained turbo boost. JH Motorsports sells the full 4.0T kit (2×5L + MAHLE filter). Best choice for builds doing back-to-back pulls or track days. Motul specifically recommends X-cess (not X-Clean) for the 4.0T. Interval: 7,500 miles Stage 1/2; 5,000 miles Stage 3+.", difficulty:"DIY Friendly",
-        pros:["HTHS 3.8 — above minimum","Tuner shop preferred","VW 502.00 certified","Better shear under sustained boost"],
-        cons:["Slightly pricier than Liqui-Moly","Less widely stocked in retail stores"] },
-      { id:"motul_xclean_5w40", buyUrl:"https://www.amazon.com/s?k=Motul+8100+X-clean+5W-40",
-        brand:"Motul", label:"8100 X-Clean 5W-40 — DI Engines / Stage 2+", price:13, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Motul 8100 X-Clean 5W-40 Gen2. Engineered specifically for direct-injection gasoline engines — targets exactly what the 4.0T DI system demands. HTHS 3.9 in Gen2 (highest in the Motul 8100 lineup). 100% synthetic. Note: carries VW 505.00/505.01 spec (not 502.00) — both are acceptable for the 4.0T, but X-Cess Gen2 (502.00) is the primary community recommendation. X-Clean is the stronger DI deposit-control choice. Confirm with tuner before switching.", difficulty:"DIY Friendly",
-        pros:["HTHS 3.9 — highest in Motul 8100 range","100% synthetic","DI-optimized formula","Best deposit control"],
-        cons:["VW 505.00 spec, not 502.00 — confirm with tuner","X-Cess is primary 4.0T recommendation"] },
-      { id:"castrol_edge_5w40", buyUrl:"https://www.amazon.com/Castrol-03084-5W-30-Advanced-Synthetic/dp/B00ICSWGJ0",
-        brand:"Castrol", label:"EDGE 5W-40 — Stock / Stage 1 (OEM dealer fill)", price:10, rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"US Audi dealer OEM fill. VW 502.00 certified. Widely available at auto parts stores nationwide. Solid choice for stock or Stage 1 builds on a budget. HTHS at the 3.5 minimum spec. Best for warranty-period oil changes. Not the first choice for Stage 3+ where HTHS headroom matters. Interval: 7,500–10,000 miles stock; 5,000–7,500 Stage 1/2.", difficulty:"DIY Friendly",
-        pros:["Cheapest VW 502.00 option","Widely available everywhere","OEM dealer spec","Good for warranty period"],
-        cons:["HTHS at minimum spec only","Not ideal for Stage 3+ sustained boost"] },
-      { id:"mobil1_0w40", buyUrl:"https://www.amazon.com/s?k=Mobil+1+0W-40+European+Car+Formula",
-        brand:"Mobil 1", label:"FS 0W-40 — Cold Climate / Turbo Startup Protection", price:11, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"0W-40 flows faster than 5W-40 at cold start — better immediate turbo bearing lubrication in the first 10 seconds. VW 502.00 certified. HTHS 3.7. Popular for RS7/S7 builds in cold climates or cars that sit extended periods. Same hot viscosity as 5W-40 — no sacrifice under load. Audizine community frequently recommends for builds that run hard from cold.", difficulty:"DIY Friendly",
-        pros:["Fastest cold-start flow","Better turbo startup protection","VW 502.00 certified","HTHS 3.7"],
-        cons:["Slight viscosity drop vs 5W-40 at extreme sustained heat","Less community data than Liqui-Moly/Motul"] },
-      { id:"motul_xpower_10w60", buyUrl:"https://www.amazon.com/s?k=Motul+300V+Power+10W-60",
-        brand:"Motul", label:"8100 X-Power 10W-60 — Track / Race Days Only", price:18, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Motul 8100 X-Power 10W-60. 100% synthetic, full SAPS, ACEA A3/B4. BMW M Series approved. Designed for high power-to-liter ratio turbocharged engines under sustained track load. The 10W base maintains a thicker oil film at extreme sustained temperatures — critical during back-to-back quarter-mile passes or full track sessions at Stage 3+ power. Not suitable for cold-climate daily driving — the 10W base flows sluggishly below 10°C. Change every 3,000–5,000 miles. Use for dedicated track/strip events only — switch back to X-Cess for street.", difficulty:"DIY Friendly",
-        pros:["Highest viscosity for sustained track heat","BMW M Series approved","Full SAPS formulation","Maintained oil film at 700+ whp"],
-        cons:["Not for daily driving — poor cold start below 10°C","3,000–5,000 mile change interval","Track and strip use only"] },
-    ]
-  },
-
-  // ── WASTEGATE ACTUATORS ───────────────────────────────────────────────
-  {
-    id:"wastegate", cat:"Engine", name:"Upgraded Wastegate Actuators",
-    desc:"Stock wastegates can't hold boost at high EMAP on turbo builds. Upgraded actuators enable 30+ PSI cleanly without a MAC valve.",
-    tag:"TURBO MUST", requires:["turbo_upgrade"], recommends:["ecu_custom"], conflicts:[],
-    variants:[
-      { id:"tgk_wg", buyUrl:"https://tgkmotorsport.com/products/tgk-motorsport-audi-4-0t-vacuum-wastegate-actuators",   brand:"TGK Motorsport", label:"60mm Vacuum Wastegate Kit",  price:700, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"60mm diaphragm — 150% larger than stock. Billet T6061 aluminum, Nomex diaphragm. Maintains factory vacuum-style gate: no MAC valve needed, simplifies tuning. Requires DS1 tune recalibration before WOT (TGK offers wastegate tuning calibration service). CRITICAL: NOT recommended for stock-sized S6/S7 turbos — 60mm cannot dial down enough, risks overspin.", difficulty:"Professional",
-        pros:["60mm vs stock","No MAC valve needed","Holds 30+ PSI","Billet construction"],cons:["DS1 recalibration required before WOT","Not safe with OEM S6/S7 turbos","Tuner coordination needed"] },
-      { id:"tial_wg", buyUrl:"https://tialsport.com/product/mvi-2-5-wastegate-actuator/",  brand:"Tial",           label:"MVI Wastegate Actuators",    price:750, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Tial MVI actuators are included in the SRM1000 kit. Integrated vacuum-style design. Well-proven on 4.0T turbo builds. Preferred by Load Logic and C4 tuners running SRM or Xona builds.", difficulty:"Professional",
-        pros:["SRM1000 kit standard","Leaderboard proven","Tial motorsport pedigree"],cons:["More expensive than TGK","Must confirm fitment by chassis"] },
-      { id:"srm_wg", buyUrl:"https://sillyrabbitmotorsport.com/srm-4-0t-high-vacuum-wastegates-ea824.html",   brand:"SRM",            label:"High Vacuum Upgraded Actuators", price:650, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"SRM's own high-vacuum upgraded wastegate actuators. Included in SRM850 kit. Designed to work within the SRM ecosystem (DS1 + SRM manifolds). Proper boost control on hybrid and single turbo builds.", difficulty:"Professional",
-        pros:["SRM ecosystem native","SRM850 standard","DS1 integrated"],cons:["Needs SRM tuner for calibration"] },
-    ]
-  },
-  {
-    id:"turbo_upgrade", cat:"Turbos", name:"Turbo Upgrade",
-    desc:"The single biggest power lever on the 4.0T. Every leaderboard car runs an upgraded turbo.",
-    tag:"#1 MOD", requires:["ecu_custom","downpipe"], recommends:["manifolds","port_inj","flex_fuel"], conflicts:[],
-    variants:[
-      { id:"xona_5357", buyUrl:"https://xonarotor.com/products/xona-rotor-57-57s-ball-bearing-turbocharger", brand:"Xona Rotor", label:"XR5357S (Compact)",    price:3200, rating:4.8,
-        hp:{a6_20t:180,a6_30t:170,a7_20t:180,a7_30t:170,s6:280,s7:280,a8:280,s8:300,rs6:320,rs7:320},
-        torque:{a6_20t:230,a6_30t:220,a7_20t:230,a7_30t:220,s6:350,s7:350,a8:350,s8:370,rs6:390,rs7:390},
-        notes:"Leaderboard: Neil Otis ran 4.96s 60-130. Fast spool, strong mid-range. Best street/strip balance.", difficulty:"Professional",
-        pros:["Fast spool","Street-friendly","Leaderboard proven"],cons:["Lower ceiling than 5657"] },
-      { id:"xona_5657", buyUrl:"https://xonarotor.com/collections/all", brand:"Xona Rotor", label:"XR5657S (King)",        price:3600, rating:5.0,
-        hp:{a6_20t:210,a6_30t:190,a7_20t:210,a7_30t:190,s6:320,s7:320,a8:320,s8:345,rs6:370,rs7:370},
-        torque:{a6_20t:260,a6_30t:240,a7_20t:260,a7_30t:240,s6:395,s7:395,a8:395,s8:418,rs6:440,rs7:440},
-        notes:"LEADERBOARD #1 (4.10s) and #6 (4.97s). Most popular performance choice on the list. Billet 7-blade.", difficulty:"Professional",
-        pros:["Leaderboard #1 turbo","Billet compressor","Best power/spool balance"],cons:["Needs E60+ for full power"] },
-      { id:"xona_6564", buyUrl:"https://xonarotor.com/products/xona-rotor-65-64s-ball-bearing-turbocharger", brand:"Xona Rotor", label:"XRC5764S — formerly XR6564S (Big Frame)",   price:4200, rating:4.9,
-        hp:{a6_20t:240,a6_30t:220,a7_20t:240,a7_30t:220,s6:360,s7:360,a8:360,s8:385,rs6:410,rs7:410},
-        torque:{a6_20t:290,a6_30t:270,a7_20t:290,a7_30t:270,s6:430,s7:430,a8:430,s8:455,rs6:480,rs7:480},
-        notes:"Leaderboard #2 (4.49s, built engine). Highest ceiling on list. Built engine recommended for full power. Xona renamed this turbo: it is listed as XRC5764S and their page states it supersedes what was previously named XR6564S (57mm inducer / 79mm exducer).", difficulty:"Professional",
-        pros:["Highest power ceiling","Leaderboard #2","Best top-end"],cons:["Built engine recommended","Slower spool"] },
-      { id:"ts1", buyUrl:"https://tgkmotorsport.com/",        brand:"Turbosmart", label:"TS1 Hybrid",            price:2800, rating:4.7,
-        hp:{a6_20t:175,a6_30t:165,a7_20t:175,a7_30t:165,s6:270,s7:270,a8:270,s8:290,rs6:310,rs7:310},
-        torque:{a6_20t:220,a6_30t:210,a7_20t:220,a7_30t:210,s6:340,s7:340,a8:340,s8:360,rs6:380,rs7:380},
-        notes:"Leaderboard #7 (5.04s, Marcus Maroney). Hybrid built on stock frame. OEM turbo housing retained.", difficulty:"Professional",
-        pros:["Stock location","Easier install","Good spool"],cons:["Lower ceiling than Xona singles"] },
-      { id:"ts2plus", buyUrl:"https://tgkmotorsport.com/",    brand:"Turbosmart", label:"TS2+ Hybrid",           price:3100, rating:4.7,
-        hp:{a6_20t:185,a6_30t:175,a7_20t:185,a7_30t:175,s6:285,s7:285,a8:285,s8:305,rs6:325,rs7:325},
-        torque:{a6_20t:235,a6_30t:225,a7_20t:235,a7_30t:225,s6:355,s7:355,a8:355,s8:375,rs6:395,rs7:395},
-        notes:"Leaderboard #10 (5.24s, Sean Fallon). More aggressive hybrid build than TS1. Better top-end.", difficulty:"Professional",
-        pros:["Stock location","Better top-end than TS1","OEM+ fitment"],cons:["More lag than TS1"] },
-      { id:"g40_1150", buyUrl:"https://www.atpturbo.com/mm5/merchant.mvc?Screen=CTGY&Category_Code=G40-1150",   brand:"Garrett",    label:"G40-1150 Single",       price:3400, rating:4.7,
-        hp:{a6_20t:190,a6_30t:180,a7_20t:190,a7_30t:180,s6:295,s7:295,a8:295,s8:315,rs6:335,rs7:335},
-        torque:{a6_20t:240,a6_30t:230,a7_20t:240,a7_30t:230,s6:365,s7:365,a8:365,s8:385,rs6:405,rs7:405},
-        notes:"Leaderboard #8 (5.11s) and #9 (5.23s). Well-proven Garrett single. Broad powerband.", difficulty:"Professional",
-        pros:["Broad powerband","Proven reliability","Garrett support"],cons:["Bigger install than hybrids"] },
-      { id:"g45_1500", buyUrl:"https://www.atpturbo.com/mm5/merchant.mvc?Screen=CTGY&Category_Code=G45-1500",   brand:"Garrett",    label:"G45-1500 Single",       price:3900, rating:4.8,
-        hp:{a6_20t:215,a6_30t:200,a7_20t:215,a7_30t:200,s6:330,s7:330,a8:330,s8:355,rs6:380,rs7:380},
-        torque:{a6_20t:265,a6_30t:250,a7_20t:265,a7_30t:250,s6:400,s7:400,a8:400,s8:425,rs6:450,rs7:450},
-        notes:"Leaderboard #4 (4.80s, Adam Emm). Larger Garrett option. Bigger top-end than G40.", difficulty:"Professional",
-        pros:["Higher ceiling than G40","Leaderboard proven","Good spool for size"],cons:["More lag","More complex install"] },
-      { id:"pp_rs_plus", buyUrl:"",  brand:"Pinnacle Perf.", label:"RS+ 47/60 Billet (Jon)", price:1000, rating:4.7,
-        hp:{a6_20t:155,a6_30t:145,a7_20t:155,a7_30t:145,s6:255,s7:255,a8:255,s8:280,rs6:300,rs7:300},
-        torque:{a6_20t:195,a6_30t:185,a7_20t:195,a7_30t:185,s6:320,s7:320,a8:320,s8:340,rs6:365,rs7:365},
-        notes:"Jon Gronewald / Pinnacle Performance LLC (Taylor, MO). 47mm inducer / 60mm exducer dual ball-bearing billet compressor. Vendor-rated to 750hp on a pair. Drop-in OEM fit — no housing mod. Best value turbo upgrade at ~$1,000/pair vs. $2,100+ for JHM RS7-R. Active community following. Recommend installing oil screen relocation kit (TSB-2044640) at same time.", difficulty:"Professional",
-        pros:["Best value turbo upgrade","Drop-in OEM fit","750hp ceiling","Active community support"],cons:["No published dyno data","Oil screen relocation recommended","C7/D4 only — not C8"] },
-    ]
-  },
-
-  // ── FUELING ───────────────────────────────────────────────────────────
-  {
-    id:"hpfp", cat:"Fueling", name:"High-Pressure Fuel Pump Internals",
-    desc:"The 4.0T has two HPFPs. Both need upgrading. Prevents fuel starvation at high boost and enables ethanol builds.",
-    tag:null, requires:[], recommends:["ecu_s2"], conflicts:[],
-    variants:[
-      { id:"autotech_hpfp", buyUrl:"https://ctsturbo.com/product/autotech-high-volume-fuel-pump-upgrade-kit-for-gen2-2-0tfsi-2-5t-3-0t-4-0t-5-0l/", brand:"Autotech", label:"Dual HPFP Upgrade Kit",   price:520, rating:5.0,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        torque:{a6_20t:8,a6_30t:8,a7_20t:8,a7_30t:8,s6:12,s7:12,a8:12,s8:14,rs6:15,rs7:15},
-        notes:"The benchmark HPFP upgrade — the original DLC-coated piston kit. Match-ground and serialized. 5% torque gain, +10 Bar fuel rail pressure per Autotech spec. Lifetime warranty. 4.0T needs 2 kits (price shown for pair). First to use plasma DLC coating. Trusted by SRM, TGK, and most serious 4.0T tuners.", difficulty:"DIY Friendly",
-        pros:["Benchmark product","DLC coated","Match-ground precision","Lifetime warranty"],cons:["Requires specialty tool","2 kits needed for 4.0T"] },
-      { id:"034_hpfp", buyUrl:"https://www.034motorsport.com/034motorsport-high-pressure-fuel-pump-piston-upgrade-kit-audi-4-0t.html",      brand:"034 Motorsport", label:"HPFP Piston Upgrade Kit", price:480, rating:4.9,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        torque:{a6_20t:7,a6_30t:7,a7_20t:7,a7_30t:7,s6:11,s7:11,a8:11,s8:12,rs6:13,rs7:13},
-        notes:"034 Motorsport HPFP piston upgrade for C7/C7.5 S6/S7/RS6/RS7. Up to 50% flow increase over stock per 034 spec. DLC coated piston and cylinder, aerospace tolerances. Drop-in replacement into factory pump housings. 034 sells a matching install tool separately.", difficulty:"DIY Friendly",
-        pros:["50% flow increase","DLC + aerospace tolerances","034 ecosystem","Matching install tool available"],cons:["Requires specialty install tool","2 kits for 4.0T"] },
-      { id:"ie_hpfp", buyUrl:"https://performancebyie.com/products/ie-hpfp-internal-upgrade-kit-for-audi-4-0tt-tfsi-engines",      brand:"IE",           label:"HPFP Internal Kit",        price:449, rating:4.8,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        torque:{a6_20t:7,a6_30t:7,a7_20t:7,a7_30t:7,s6:10,s7:10,a8:10,s8:12,rs6:13,rs7:13},
-        notes:"IE 11.67mm piston upgrade for C7/C7.5 4.0TT. 50% flow increase. Constant-diameter piston (not stepped) for better seal contact. Each pump dyno-tested before shipping. 12-month unlimited miles warranty. 2 complete kits included in price.", difficulty:"DIY Friendly",
-        pros:["Constant-diameter piston","Dyno-tested","12-mo warranty","2 kits included"],cons:["Requires IE install tool","Slightly less field data than Autotech"] },
-      { id:"loba_hpfp", buyUrl:"https://progressiveparts.com/product/loba-motorsport-hp40-high-pressure-fuel-pump-for-audi-4-0tfsi-rs6-rs7-c7-s6-s7-c7-s8-d4-2010400",    brand:"Loba",         label:"600cc HPFP",               price:475, rating:4.7,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        torque:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        notes:"German-engineered high-flow option. Higher flow rate than standard upgrades. Preferred on flex fuel builds in European market.", difficulty:"DIY Friendly",
-        pros:["Higher flow rate","Flex fuel ready","German quality"],cons:["Less US community data","Per-pump pricing"] },
-    ]
-  },
-  {
-    id:"flex_fuel", cat:"Fueling", name:"Flex Fuel / Ethanol Kit",
-    desc:"Every top leaderboard car runs E30–E85. Ethanol is not optional at this level.",
-    tag:"LEADERBOARD MUST", requires:["hpfp"], recommends:["ecu_custom"], conflicts:[],
-    variants:[
-      { id:"cobb_flex", buyUrl:"",  brand:"COBB",    label:"Flex Fuel Kit",      price:399, rating:4.6,
-        hp:{a6_20t:20,a6_30t:18,a7_20t:20,a7_30t:18,s6:35,s7:35,a8:35,s8:40,rs6:45,rs7:45},
-        torque:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:45,s7:45,a8:45,s8:50,rs6:55,rs7:55},
-        notes:"Sensor + Accessport integration. Real-time blend detection.", difficulty:"Professional",
-        pros:["AP integration","Real-time blending"],cons:["COBB tune required"] },
-      { id:"walbro_flex", buyUrl:"https://tgkmotorsport.com/products/tgk-motorsport-flex-fuel-kit", brand:"Walbro", label:"E85 Injector Kit",   price:650, rating:4.7,
-        hp:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:42,s7:42,a8:42,s8:47,rs6:52,rs7:52},
-        torque:{a6_20t:30,a6_30t:27,a7_20t:30,a7_30t:27,s6:52,s7:52,a8:52,s8:57,rs6:62,rs7:62},
-        notes:"Full injector upgrade. Higher ceiling for pure E85 or E75+.", difficulty:"Professional",
-        pros:["Highest ethanol headroom","Better atomization"],cons:["Custom tune mandatory"] },
-    ]
-  },
-  {
-    id:"port_inj", cat:"Fueling", name:"Port Injection",
-    desc:"9 of 10 top 60-130 leaderboard builds run port injection. Not optional at 500+ whp.",
-    tag:"LEADERBOARD MUST", requires:["ecu_custom"], recommends:["flex_fuel"], conflicts:[],
-    variants:[
-      { id:"srm_port", buyUrl:"https://sillyrabbitmotorsport.com/port-injection-4-0t-spacer-kit.html",  brand:"SRM",     label:"Port Injection Kit",  price:1800, rating:4.9,
-        hp:{a6_20t:20,a6_30t:18,a7_20t:20,a7_30t:18,s6:40,s7:40,a8:40,s8:45,rs6:50,rs7:50},
-        torque:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:50,s7:50,a8:50,s8:55,rs6:60,rs7:60},
-        notes:"SRM port injection appears on 7 of top 10 60-130 leaderboard builds. Pairs directly with SRM manifolds and W2A IC.", difficulty:"Professional",
-        pros:["Leaderboard dominant","SRM ecosystem synergy","Full kit"],cons:["SRM manifolds preferred"] },
-      { id:"gen_port", buyUrl:"",  brand:"Generic / Shop", label:"Port Injection (Shop Build)", price:1400, rating:4.5,
-        hp:{a6_20t:18,a6_30t:16,a7_20t:18,a7_30t:16,s6:35,s7:35,a8:35,s8:40,rs6:44,rs7:44},
-        torque:{a6_20t:22,a6_30t:20,a7_20t:22,a7_30t:20,s6:44,s7:44,a8:44,s8:49,rs6:54,rs7:54},
-        notes:"Custom shop-built port injection. Works with any manifold. Lower cost but more integration work.", difficulty:"Professional",
-        pros:["Lower cost","Works with any manifold"],cons:["More shop time","Less plug-and-play"] },
-      { id:"meth_kit", buyUrl:"https://www.aemelectronics.com/products/water-methanol-injection-systems/",  brand:"AEM",     label:"Methanol Injection",  price:699, rating:4.6,
-        hp:{a6_20t:15,a6_30t:13,a7_20t:15,a7_30t:13,s6:30,s7:30,a8:30,s8:34,rs6:38,rs7:38},
-        torque:{a6_20t:18,a6_30t:16,a7_20t:18,a7_30t:16,s6:38,s7:38,a8:38,s8:42,rs6:46,rs7:46},
-        notes:"Leaderboard #3, #7, #8 use meth. Cools intake charge. Lower cost alternative to full port injection.", difficulty:"DIY Friendly",
-        pros:["Lower cost than port","Charge cooling","Good results"],cons:["Less power than port","Fluid tank to manage"] },
-    ]
-  },
-  {
-    id:"fuel_lines", cat:"Fueling", name:"Fuel Feed Lines",
-    desc:"Larger AN fuel lines eliminate the stock rubber feed restriction. Required when pushing past 700 HP — the factory lines become the bottleneck.",
-    tag:null, requires:[], recommends:["hpfp"], conflicts:[],
-    variants:[
-      { id:"stock_lines", buyUrl:"", brand:"OEM", label:"Stock Fuel Lines",
-        price:0, rating:3.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Factory fuel feed lines. Adequate for Stage 1–2 builds up to ~650 crank HP. Inner diameter restricts flow on big turbo or port injection builds.",
-        difficulty:"N/A",
-        pros:["Already installed","Zero cost"],cons:["Flow-limiting above 650 HP","Rubber ages/cracks"] },
-      { id:"6an", buyUrl:"https://www.summitracing.com/search/product-line/russell-performance-products", brand:"Russell / Earls", label:"-6AN Fuel Lines",
-        price:285, rating:4.5,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:8,s7:8,a8:8,s8:8,rs6:10,rs7:10},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:10,s7:10,a8:10,s8:10,rs6:12,rs7:12},
-        notes:"Entry-level AN upgrade (~9.5mm ID). Removes the rubber feed restriction. Good for 650–750 HP builds. Braided stainless exterior won't degrade like OEM rubber.",
-        difficulty:"DIY Friendly",
-        pros:["Removes OEM restriction","Cost effective","DIY-friendly"],cons:["Marginal above 750 HP","Step up if running port injection"] },
-      { id:"8an", buyUrl:"https://www.summitracing.com/search/product-line/russell-performance-products", brand:"Russell / Earls", label:"-8AN Fuel Lines",
-        price:380, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:15,s7:15,a8:15,s8:15,rs6:18,rs7:18},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:20,s7:20,a8:20,s8:20,rs6:24,rs7:24},
-        notes:"The popular choice for turbo and port injection builds (~11mm ID). Recommended for 750–900 HP. Pairs directly with HPFP upgrade and port injection kits. Used on most SRM and leaderboard builds.",
-        difficulty:"DIY Friendly",
-        pros:["Most popular AN choice","Supports 750–900 HP","Pairs with port injection"],cons:["Needs correct fittings for your pump"] },
-      { id:"10an", buyUrl:"https://www.summitracing.com/search/product-line/russell-performance-products", brand:"Russell / Earls", label:"-10AN Fuel Lines",
-        price:480, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:22,s7:22,a8:22,s8:22,rs6:27,rs7:27},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:28,s7:28,a8:28,s8:28,rs6:33,rs7:33},
-        notes:"Maximum fuel flow for 900+ HP builds (~14mm ID). Standard on SRM850 and SRM1000 kits. Required if running dual port injection or very high E85 demand. Professional install recommended for proper routing.",
-        difficulty:"Professional",
-        pros:["Maximum flow capacity","Standard on SRM1000","Required at 900+ HP"],cons:["Overkill below 900 HP","Professional routing recommended"] },
-    ]
-  },
-
-  // ── INTAKE ────────────────────────────────────────────────────────────
-  {
-    id:"cai", cat:"Intake", name:"Cold Air / High-Flow Intake",
-    desc:"Improves airflow and charge temps. Unlocks tune headroom. High-flow intakes pair best with an upgraded intercooler.",
-    tag:"SOUNDS GREAT", requires:[], recommends:["ecu_s1","intercooler"], conflicts:[],
-    variants:[
-      { id:"ie_cai", buyUrl:"https://performancebyie.com/collections/cold-air-intake-systems/products/ie-carbon-fiber-intake-system-for-audi-c7-c7-5-s6",    brand:"IE",        label:"Carbon Fiber Intake",   price:649, rating:4.9,
-        hp:{a6_20t:12,a6_30t:10,a7_20t:12,a7_30t:10,s6:16,s7:16,a8:16,s8:17,rs6:18,rs7:18},
-        torque:{a6_20t:12,a6_30t:10,a7_20t:12,a7_30t:10,s6:14,s7:14,a8:14,s8:16,rs6:18,rs7:18},
-        notes:"Full carbon housing. Best IAT reduction available.", difficulty:"DIY Friendly",
-        pros:["Best IATs","Carbon aesthetics"],cons:["Most expensive intake"] },
-      { id:"awe_cai", buyUrl:"https://www.awe-tuning.com/products/audi-c7-s6-s7-4-0t-carbon-intake",   brand:"AWE",       label:"AirGate Intake",        price:449, rating:4.7,
-        hp:{a6_20t:10,a6_30t:8,a7_20t:10,a7_30t:8,s6:13,s7:13,a8:13,s8:14,rs6:15,rs7:15},
-        torque:{a6_20t:10,a6_30t:8,a7_20t:10,a7_30t:8,s6:12,s7:12,a8:12,s8:13,rs6:14,rs7:14},
-        notes:"No-MAF design. Stage 2 favorite. Great sound.", difficulty:"DIY Friendly",
-        pros:["No MAF concerns","Easy install","Great sound"],cons:["Slightly lower peak than IE"] },
-      { id:"eventuri", buyUrl:"https://www.eventuri.net/product/audi-c7-rs6-rs7/",  brand:"Eventuri",  label:"Carbon Intake System",  price:899, rating:4.9,
-        hp:{a6_20t:14,a6_30t:12,a7_20t:14,a7_30t:12,s6:18,s7:18,a8:18,s8:20,rs6:22,rs7:22},
-        torque:{a6_20t:14,a6_30t:12,a7_20t:14,a7_30t:12,s6:17,s7:17,a8:17,s8:18,rs6:20,rs7:20},
-        notes:"Full carbon with heat shield. Show-car quality. Best overall flow.", difficulty:"DIY Friendly",
-        pros:["Best flow","Heat shielded","Show quality"],cons:["Premium price"] },
-      { id:"ecs_cai", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Engine/Intake/Air_Intakes/",   brand:"ECS Tuning",label:"Performance Intake",    price:329, rating:4.5,
-        hp:{a6_20t:8,a6_30t:7,a7_20t:8,a7_30t:7,s6:11,s7:11,a8:11,s8:12,rs6:13,rs7:13},
-        torque:{a6_20t:8,a6_30t:7,a7_20t:8,a7_30t:7,s6:10,s7:10,a8:10,s8:11,rs6:12,rs7:12},
-        notes:"Best-value direct-fit kit. Good for Stage 1 builds on budget.", difficulty:"DIY Friendly",
-        pros:["Best price","Direct-fit"],cons:["Lower peak gains"] },
-      { id:"tgk_4in", buyUrl:"https://tgkmotorsport.com/products/tgk-motorsport-audi-4-0t-intake-system-4-conversion-audi-c7-c7-5-s6-s7-rs6-rs7",   brand:"TGK Motorsport", label:"4\" Merged Inlet Intake", price:399, rating:4.9,
-        hp:{a6_20t:11,a6_30t:9,a7_20t:11,a7_30t:9,s6:15,s7:15,a8:15,s8:16,rs6:17,rs7:17},
-        torque:{a6_20t:11,a6_30t:9,a7_20t:11,a7_30t:9,s6:13,s7:13,a8:13,s8:15,rs6:17,rs7:17},
-        notes:"4.0T-specific design. Single 4\" merged inlet feeds both turbos from one filter. 3D-scanned for perfect fitment. Extremely loud induction noise — the most aggressive intake sound on the platform. Pairs naturally with TGK BOV. Highly reviewed for sound and performance data. Available with OEM airbox conversion or open air filter.", difficulty:"DIY Friendly",
-        pros:["Loudest induction sound","Perfect C7 fitment","Strong community reviews","Pairs with TGK BOV"],cons:["Single-filter design not stealth","Backorder common"] },
-      { id:"tgk_5in", buyUrl:"https://tgkmotorsport.com/products/tgk-motorsport-audi-4-0t-intake-system-4-to-5-conversion-c7-c7-5-s6-s7-rs6-rs7-copy",   brand:"TGK Motorsport", label:"5\" Conversion Kit (1000+HP)", price:499, rating:4.8,
-        hp:{a6_20t:13,a6_30t:11,a7_20t:13,a7_30t:11,s6:18,s7:18,a8:18,s8:20,rs6:22,rs7:22},
-        torque:{a6_20t:13,a6_30t:11,a7_20t:13,a7_30t:11,s6:16,s7:16,a8:16,s8:18,rs6:20,rs7:20},
-        notes:"Upgrade from TGK 4\" to 5\" filter system. 2,000+ CFM flow capacity. Future-proofs for turbo upgrades. Multi-layer pleated cotton filter. Supports 1000+ HP builds. Requires TGK 4\" intake first.", difficulty:"DIY Friendly",
-        pros:["2000+ CFM","1000HP capable","Future-proof","Minimal restriction"],cons:["Requires TGK 4\" base first","Larger filter aesthetics"] },
-      { id:"srm_intake", buyUrl:"https://sillyrabbitmotorsport.com/40tfsi-luftwaffe-cnc-intake.html", brand:"SRM", label:"2.5\" Luftwaffe Intake (C7)",      price:595, rating:4.8,
-        hp:{a6_20t:12,a6_30t:10,a7_20t:12,a7_30t:10,s6:16,s7:16,a8:16,s8:18,rs6:20,rs7:20},
-        torque:{a6_20t:11,a6_30t:9,a7_20t:11,a7_30t:9,s6:14,s7:14,a8:14,s8:16,rs6:18,rs7:18},
-        notes:"SRM Luftwaffe — the largest intake available for the C7 4.0T platform. Full 2.5\" intake runner all the way to the turbo inlet. 5-axis CNC machined inlets welded to mandrel-bent tubing. Drops inlet depression from 750 mbar (stock) to under 900 mbar, freeing 3-4 PSI at top end. 30-40 HP gains at redline per SRM spec. Core of the SRM850 and SRM1000 kits. Note: S8/D4 chassis uses a separate SRM 3\" dual intake ($895) due to different space constraints.", difficulty:"DIY Friendly",
-        pros:["2.5\" full runner to turbo","3-4 PSI top-end gain","SRM ecosystem native","CNC 5-axis machined inlets"],cons:["C7 only — D4 S8 needs separate SKU","Less aggressive sound than TGK single-filter"] },
-      { id:"srm_s8_intake", buyUrl:"https://sillyrabbitmotorsport.com/srm-s8-3inch-intakes.html", brand:"SRM", label:"3\" Dual Intake (S8 / D4)",     price:895, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"SRM's D4 S8/A8 specific 3\" dual intake system. Dual 3\" inlets with 5-axis CNC machined inlets — the additional space in the D4 chassis allows larger individual runners vs the merged C7 design. REQUIRES Air-to-Air intercooler: the increased airflow from 3\" inlets pushes heat load beyond what the OEM air-to-water unit can manage at high power. Pair with SRM A2A IC and port injection for the full SRM ecosystem build.", difficulty:"DIY Friendly",
-        pros:["Dual 3\" runners","D4 S8/A8 specific fitment","SRM ecosystem native"],cons:["D4 only — C7 uses 2.5\" Luftwaffe","⚠ Requires SRM A2A intercooler","Not a C7 fitment"] },
-    ]
-  },
-
-  // ── BOV / DIVERTER VALVE ─────────────────────────────────────────────
-  {
-    id:"bov", cat:"Intake", name:"BOV / Blow-Off Valve Upgrade",
-    desc:"Stock electronic diverter valves are a common boost leak source at high power. A mechanical BOV eliminates this and adds the classic turbo sound.",
-    tag:null, requires:[], recommends:["cai"], conflicts:[],
-    variants:[
-      { id:"tgk_bov", buyUrl:"https://tgkmotorsport.com/products/tgk-motorsport-audi-4-0t-blow-off-valve-conversion-kit",   brand:"TGK Motorsport", label:"BOV Conversion Kit",   price:700, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Converts OEM electronic diverter valves to mechanical BOV. Uses factory vacuum and boost reference port — stays fully closed under boost, eliminates boost leaks. Removes recirculation noise and replaces with full BOV sound. 5.0/5.0 rating across 14 reviews. Easy install. Pairs perfectly with TGK intake for maximum induction theater.", difficulty:"DIY Friendly",
-        pros:["Eliminates boost leaks","Full BOV sound","Easy install","Pairs with TGK intake"],cons:["BOV sound — not for sleeper builds","Check MAF tuning compatibility"] },
-      { id:"gfb_dv", buyUrl:"https://tgkmotorsport.com/products/go-fast-bits-dv-diverter-valves-dual",    brand:"GFB",            label:"DV+ Diverter Valve",   price:89,  rating:4.6,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Budget drop-in upgrade. Replaces the OEM plastic diverter valve piston with a stronger unit. Retains OEM recirculation — no BOV sound. Eliminates the common plastic valve failure. Good first valve upgrade for stock-to-Stage 1 builds.", difficulty:"DIY Friendly",
-        pros:["Budget option","Drop-in fit","Eliminates OEM failure","OEM sound retained"],cons:["No BOV sound","Not for high-boost applications"] },
-    ]
-  },
-
-  // ── EXHAUST ───────────────────────────────────────────────────────────
-  {
-    id:"downpipe", cat:"Exhaust", name:"High-Flow Downpipe",
-    desc:"100% of leaderboard builds run catless. Required for Stage 2 and turbo builds.",
-    tag:"UNIVERSAL", requires:[], recommends:["ecu_s2","catback"], conflicts:[],
-    variants:[
-      { id:"awe_dp", buyUrl:"https://www.awe-tuning.com/products/awe-tuning-s6-4-0t-track-touring-exhaust-suite",     brand:"AWE",      label:"Tuning DP",          price:849, rating:4.8,
-        hp:{a6_20t:16,a6_30t:13,a7_20t:16,a7_30t:13,s6:22,s7:22,a8:22,s8:25,rs6:28,rs7:28},
-        torque:{a6_20t:19,a6_30t:16,a7_20t:19,a7_30t:16,s6:27,s7:27,a8:27,s8:30,rs6:33,rs7:33},
-        notes:"304 SS. Optional resonated version available.", difficulty:"Professional",
-        pros:["304 SS","Optional resonated","Great fitment"],cons:["No cat option"] },
-      { id:"milltek_dp", buyUrl:"https://www.milltekcorp.com/search?q=RS6+C7+downpipe", brand:"Milltek",  label:"Sport HFC DP",       price:895, rating:4.7,
-        hp:{a6_20t:14,a6_30t:11,a7_20t:14,a7_30t:11,s6:19,s7:19,a8:19,s8:22,rs6:24,rs7:24},
-        torque:{a6_20t:17,a6_30t:14,a7_20t:17,a7_30t:14,s6:24,s7:24,a8:24,s8:26,rs6:29,rs7:29},
-        notes:"HFC option for emissions areas. Polished flanges. UK-made.", difficulty:"Professional",
-        pros:["HFC option","Premium finish"],cons:["Slightly less peak vs catless"] },
-      { id:"ie_dp", buyUrl:"https://ctsturbo.com/product/cts-turbo-audi-c7-c7-5-s6-s7-rs7-4-0t-cast-downpipe-set/",      brand:"CTS Turbo",       label:"4.0T Cast Downpipe Set",    price:1400, rating:4.8,
-        hp:{a6_20t:16,a6_30t:13,a7_20t:16,a7_30t:13,s6:22,s7:22,a8:22,s8:24,rs6:27,rs7:27},
-        torque:{a6_20t:18,a6_30t:15,a7_20t:18,a7_30t:15,s6:26,s7:26,a8:26,s8:28,rs6:31,rs7:31},
-        notes:"Cast stainless set for C7/C7.5 S6/S7/RS7. Deletes the OEM crossover and includes O2 harness extensions. Offered as a high-flow-cat set or a catless race set, 1,399.99 USD at CTS. Replaces a previously listed IE downpipe — Integrated Engineering does not make a C7 4.0T downpipe.", difficulty:"Professional",
-        pros:["Cast stainless","Deletes OEM crossover","Catted or catless set","O2 extensions included"],cons:["Race set is off-road only","Pricier than budget options"] },
-      { id:"ecs_dp", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Exhaust/Performance/Downpipe/",     brand:"ECS Tuning",label:"Catless Race DP",   price:649, rating:4.5,
-        hp:{a6_20t:14,a6_30t:11,a7_20t:14,a7_30t:11,s6:19,s7:19,a8:19,s8:22,rs6:24,rs7:24},
-        torque:{a6_20t:16,a6_30t:13,a7_20t:16,a7_30t:13,s6:23,s7:23,a8:23,s8:26,rs6:28,rs7:28},
-        notes:"Lowest price catless option. Good entry point for Stage 2 budget builds.", difficulty:"Professional",
-        pros:["Lowest price","304 SS"],cons:["Less refinement than IE/AWE"] },
-      { id:"arm_dp", buyUrl:"https://armmotorsports.com/products/audi-4-0t-downpipes-s6-s7-s8-rs7",     brand:"ARM Motorsports", label:"Catless Race DP", price:699, rating:4.8,
-        hp:{a6_20t:16,a6_30t:13,a7_20t:16,a7_30t:13,s6:22,s7:22,a8:22,s8:25,rs6:28,rs7:28},
-        torque:{a6_20t:20,a6_30t:17,a7_20t:20,a7_30t:17,s6:30,s7:30,a8:30,s8:33,rs6:36,rs7:36},
-        notes:"Verified 37whp / 42wtq on dyno per ARM spec. Same-side design eliminates OEM crossover routing — shorter path, less restriction. 4.4\"×3\" collector on OEM 5-bolt flange. Compatible with all turbo upgrades. Built-in stainless flex sections. Lifetime warranty.", difficulty:"Professional",
-        pros:["Verified 37whp/42wtq","Same-side design","Lifetime warranty","Turbo upgrade compatible"],cons:["Catless — check local laws","A8/S8 need extension pieces"] },
-    ]
-  },
-  {
-    id:"resx", cat:"Exhaust", name:"Resonator Delete + X-Pipe",
-    desc:"Budget exhaust upgrade. Removes factory resonator, adds X-pipe for exhaust pulse balancing. Deep aggressive tone for a fraction of a cat-back cost.",
-    tag:"SOUND MOD", requires:[], recommends:[], conflicts:[],
-    variants:[
-      { id:"034_resx", buyUrl:"https://www.034motorsport.com/res-x-resonator-delete-and-x-pipe-c7-c7-5-audi-s6-4-0tt.html",  brand:"034 Motorsport", label:"Res-X Resonator Delete", price:349, rating:4.7,
-        hp:{a6_20t:3,a6_30t:3,a7_20t:3,a7_30t:3,s6:5,s7:5,a8:5,s8:6,rs6:6,rs7:6},
-        torque:{a6_20t:3,a6_30t:3,a7_20t:3,a7_30t:3,s6:5,s7:5,a8:5,s8:6,rs6:6,rs7:6},
-        notes:"034 Motorsport C7 S6 specific. Bolt-in no-weld installation. Removes heavy factory resonator and adds X-pipe to balance exhaust pulses. Deeper, more aggressive note with no noticeable drone at cruise. Fraction of cat-back price. Good first exhaust mod before committing to a full cat-back.", difficulty:"DIY Friendly",
-        pros:["No-weld bolt-in","Budget-friendly","No drone","Noticeably deeper sound"],cons:["C7 S6 fitment — confirm RS7 fitment separately","Less dramatic than full cat-back"] },
-    ]
-  },
-  {
-    id:"catback", cat:"Exhaust", name:"Cat-Back Exhaust",
-    desc:"Sound and flow improvement after the cats. Pairs with any downpipe.",
-    tag:"SOUND MOD", requires:[], recommends:["downpipe"], conflicts:[],
-    variants:[
-      { id:"awe_cb", buyUrl:"https://www.awe-tuning.com/products/awe-tuning-s6-4-0t-track-touring-exhaust-suite",      brand:"AWE",        label:"Touring Edition",    price:1749, rating:4.8,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        torque:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        notes:"Drone-free highway. Great WOT sound. Lifetime warranty.", difficulty:"Professional",
-        pros:["No drone","Lifetime warranty"],cons:["Not the most aggressive"] },
-      { id:"milltek_cb", buyUrl:"https://www.milltekcorp.com/non-resonated-non-valved-cat-back-for-products-audi-s6-4.0-tfsi-c7-quattro-2012-to-2018products-audi/p3274",  brand:"Milltek",    label:"Non-Resonated",      price:1950, rating:4.7,
-        hp:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:9,s7:9,a8:9,s8:10,rs6:11,rs7:11},
-        torque:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:9,s7:9,a8:9,s8:10,rs6:11,rs7:11},
-        notes:"Aggressive tone. Some highway drone. Premium UK finish.", difficulty:"Professional",
-        pros:["More aggressive","Premium finish"],cons:["Highway drone possible"] },
-      { id:"milltek_res", buyUrl:"https://www.milltekcorp.com/non-resonated-non-valved-cat-back-for-products-audi-s6-4.0-tfsi-c7-quattro-2012-to-2018products-audi/p3274", brand:"Milltek",    label:"Resonated",          price:1799, rating:4.6,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        torque:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        notes:"Quieter daily option. UK tone without drone. Good for street builds.", difficulty:"Professional",
-        pros:["No drone","UK quality"],cons:["Less aggressive than non-res"] },
-      { id:"akra_cb", buyUrl:"https://www.akrapovic.com/en/car/product/14915/Audi/S6-Avant-Limousine-C7/2017",     brand:"Akrapovič",  label:"Slip-On Titanium",   price:2800, rating:4.9,
-        hp:{a6_20t:7,a6_30t:6,a7_20t:7,a7_30t:6,s6:11,s7:11,a8:11,s8:12,rs6:13,rs7:13},
-        torque:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:10,s7:10,a8:10,s8:11,rs6:12,rs7:12},
-        notes:"Titanium. Valve-controlled sound. OEM+ aesthetics.", difficulty:"Professional",
-        pros:["Titanium","Sound valve","Prestige brand"],cons:["Highest price"] },
-      { id:"ecs_cb", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Exhaust/Performance/Cat_Back/ECS/",      brand:"ECS Tuning", label:"Valved Cat-Back",    price:1199, rating:4.4,
-        hp:{a6_20t:5,a6_30t:4,a7_20t:5,a7_30t:4,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        torque:{a6_20t:5,a6_30t:4,a7_20t:5,a7_30t:4,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        notes:"Valved — quiet or loud via OEM button. Best value for sound control.", difficulty:"Professional",
-        pros:["Valved control","Best price for valved"],cons:["Valve longevity concerns"] },
-    ]
-  },
-
-  // ── COOLING (oil only — intercooler moved to its own category) ───────
-  {
-    id:"oil_cooler", cat:"Cooling", name:"Upgraded Oil Cooler",
-    desc:"Reduces oil temps on track. Essential for Stage 3 builds.",
-    tag:"TRACK", requires:[], recommends:["turbo_upgrade"], conflicts:[],
-    variants:[
-      { id:"mishimoto_oc", buyUrl:"https://www.mishimoto.com/transmission-oil-coolers/oil-cooler-kits.html", brand:"Mishimoto", label:"Oil Cooler Kit", price:349, rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Bolt-on. Drops oil temps 20-30°F. Anodized fittings included.", difficulty:"DIY Friendly",
-        pros:["Bolt-on","Great temp drop","Affordable"],cons:["No HP gain"] },
-    ]
-  },
-
-  // ── MANIFOLDS ─────────────────────────────────────────────────────────
-  {
-    id:"manifolds", cat:"Manifolds", name:"Upgraded Manifolds",
-    desc:"SRM manifolds appear on 7 of 10 top 60-130 builds. Critical for port injection and W2A IC integration.",
-    tag:"LEADERBOARD MUST", requires:["turbo_upgrade"], recommends:["port_inj","srm_ic"], conflicts:[],
-    variants:[
-      { id:"srm_mani", buyUrl:"https://sillyrabbitmotorsport.com/turbochargers/",  brand:"SRM",     label:"Upgraded Exhaust Manifolds + Turbine Housing", price:1395, rating:5.0,
-        hp:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:50,s7:50,a8:50,s8:52,rs6:55,rs7:55},
-        torque:{a6_20t:30,a6_30t:27,a7_20t:30,a7_30t:27,s6:60,s7:60,a8:60,s8:62,rs6:65,rs7:65},
-        notes:"Drop-in replacement for the highly restrictive OEM manifolds. SRM states 50+ HP gains depending on setup. Fixes the cylinder 5 misfire caused by excessive exhaust backpressure (EMAP). Compatible with factory downpipe. Required for all SRM turbo kits (SRM850 and SRM1000). Appears on 7 of 10 top leaderboard 60-130 builds.", difficulty:"Professional",
-        pros:["$1,395 — best value manifold","Fixes cyl 5 misfire","50+ HP gain","Factory DP compatible"],cons:["Requires tuner recalibration for full gains","Professional install required"] },
-      { id:"klassen_mani", buyUrl:"https://klasen-motors.com/",brand:"Klassen", label:"Klassen Manifolds",      price:2800, rating:4.7,
-        hp:{a6_20t:20,a6_30t:18,a7_20t:20,a7_30t:18,s6:38,s7:38,a8:38,s8:43,rs6:48,rs7:48},
-        torque:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:48,s7:48,a8:48,s8:53,rs6:58,rs7:58},
-        notes:"Leaderboard #3 (Skip Hickey, 4.71s). Strong alternative to SRM. Used on D4.5 S8 builds.", difficulty:"Professional",
-        pros:["Leaderboard proven","Strong D4/S8 fitment"],cons:["Less common than SRM"] },
-      { id:"fra_mani", buyUrl:"",   brand:"FRA",     label:"FRA Manifolds",           price:2600, rating:4.6,
-        hp:{a6_20t:18,a6_30t:16,a7_20t:18,a7_30t:16,s6:35,s7:35,a8:35,s8:40,rs6:44,rs7:44},
-        torque:{a6_20t:22,a6_30t:20,a7_20t:22,a7_30t:20,s6:44,s7:44,a8:44,s8:49,rs6:54,rs7:54},
-        notes:"Leaderboard #5 (Neil Otis, 4.96s). FRA manifolds used on self-tuned build.", difficulty:"Professional",
-        pros:["Leaderboard proven","Good value vs SRM"],cons:["Smaller ecosystem"] },
-    ]
-  },
-
-  // ── DRIVETRAIN ────────────────────────────────────────────────────────
-  {
-    id:"dsg_tune", cat:"Drivetrain", name:"DSG / S-Tronic Tune",
-    desc:"Raises torque limits, tightens shifts, enables launch control.",
-    tag:"FEEL IT", requires:[], recommends:["ecu_s1"], conflicts:[],
-    variants:[
-      { id:"apr_dsg", buyUrl:"https://www.goapr.com/products/software/tcu_upgrade/parts/TCU-DL501-MLB",  brand:"APR",       label:"DSG Tune",        price:399, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Launch control, faster shifts. Best with APR engine tune.", difficulty:"Plug & Play",
-        pros:["Launch control","Fast shifts"],cons:["APR tune preferred"] },
-      { id:"uni_dsg", buyUrl:"https://store.ngpracing.com/products/unitronic-audi-c7-c7-5-s6-s7-4-0t-s-tronic-performance-tcu-software",  brand:"Unitronic", label:"DQ500 Stage 1",   price:429, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Highest torque limit raise. Pairs well with Unitronic engine tune.", difficulty:"Plug & Play",
-        pros:["Highest TQ limit","Unitronic synergy"],cons:["Unitronic tune preferred"] },
-    ]
-  },
-
-  // ── SUSPENSION ────────────────────────────────────────────────────────
-  {
-    id:"coilovers", cat:"Suspension", name:"Coilover Kit",
-    desc:"Adjustable height and damping. Transforms handling and stance.",
-    tag:"HANDLING", requires:[], recommends:["sway_bars","alignment"], conflicts:[],
-    variants:[
-      { id:"kw_v3", buyUrl:"https://store.ngpracing.com/products/kw-coilover-kit-v3-audi-a6-c7-4g",      brand:"KW",       label:"Variant 3",      price:2249, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Independent compression + rebound. German. Daily + track. Linked to the C7/4G kit at New German Performance — KW's own site only resolves to a geo-redirected homepage. Confirm the exact part number for your trim (S6/S7 vs A6/A7) before ordering.", difficulty:"Professional",
-        pros:["Fully adjustable","Lifetime warranty"],cons:["Expensive"] },
-      { id:"bilstein_b16", buyUrl:"https://www.cloud9ab.com/products/audi-14-18-rs7-13-18-s7-b16-pss10-coilover-kit-bil48-221832",brand:"Bilstein",label:"B16 Dynamic",    price:1899, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Monotube. Excellent ride quality. Less complex than KW V3.", difficulty:"Professional",
-        pros:["Great ride","Value vs KW"],cons:["Less adjustment range"] },
-    ]
-  },
-  {
-    id:"sway_bars", cat:"Suspension", name:"Upgraded Sway Bars",
-    desc:"Reduces body roll. Best combined with coilovers.", tag:null,
-    requires:[], recommends:["coilovers"], conflicts:[],
-    variants:[
-      { id:"whiteline_sb", buyUrl:"https://www.whiteline.com.au/products/vehicle/audi",brand:"Whiteline",label:"Adjustable Set", price:599, rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"3-position adjustable. Front and rear set.", difficulty:"DIY Friendly",
-        pros:["Adjustable","Front+rear"],cons:["Bushing wear over time"] },
-      { id:"034_rsb", buyUrl:"https://www.034motorsport.com/adjustable-solid-rear-sway-bar-b8-b8-5-audi-q5-sq5-c7-c7-5-a6-s6-rs6-a7-s7-rs7.html",   brand:"034 Motorsport", label:"Adjustable Solid Rear Sway Bar", price:395, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"25.4mm single-piece spring steel rear bar for C7/C7.5 S6/RS6/S7/RS7. Designed to work with stock front sway bar — adding a stiffer front bar actually worsens understeer on this platform. Eliminates understeer and body roll, greatly improves turn-in and off-throttle oversteer. Street and track tested on multiple C7 chassis. Adjustable stiffness settings.", difficulty:"DIY Friendly",
-        pros:["25.4mm spring steel","Works with stock front bar","Adjustable","C7 track tested"],cons:["Rear only — no front bar needed","May increase rear grip in wet"] },
-    ]
-  },
-  {
-    id:"motor_mounts", cat:"Drivetrain", name:"Upgraded Motor Mounts",
-    desc:"OEM motor mounts are hydraulic fluid-filled and wear out. Upgraded mounts reduce drivetrain slop and improve throttle response without excessive NVH.",
-    tag:null, requires:[], recommends:[], conflicts:[],
-    variants:[
-      { id:"034_mm", buyUrl:"https://www.034motorsport.com/motor-mount-street-density-c7-c7-5-audi-s6-s7-rs7-and-d4-a8-s8-4-0t.html",    brand:"034 Motorsport", label:"Street Density Motor Mounts", price:449, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"034 Motorsport C7 4.0T street density motor mounts. 3+ years of testing and multiple revisions per 034. Void-free, fluid-free high-durometer rubber — eliminates leakage and collapse of OEM units. Cast aluminum bodies using OEM production techniques. Plug-and-play electronics (emulators). May produce a soft VCDS code — does not trigger CEL. Not an easy DIY on the 4.0T.", difficulty:"Professional",
-        pros:["Eliminates OEM fluid failure","Plug-and-play electronics","No CEL","OEM fit/finish"],cons:["Not a DIY install on 4.0T","Soft VCDS code possible","Slightly firmer feel vs OEM"] },
-    ]
-  },
-  {
-    id:"alignment", cat:"Suspension", name:"Performance Alignment",
-    desc:"Required after any suspension mod.", tag:"REQUIRED",
-    requires:["coilovers"], recommends:[], conflicts:[],
-    variants:[
-      { id:"align_std", buyUrl:"", brand:"Shop", label:"4-Wheel + Corner Balance", price:250, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Mandatory after coilover install.", difficulty:"Professional",
-        pros:["Tire life","Safety"],cons:["Recurring cost"] },
-    ]
-  },
-
-  // ── BRAKES ────────────────────────────────────────────────────────────
-  {
-    id:"brake_pads", cat:"Brakes", name:"Performance Brake Pads",
-    desc:"First brake upgrade on any C7.", tag:"START HERE",
-    requires:[], recommends:[], conflicts:[],
-    variants:[
-      { id:"hawk_hps", buyUrl:"https://jhmotorsports.com/front-brake-pads-hawk-hps-street-for-400mm-c7-s6-s7-and-d4-a8-s8.html",  brand:"Hawk",  label:"HPS 5.0",       price:189, rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Best street/sport balance. Low dust. Good cold bite.", difficulty:"DIY Friendly",
-        pros:["Low dust","Cold bite","Easy install"],cons:["Not for track"] },
-      { id:"pagid_rs", buyUrl:"https://www.vagbremtechnic.com/pagid-performance-brake-pads-a6-s6-rs6-c7-click-for-options/",  brand:"Pagid", label:"RS 4-2 Track",  price:380, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Motorsport compound. Needs heat. Track only.", difficulty:"DIY Friendly",
-        pros:["Best fade resistance","True track compound"],cons:["Cold bite poor","Track only"] },
-    ]
-  },
-  {
-    id:"big_brake", cat:"Brakes", name:"Big Brake Kit",
-    desc:"Required for consistent stopping at 500+ whp.", tag:"SAFETY",
-    requires:[], recommends:["ecu_s2"], conflicts:[],
-    variants:[
-      { id:"stoptech_bbk", buyUrl:"https://www.achtuning.com/?s=stoptech",brand:"StopTech",  label:"Trophy Sport 380", price:2999, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"380mm 6-piston front. Best value full BBK. NOTE: stoptech.com serves an invalid TLS certificate, so this links to Achtuning, a StopTech dealer. A C7 S6/S7-specific Trophy Sport application could not be confirmed — verify fitment before ordering.", difficulty:"Professional",
-        pros:["380mm rotors","6-piston","Best value"],cons:["Check wheel clearance"] },
-      { id:"brembo_bbk", buyUrl:"https://www.vividracing.com/brembo-drilled-front-big-brake-kit-8piston-for-audi-rs7s6s7-20132018-p-152460269.html",  brand:"Brembo",    label:"GT 6-Pot Kit",     price:3800, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"The benchmark. 6-piston. Excellent modulation.", difficulty:"Professional",
-        pros:["Brand benchmark","Excellent modulation"],cons:["Highest price"] },
-    ]
-  },
-  // ── INTERCOOLER (A2A upgrades — OEM 4.0T runs air-to-water stock) ────
-  {
-    id:"intercooler", cat:"Intercooler", name:"Intercooler Upgrade",
-    desc:"The OEM 4.0T runs a stock air-to-water unit. Every serious build replaces it. SRM's A2A conversion dominates the leaderboard.",
-    tag:"RELIABILITY", requires:[], recommends:["ecu_s2"], conflicts:[],
-    variants:[
-      { id:"srm_a2a", buyUrl:"https://sillyrabbitmotorsport.com/air-to-air-intercooler-for-4-0t.html",    brand:"SRM",       label:"A2A Intercooler (CSF Core)",  price:2995, rating:5.0,
-        hp:{a6_20t:18,a6_30t:15,a7_20t:18,a7_30t:15,s6:25,s7:25,a8:25,s8:28,rs6:30,rs7:30},
-        torque:{a6_20t:20,a6_30t:17,a7_20t:20,a7_30t:17,s6:28,s7:28,a8:28,s8:32,rs6:35,rs7:35},
-        notes:"Converts OEM air-to-water to full air-to-air. CSF core: 510mm×380mm×90mm (20\"×15\"×3.5\"). Billet end tanks TIG-welded in-house. Lowest IATs over ambient, fastest recovery times. Appears on top leaderboard runs. Note: loses night vision on C7 (not S8).", difficulty:"Professional",
-        pros:["Best IAT recovery","Leaderboard standard","Replaces failure-prone OEM unit","Integrates port injection"],cons:["$2,995 price point","Loses C7 night vision","10-day lead time"] },
-      { id:"sean_east_ic", buyUrl:"", brand:"Sean East", label:"A2A + Chiller System",      price:3200, rating:4.9,
-        hp:{a6_20t:19,a6_30t:16,a7_20t:19,a7_30t:16,s6:26,s7:26,a8:26,s8:29,rs6:32,rs7:32},
-        torque:{a6_20t:21,a6_30t:18,a7_20t:21,a7_30t:18,s6:30,s7:30,a8:30,s8:34,rs6:37,rs7:37},
-        notes:"Leaderboard #5 (Neil Otis, 4.96s). Sean East's full A2A system with an active chiller. Best sustained IATs under back-to-back pulls. Preferred for roll racing and track days.", difficulty:"Professional",
-        pros:["Best sustained IATs","Active chiller included","Leaderboard proven"],cons:["Highest IC price","Larger footprint"] },
-      { id:"ie_fmic", buyUrl:"https://performancebyie.com/collections/intercooler-systems",    brand:"IE",        label:"Front Mount A2A FMIC",        price:949,  rating:4.9,
-        hp:{a6_20t:16,a6_30t:13,a7_20t:16,a7_30t:13,s6:22,s7:22,a8:22,s8:24,rs6:27,rs7:27},
-        torque:{a6_20t:19,a6_30t:16,a7_20t:19,a7_30t:16,s6:26,s7:26,a8:26,s8:29,rs6:32,rs7:32},
-        notes:"Best-value front-mount A2A for C7. Largest available A2A core. Solid Stage 2 choice for builds not running full SRM ecosystem.", difficulty:"Professional",
-        pros:["Best A2A value","Large core","No night vision loss"],cons:["Less recovery speed than SRM A2A at high RPM"] },
-      { id:"ecs_fmic", buyUrl:"https://www.ecstuning.com/b-ecs-parts/ecs-tuning-c7-c75-s6-air-to-air-intercooler-kit/012711lakt/",   brand:"ECS Tuning",label:"Competition A2A FMIC",        price:699,  rating:4.5,
-        hp:{a6_20t:14,a6_30t:11,a7_20t:14,a7_30t:11,s6:19,s7:19,a8:19,s8:22,rs6:24,rs7:24},
-        torque:{a6_20t:16,a6_30t:13,a7_20t:16,a7_30t:13,s6:22,s7:22,a8:22,s8:25,rs6:28,rs7:28},
-        notes:"Budget-friendly A2A option. Direct fit, no cutting. Good for Stage 1–2 daily builds watching budget.", difficulty:"Professional",
-        pros:["Best price A2A","Direct fit","Stage 2 capable"],cons:["Smaller core than SRM/IE","Less effective at 600+whp"] },
-      { id:"wagner_fmic", buyUrl:"https://www.wagner-tuning.com/product/audi/audi-rs6-c7-typ-4g/performance-ladeluftkuehler-kit-fuer-audi-rs6-c7-4-0-biturbo-200001193.html", brand:"Wagner",   label:"Competition A2A FMIC",        price:1099, rating:4.8,
-        hp:{a6_20t:16,a6_30t:13,a7_20t:16,a7_30t:13,s6:22,s7:22,a8:22,s8:24,rs6:27,rs7:27},
-        torque:{a6_20t:18,a6_30t:15,a7_20t:18,a7_30t:15,s6:25,s7:25,a8:25,s8:28,rs6:30,rs7:30},
-        notes:"German EVO core A2A. Excellent consistency on track days. Middle-ground between IE and SRM in price and performance.", difficulty:"Professional",
-        pros:["EVO core","Track tested","European engineering"],cons:["Pricier than IE","Not SRM level"] },
-    ]
-  },
-
-  // ── DIFFERENTIAL ──────────────────────────────────────────────────────
-  {
-    id:"diff", cat:"Differential", name:"Differential Upgrade",
-    desc:"Stock open diff loses torque to the spinning wheel. An LSD keeps both rear wheels working — critical for launches and corner exit.",
-    tag:"TRACTION", requires:[], recommends:[], conflicts:[],
-    variants:[
-      { id:"jxb_wavetrac", buyUrl:"https://www.jxbperformance.com/products/p/jxb-retrofitted-wavetrac-rear-limited-slip-differential-for-audi-b8-s4/s5-and-c7-s6/s7", brand:"JXB Performance", label:"Retrofitted Wavetrac LSD", price:2299, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"The ONLY true rear LSD available for C7 S6/S7 and RS6/RS7. JXB retrofits a Wavetrac helical unit into your OEM diff housing. No clutch packs — pure gear-based. No NVH, no noise. Fits diff codes MNB (C7 S6/S7) and NPR (C7 RS6/RS7, D4 A8/S8). Sport Diff owners must code out Sport Diff via VCDS before removal. From $2,299.99 (send-in) — higher if JXB sources the diff.", difficulty:"Professional",
-        pros:["Only C7 rear LSD option","No NVH/noise","Helical — no clutch wear","Street and drag"],cons:["Must send in your diff","Sport Diff needs VCDS coding first","Premium price"] },
-      { id:"peloquin", buyUrl:"https://store.ngpracing.com/collections/vendors?q=peloquins",   brand:"Peloquin",  label:"Torque Biasing Diff",        price:1199, rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Helical torque-biasing design. Smoothest street engagement of any LSD. Best for daily drivers who want improved traction without noise or clutch-type harshness.", difficulty:"Professional",
-        pros:["Smoothest engagement","No noise","Great daily driver"],cons:["Less aggressive than JXB Wavetrac","Lower locking force"] },
-      { id:"os_giken", buyUrl:"https://osgikenusa.com/collections/clutch1",   brand:"OS Giken",  label:"Triple Plate Clutch LSD",    price:2200, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Japanese motorsport clutch-type LSD. Triple plate design delivers maximum locking force. Track and drag strip only — too aggressive for daily street use. Requires periodic clutch pack service.", difficulty:"Professional",
-        pros:["Maximum locking force","Race proven","Motorsport heritage"],cons:["Not street friendly","Clutch packs need service","Requires break-in period"] },
-    ]
-  },
-
-  // ── TCU TUNE ──────────────────────────────────────────────────────────
-  {
-    id:"tcu_tune", cat:"Drivetrain", name:"TCU / ZF8 Transmission Tune",
-    desc:"The ZF8HP automatic in S6/S7/RS6/RS7 has its own control unit. A TCU tune raises torque limits, sharpens shift speed, and enables launch control.",
-    tag:"FEEL IT", requires:[], recommends:["ecu_s1"], conflicts:[],
-    variants:[
-      { id:"etspec_tcu", buyUrl:"https://sillyrabbitmotorsport.com/etspec-tcu-tune-audi-zf-8hp-or-continental-dl501.html", brand:"ET Spec",   label:"ZF8HP / DL501 TCU Tune",    price:399, rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"ET Spec is SRM's preferred TCU tuner. Covers both ZF8HP (S6/S7/RS6/RS7) and DL501 (S6/S7). Available as standalone or bundled with DS1 ECU tune at $1,299 combo. Appears on multiple leaderboard builds as the co-tune alongside Load Logic or C4.", difficulty:"Plug & Play",
-        pros:["SRM preferred tuner","Leaderboard co-tune","ZF8+DL501 coverage","Bundle available"],cons:["Best value in DS1 combo","Remote tune process"] },
-      { id:"apr_tcu", buyUrl:"https://www.goapr.com/products/software/tcu_upgrade/parts/TCU-DL501-MLB",  brand:"APR",       label:"ZF8 TCU Tune",                price:499, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Most popular ZF8HP TCU tune for street builds. Launch control, faster shifts, raised torque limits. Best paired with APR engine tune.", difficulty:"Plug & Play",
-        pros:["Launch control","Fast shifts","APR ECU synergy","Largest community"],cons:["APR engine tune preferred","ZF8 only"] },
-      { id:"uni_tcu", buyUrl:"https://www.urotuning.com/products/unitronic-c7-c7-5-audi-s6-s7-4-0t-tcu-upgrade",  brand:"Unitronic", label:"ZF8 TCU Stage 1",              price:449, rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Aggressive ZF8HP mapping, highest torque limit raise of OTS options. Pairs best with Unitronic engine tune.", difficulty:"Plug & Play",
-        pros:["Highest TQ limit OTS","Unitronic synergy","Aggressive shifts"],cons:["Unitronic engine tune preferred"] },
-      { id:"gone_tcu", buyUrl:"",  brand:"Gone Sideways", label:"ZF8 Race TCU",            price:650, rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Race-focused ZF8 tune with full torque lockup and aggressive shift strategy. Designed for drag strip builds running 900+ whp.", difficulty:"Professional",
-        pros:["Full lockup","Drag-optimized","Highest holding torque"],cons:["Harsh daily feel","Strip focused only"] },
-      { id:"slavov_tcu", buyUrl:"https://sillyrabbitmotorsport.com/zf8-tcu-tune-audi-a8-s8-rs6-rs7.html", brand:"Slavov / SRM", label:"Slavov ZF8HP + DL501 TCU", price:899, rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"The only TCU tune covering both ZF8HP (RS6/RS7/A8/S8) and DL501 (S6/S7) platforms. Tuned by Slavov Performance, sold via Silly Rabbit Motorsport. Programmable WOT shift RPM (6200–7800 rpm in 400 rpm steps), 2nd-gear launch control, optimized clamping pressure, removed torque limits and abuse counters. First ZF8HP solution with programmable shift points per gear. Bundle with DS1 ECU for $1,795.", difficulty:"Plug & Play",
-        pros:["Covers ZF8HP + DL501","Programmable shift RPM","2nd-gear launch control","DS1 bundle available"],cons:["ZF8HP launch RPM limited without TC mod","OBD cable required ($200 if not owned)"] },
-    ]
-  },
-
-  // ── PORT INJECTION (expanded) ─────────────────────────────────────────
-  {
-    id:"port_inj_full", cat:"Fueling", name:"Port Injection System",
-    desc:"9 of 10 leaderboard builds. Adds fuel ports to supplement direct injection at high power. Required above ~600whp on E-fuel.",
-    tag:"LEADERBOARD MUST", requires:["ecu_custom"], recommends:["flex_fuel","manifolds"], conflicts:[],
-    variants:[
-      { id:"srm_port_kit", buyUrl:"https://sillyrabbitmotorsport.com/port-injection-4-0t-spacer-kit.html",  brand:"SRM",          label:"4.0T Port Injection Complete Kit", price:1495, rating:5.0,
-        hp:{a6_20t:20,a6_30t:18,a7_20t:20,a7_30t:18,s6:40,s7:40,a8:40,s8:45,rs6:50,rs7:50},
-        torque:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:50,s7:50,a8:50,s8:55,rs6:60,rs7:60},
-        notes:"$1,495. Includes: 4x 1600cc injectors, SRM port fuel injector controller, wiring harness, and all lines. Integrates with SRM A2A IC kit using spacers (stock IC users need additional spacers). Enables 1000+ whp on ethanol or race gas by uncorking OEM DI fuel system limitations. Per SRM: 'port fuel uncorks power limitations of the OEM fuel system.' Dominant in leaderboard top 10.", difficulty:"Professional",
-        pros:["$1,495 complete kit","1600cc injectors","1000+ whp capable","Works with stock IC (spacers)"],cons:["Requires custom ECU tune","SRM manifolds maximize port injection benefit"] },
-      { id:"id1050_port", buyUrl:"https://injectordynamics.com/injectors/id1050-xds/",   brand:"Injector Dynamics",label:"ID1050x Port Kit",   price:1400, rating:4.8,
-        hp:{a6_20t:18,a6_30t:16,a7_20t:18,a7_30t:16,s6:36,s7:36,a8:36,s8:41,rs6:46,rs7:46},
-        torque:{a6_20t:22,a6_30t:20,a7_20t:22,a7_30t:20,s6:45,s7:45,a8:45,s8:50,rs6:55,rs7:55},
-        notes:"ID1050x injectors in a custom port setup. High-quality injectors with excellent data. Works with any manifold and tuner.", difficulty:"Professional",
-        pros:["High quality injectors","Tuner agnostic","Good data/logging"],cons:["Custom fitting required","More shop time than SRM kit"] },
-      { id:"nos_port", buyUrl:"https://nitrousoutlet.com/products/x-series-core-efi-nitrous-kit",      brand:"Nitrous Outlet", label:"Wet Nitrous + Port Combo", price:900, rating:4.5,
-        hp:{a6_20t:25,a6_30t:22,a7_20t:25,a7_30t:22,s6:50,s7:50,a8:50,s8:55,rs6:60,rs7:60},
-        torque:{a6_20t:30,a6_30t:27,a7_20t:30,a7_30t:27,s6:60,s7:60,a8:60,s8:65,rs6:70,rs7:70},
-        notes:"Leaderboard #1 (Miguel Romero) runs Port+NOS combo. Wet shot provides both fuel and charge cooling. High peak numbers but requires management.", difficulty:"Professional",
-        pros:["Highest peak numbers","Charge cooling","Leaderboard #1 combo"],cons:["Nitrous management required","Not street practical","Bottle refills"] },
-    ]
-  },
-
-  // ── EXHAUST (expanded brands) ─────────────────────────────────────────
-  {
-    id:"catback_full", cat:"Exhaust", name:"Cat-Back System",
-    desc:"Full cat-back replacement. Choose your tone — quiet daily to full race aggression.",
-    tag:"SOUND MOD", requires:[], recommends:["downpipe"], conflicts:[],
-    variants:[
-      { id:"awe_touring", buyUrl:"https://www.awe-tuning.com/products/awe-tuning-s6-4-0t-track-touring-exhaust-suite",   brand:"AWE",         label:"Touring Edition",          price:1749, rating:4.8,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        torque:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        notes:"Drone-free highway tone. Loud under WOT. Chrome tips. AWE lifetime warranty.", difficulty:"Professional",
-        pros:["No drone","Great WOT","Lifetime warranty"],cons:["Not most aggressive"] },
-      { id:"awe_track", buyUrl:"https://www.awe-tuning.com/products/awe-tuning-s6-4-0t-track-touring-exhaust-suite",     brand:"AWE",         label:"Track Edition",            price:1849, rating:4.9,
-        hp:{a6_20t:6,a6_30t:6,a7_20t:6,a7_30t:6,s6:9,s7:9,a8:9,s8:10,rs6:12,rs7:12},
-        torque:{a6_20t:6,a6_30t:6,a7_20t:6,a7_30t:6,s6:9,s7:9,a8:9,s8:10,rs6:12,rs7:12},
-        notes:"More aggressive than Touring. Straight-through resonators. Loud daily but incredible under load.", difficulty:"Professional",
-        pros:["More aggressive than Touring","Better flow","Same warranty"],cons:["Louder daily"] },
-      { id:"milltek_nonres", buyUrl:"https://www.milltekcorp.com/non-resonated-non-valved-cat-back-for-products-audi-s6-4.0-tfsi-c7-quattro-2012-to-2018products-audi/p3274", brand:"Milltek",    label:"Non-Resonated",            price:1950, rating:4.7,
-        hp:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:9,s7:9,a8:9,s8:10,rs6:11,rs7:11},
-        torque:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:9,s7:9,a8:9,s8:10,rs6:11,rs7:11},
-        notes:"Aggressive British tone. Some highway drone. Polished tips. UK-made quality.", difficulty:"Professional",
-        pros:["Aggressive tone","Premium finish"],cons:["Highway drone possible"] },
-      { id:"milltek_res", buyUrl:"https://www.milltekcorp.com/non-resonated-non-valved-cat-back-for-products-audi-s6-4.0-tfsi-c7-quattro-2012-to-2018products-audi/p3274",   brand:"Milltek",    label:"Resonated",                price:1799, rating:4.6,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        torque:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        notes:"Quieter daily UK tone. No drone. Best Milltek option for daily drivers.", difficulty:"Professional",
-        pros:["No drone","UK quality"],cons:["Less aggressive"] },
-      { id:"akra_slip", buyUrl:"https://www.akrapovic.com/en/car/product/14915/Audi/S6-Avant-Limousine-C7/2017",     brand:"Akrapovič",  label:"Slip-On Titanium",         price:2800, rating:4.9,
-        hp:{a6_20t:7,a6_30t:6,a7_20t:7,a7_30t:6,s6:11,s7:11,a8:11,s8:12,rs6:13,rs7:13},
-        torque:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:10,s7:10,a8:10,s8:11,rs6:12,rs7:12},
-        notes:"Titanium construction. Valve-controlled sound. OEM+ appearance. Show-car and driver builds.", difficulty:"Professional",
-        pros:["Titanium","Sound valve","Prestige"],cons:["Highest price"] },
-      { id:"ecs_valved", buyUrl:"https://www.ecstuning.com/Audi-C7_S6-Quattro-4.0T/Exhaust/Performance/Cat_Back/ECS/",    brand:"ECS Tuning", label:"Valved Cat-Back",          price:1199, rating:4.4,
-        hp:{a6_20t:5,a6_30t:4,a7_20t:5,a7_30t:4,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        torque:{a6_20t:5,a6_30t:4,a7_20t:5,a7_30t:4,s6:7,s7:7,a8:7,s8:8,rs6:9,rs7:9},
-        notes:"Electronic valve — quiet mode for the neighborhood, open for the highway. Best price for a valved system.", difficulty:"Professional",
-        pros:["Valved sound control","Budget valved option"],cons:["Valve longevity questions"] },
-      { id:"remus_sport", buyUrl:"https://www.remus-exhausts.com/en/search/?q=RS6%20C7",   brand:"Remus",      label:"Sport Cat-Back",           price:1650, rating:4.6,
-        hp:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        torque:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        notes:"Austrian brand. Deep, bassy tone. Popular in Europe. Good stock-replacing system with slight growl.", difficulty:"Professional",
-        pros:["Deep bassy tone","Austrian quality","Good value"],cons:["Less aggressive than Milltek Non-Res"] },
-      { id:"capristo", buyUrl:"https://capristoexhaust.com/products/audi-s6-7-4g-valved-exhaust-with-mid-pipes-ces3",      brand:"Capristo",   label:"Valved Exhaust + MidPipes (CES3)",    price:3200, rating:4.8,
-        hp:{a6_20t:7,a6_30t:6,a7_20t:7,a7_30t:6,s6:11,s7:11,a8:11,s8:12,rs6:13,rs7:13},
-        torque:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:10,s7:10,a8:10,s8:11,rs6:12,rs7:12},
-        notes:"Italian prestige brand. Valve-controlled with remote or OEM integration. Capristo lists this exact system for the C7 S6/S7 (CES3 valved exhaust with mid-pipes). Unique sound signature.", difficulty:"Professional",
-        pros:["Italian prestige","Remote valve control","Unique sound"],cons:["Very expensive","Niche brand"] },
-      { id:"eisenmann", buyUrl:"https://ind-distribution.com/collections/eisenmann",     brand:"Eisenmann",  label:"Sport Exhaust",            price:1850, rating:4.7,
-        hp:{a6_20t:6,a6_30t:5,a7_20t:6,a7_30t:5,s6:9,s7:9,a8:9,s8:10,rs6:11,rs7:11},
-        torque:{a6_20t:5,a6_30t:5,a7_20t:5,a7_30t:5,s6:8,s7:8,a8:8,s8:9,rs6:10,rs7:10},
-        notes:"German precision. Aggressive tone with refinement. Popular on C7 S7/RS7 builds that want more note without being antisocial.", difficulty:"Professional",
-        pros:["German precision","Aggressive but refined","Popular on C7"],cons:["Less brand recognition in US"] },
-    ]
-  },
-
-  // ── TIRES ─────────────────────────────────────────────────────────────
-  {
-    id:"tires_street", cat:"Tires", name:"Street Performance Tires",
-    desc:"The only mod that actually contacts the road. Tires determine how power gets to the ground.",
-    tag:"CONTACT PATCH", requires:[], recommends:[], conflicts:["tires_drag"],
-    variants:[
-      { id:"ps4s", buyUrl:"https://www.tirerack.com/tires/michelin-pilot-sport-4s",          brand:"Michelin",   label:"Pilot Sport 4S",           price:320,  rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"The benchmark ultra-high-performance street tire. Best balance of dry grip, wet safety, and longevity. OEM on RS6/RS7. Per tire price.", difficulty:"DIY Friendly",
-        pros:["Best all-round UHP","Excellent wet","Long life"],cons:["Not the most grip in dry","Premium price"] },
-      { id:"cup2", buyUrl:"https://www.tirerack.com/tires/michelin-pilot-sport-cup-2",          brand:"Michelin",   label:"Pilot Sport Cup 2",        price:420,  rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Street-legal track tire. Best dry grip of any street compound. Needs heat to come on. Marginal wet performance — not for rain.", difficulty:"DIY Friendly",
-        pros:["Best dry grip","Incredible feel","Track capable"],cons:["Poor wet grip","Needs warmup","Short life"] },
-      { id:"pss", buyUrl:"https://www.tirerack.com/tires/michelin-pilot-super-sport",           brand:"Michelin",   label:"Pilot Super Sport",        price:280,  rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Previous gen Michelin flagship. Still excellent. Good value vs PS4S. Better cold weather performance than Cup 2.", difficulty:"DIY Friendly",
-        pros:["Great value vs PS4S","Cold grip","Proven"],cons:["Older compound than PS4S"] },
-      { id:"re71rs", buyUrl:"https://www.tirerack.com/tires/bridgestone-potenza-re-71rs",        brand:"Bridgestone",label:"Potenza RE-71RS",          price:260,  rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Autocross and track day favorite. Massive dry grip. Shorter life than PS4S. Cold tires feel like ice.", difficulty:"DIY Friendly",
-        pros:["Incredible dry grip","Autocross proven","Lower price than Cup 2"],cons:["Short tread life","Bad cold grip","Poor wet"] },
-      { id:"nt01", buyUrl:"https://www.tirerack.com/tires/nitto-nt01",          brand:"Nitto",      label:"NT01 R-Compound",          price:220,  rating:4.7,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"DOT R-compound. Grippiest street-legal option. Best for track days and time attacks where wet performance doesn't matter.", difficulty:"DIY Friendly",
-        pros:["Maximum grip","Budget R-compound","Track proven"],cons:["Street safety concerns in wet","Loud","Very short life"] },
-      { id:"ps5", buyUrl:"https://www.tirerack.com/tires/michelin-pilot-sport-5",           brand:"Michelin",   label:"Pilot Sport 5",            price:300,  rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Newest Michelin UHP street tire. Better wet performance than PS4S. Improved cold weather. Good for daily drivers in varied climates.", difficulty:"DIY Friendly",
-        pros:["Best wet grip","Improved cold perf","New compound"],cons:["Slightly less dry peak than PS4S"] },
-    ]
-  },
-  {
-    id:"tires_drag", cat:"Tires", name:"Drag / Roll Race Tires",
-    desc:"Street tires lose to drag-specific compounds on a prepped surface. Required for sub-10s passes.",
-    tag:"STRIP", requires:[], recommends:["diff"], conflicts:["tires_street"],
-    variants:[
-      { id:"m_t_et_street", buyUrl:"https://www.mickeythompsontires.com/drag-tires/et-street-s-s",  brand:"Mickey Thompson",label:"ET Street S/S",      price:280,  rating:4.9,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Street/strip radial. DOT legal. Most popular drag tire for C7 street builds. Hooks on street and prepped surface. Per tire price.", difficulty:"DIY Friendly",
-        pros:["DOT legal","Street drivable","Hooks hard","Most popular"],cons:["Not for wet roads","Needs heat cycles"] },
-      { id:"nitto_555r2", buyUrl:"https://www.tirerack.com/tires/nitto-nt555rii",    brand:"Nitto",      label:"555R2 Drag Radial",       price:260,  rating:4.8,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Strong competitor to M/T ET Street. Slightly better on cold pavement. Good for street-to-strip builds that see some daily use.", difficulty:"DIY Friendly",
-        pros:["Cold street performance","DOT legal","Competitive grip"],cons:["Less prepped surface peak than M/T"] },
-      { id:"hoosier_dr2", buyUrl:"https://shop.hoosiertire.com/racing-tires/drag-racing/",    brand:"Hoosier",    label:"A7 Drag Radial",          price:340,  rating:5.0,
-        hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
-        notes:"Best drag radial grip available. What Miguel Romero (leaderboard #1, 4.10s) type builds use. Maximum hook on prepped surface. Not for street driving.", difficulty:"DIY Friendly",
-        pros:["Maximum drag grip","Leaderboard-level builds","Best prepped surface"],cons:["Not street safe","Track/strip only","Higher price"] },
-    ]
-  },
-];
-
 // ── PERFORMANCE TIERS ──────────────────────────────────────────────────────
 // ET range = seconds off 1/4-mile (negative = faster)
 // t60130  = seconds off 60-130 mph roll (negative = faster)
@@ -1733,9 +674,6 @@ const PERF_TIERS = {
   tires_drag:   { tier:"Significant",    et:[-0.15,-0.40], t60130:[-0.30,-0.70],  builds:6  },
 };
 
-// ── HELPERS ────────────────────────────────────────────────────────────────
-function getSlotById(id) { return SLOTS.find(s => s.id === id); }
-function getVariantById(slotId, variantId) { return getSlotById(slotId)?.variants.find(v => v.id === variantId); }
 
 // ── ONE CANONICAL NAME PER PART (08 §6) ─────────────────────────────────────
 // The build map, Parts, the planner, the product view and the recommendation
@@ -1799,37 +737,6 @@ function getDeps(slotId, selectedMap) {
 const SURFACE_LABEL = { Street: "Unprepped surface" };
 function surfaceLabel(s) {
   return SURFACE_LABEL[s] || s;
-}
-
-function calcTotals(selectedMap, modelId) {
-  // Detect if any aftermarket tuning mod is present in this map
-  const hasTuningMod = Object.keys(selectedMap).some(k => TUNING_SLOTS.has(k));
-  let hp=0, torque=0, cost=0;
-  Object.entries(selectedMap).forEach(([slotId, varId]) => {
-    const v = getVariantById(slotId, varId);
-    if (!v) return;
-    // For non-RS 4.0T with a tuning mod: normalize turbo/tune HP to S6 reference
-    // (same block — stock HP differences are OEM turbo/tune, not engine)
-    const hpDelta = (NON_RS_4OT.has(modelId) && hasTuningMod && TUNING_SLOTS.has(slotId))
-      ? (v.hp["s6"] || 0)
-      : (v.hp[modelId] || 0);
-    // Fuel is inert without a tune: a stock ECU never commands the extra fuel.
-    const inertFuel = FUEL_SLOTS.has(slotId) && !hasTuningMod;
-    hp     += inertFuel ? 0 : hpDelta;
-    torque += inertFuel ? 0 : (v.torque[modelId]||0);
-    cost   += v.price;
-  });
-  return { hp, torque, cost };
-}
-
-function calcSpeeds(model, hpGain, baseHpOverride) {
-  const base  = baseHpOverride !== undefined ? baseHpOverride : model.hp;
-  const newHp = base + hpGain;
-  const ratio = base / newHp;
-  return {
-    t060:   +(model.t060   * Math.pow(ratio, 0.40)).toFixed(2),
-    t60130: +(model.t60130 * Math.pow(ratio, 0.65)).toFixed(2),
-  };
 }
 
 
@@ -2179,6 +1086,7 @@ button.hdr-slug{cursor:pointer}
 .rfy-note{margin-top:7px;font-size:10px;line-height:1.45;color:var(--yellow);opacity:.9}
 .vc-why{font-size:13px;line-height:1.45;color:var(--text-2);text-wrap:pretty;margin:7px 0 0}
 .vc-stats{display:flex;gap:4px;margin-bottom:7px}
+.vc-notlisted{margin:0 0 7px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-2)}
 .vcstat{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:4px;padding:4px 3px;text-align:center}
 .vcstat-label{font-family:var(--font-mono);font-size:10px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase}
 .vcstat-val{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--measure);line-height:1.2}
@@ -2200,6 +1108,8 @@ button.hdr-slug{cursor:pointer}
 .t-est-divider{width:1px;background:var(--border);flex-shrink:0}
 .t-est-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
 .t-est-val{font-family:var(--font-ui);font-weight:700;font-size:17px;color:var(--measure);letter-spacing:.02em;line-height:1}
+/* R10: a swap card names the fitted part, so it wraps; smaller, same neutral colour. */
+.t-est-swap{font-size:13px;line-height:1.3;letter-spacing:0}
 
 /* ── PERF BAR ── */
 .perf-bar-wrap{margin:6px 0 8px;padding:8px 9px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px}
@@ -2325,6 +1235,15 @@ button.hdr-slug{cursor:pointer}
 .gh-stat-val{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;letter-spacing:normal;
   color:var(--measure);font-variant-numeric:tabular-nums}
 .gh-stat-sfx{font-family:var(--font-mono);font-size:10px;line-height:normal;letter-spacing:normal;color:var(--text-3);white-space:nowrap}
+/* P1-10: an estimate is a range, set smaller so "10.9–11.3" fits an 83px tile at 375px. */
+/* ~77px of content per tile at 375px. Measured at 0.55em per digit:
+   "6.3–7.3" 22px ≈ 70px · "9.1–10.5" 19px ≈ 71px · "10.9–11.3" 17px ≈ 73px. */
+.gh-stat-est{font-size:22px;white-space:nowrap}
+.gh-stat-est-long{font-size:19px}
+.gh-stat-est-xlong{font-size:17px}
+.gh-stat-sub{font-family:var(--font-mono);font-size:10px;line-height:1.25;color:var(--text-3);margin-top:3px}
+.gh-est-note{font-family:var(--font-mono);font-size:10px;line-height:1.35;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--text-3);margin-top:6px}
 .gh-stat-wide .gh-stat-sfx{font-size:10.5px}
 .gh-gain{color:var(--verify)}
 
@@ -3276,6 +2195,7 @@ ul.bmap-plan{gap:5px}
 .grun-time{font-family:var(--font-ui);font-weight:700;font-size:26px;line-height:1;color:var(--measure)}
 .grun-unit{font-size:13px;color:var(--text-3)}
 .grun-meta{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
+.grun-note{margin:8px 0 0;font-family:var(--font-ui);font-size:12.5px;line-height:1.4;color:var(--text-2)}
 .grun-flag{display:flex;align-items:flex-start;gap:7px;margin-top:9px;padding-top:8px;
   border-top:1px solid rgba(255,208,0,.2)}
 .grun-flag-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
@@ -3319,6 +2239,7 @@ ul.bmap-plan{gap:5px}
 .pfx-stat-val{display:block;font-family:var(--font-ui);font-weight:700;font-size:21px;line-height:1;
   color:var(--text-hi)}
 .pfx-measure{color:var(--measure)}
+.pfx-est{font-size:15px;line-height:21px;white-space:nowrap}
 .pfx-none{color:var(--text-3)}
 .pfx-stat-lbl{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
   text-transform:uppercase;color:var(--text-3);margin-top:3px}
@@ -3455,7 +2376,7 @@ function PerfBar({ slotId, metric }) {
 // as data accumulates: real leaderboard runs are plotted against the baseline and
 // their average deviation is surfaced, and any 60–130 time can be interpolated to
 // an estimated trap via trapForTime(). Lightweight inline SVG — no chart deps.
-function TrapChart({ leaderboard, bestRun60130 }) {
+function TrapChart({ leaderboard, bestRun60130, claim = false }) {
   const [lookup, setLookup] = useState("");
   const uid = useId();
 
@@ -3522,7 +2443,7 @@ function TrapChart({ leaderboard, bestRun60130 }) {
       <div className="tc-legend">
         <span className="tc-legend-item"><i className="tc-sw-ref" />Reference</span>
         <span className="tc-legend-item"><i className="tc-sw-real" />Real runs ({real.length})</span>
-        {you && <span className="tc-legend-item"><i className="tc-sw-you" />You (est)</span>}
+        {you && <span className="tc-legend-item"><i className="tc-sw-you" />{claim ? "You (claim)" : "You (est)"}</span>}
       </div>
 
       {avgDelta != null && (
@@ -3542,7 +2463,7 @@ function TrapChart({ leaderboard, bestRun60130 }) {
         </div>
         {you && (
           <div className="tc-you-note">
-            Your best 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
+            {claim ? "This claimed" : "Your best"} 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
           </div>
         )}
       </div>
@@ -3692,7 +2613,7 @@ function TuneComparison({ runs }) {
           ))}
 
           <div className="tcmp-disclaimer">
-            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss (4.0T AWD).
+            {G.disclaimer} Wheel figures are crank less {LOSS_LABEL} drivetrain loss (4.0T AWD, Mustang-dyno basis).
           </div>
         </>
       )}
@@ -3763,27 +2684,32 @@ function CustomFeatures({ value, onChange }) {
 // Proof is a visible state, not a footnote. A run backed by attached evidence —
 // a Draggy datalog (splits) or a slip/video — is a LOG; anything else is a CLAIM.
 // The distinction is load-bearing: no datalog, no leaderboard rank.
-function runProof(run) {
+// BUG-033 (Darrell's ruling): a 60-130 time nothing can check is a claim,
+// whatever is attached. Callers pass { unchecked } from lib/runChecks.js.
+function runProof(run, { unchecked = false } = {}) {
   // An attached log file is the strongest evidence; Draggy-derived splits and a
   // slip/video remain evidence too, which is what the shipped runs carry.
   const hasDatalog = !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0);
   const hasSlip    = !!run.videoUrl;
-  const proven     = hasDatalog || hasSlip;
+  const proven     = (hasDatalog || hasSlip) && !unchecked;
   return {
-    proven, hasDatalog, hasSlip,
+    proven, hasDatalog, hasSlip, unchecked,
     label: proven ? "✓ LOG" : "▲ CLAIM",
     // Spelled out because the glyph must never be the only signal.
     words: proven
       ? (hasDatalog ? "Verified by datalog" : "Verified by time slip")
+      : unchecked ? (run.type === "60-130"
+        ? "Claim — we can't check this time for this car yet"
+        : "Claim — only 60–130 runs are checked, so this run stays a claim")
       : "Claimed — no datalog attached",
   };
 }
 
 // The badge is an <a>, never a <span> — it opens the logged run with its date,
 // DA and fuel. A claim renders in --measure at 75% opacity with a dashed border.
-function ProofBadge({ run, onOpen }) {
+function ProofBadge({ run, onOpen, unchecked = false }) {
   if (!run) return null;
-  const p = runProof(run);
+  const p = runProof(run, { unchecked });
   return (
     <a className={`proof-chip proof-link${p.proven ? " proof-log" : " proof-claim"}`}
       href={`#run-${run.id}`}
@@ -4019,7 +2945,8 @@ function FieldBands({ times, mine }) {
 // closes, focus returns). The scrim is a real button with an accessible name,
 // and the caller marks the app shell inert while this is open.
 function VariantCard({
-  slot, v, isActive, isRecommended, isAdminPick, buildMode, modelId, currentModel,
+  slot, v, isActive, isRecommended, isAdminPick, buildMode, modelId,
+  likelyGainFor = null,
   liked, likeCount, likesLive, onToggleLike, onChoose, onTrackBuy,
   // ── BUTTON COLOUR MEANS *SELECTED*, NOT *RECOMMENDED* ──────────────────
   // A deliberate override of 10-parts-picker-staged.md, which gives the filled
@@ -4046,6 +2973,7 @@ function VariantCard({
   const hasHp = Number.isFinite(v.hp?.[modelId]);
   const hp = hasHp ? v.hp[modelId] : 0;
   const tq = v.torque[modelId] || 0;
+  const gain = hp > 0 && likelyGainFor ? likelyGainFor(slot.id, v.id) : null;
   // #5b swaps the label rather than the button: "what is in my build" has to be
   // readable without comparing borders.
   const chooseLabel = isActive
@@ -4104,22 +3032,41 @@ function VariantCard({
       <div className="vc-stats">
         {/* WHP is the unit this app shows. The crank column is gone rather
             than sitting next to it inviting the reader to pick one. */}
-        <div className="vcstat"><div className="vcstat-label">+WHP</div><div className={`vcstat-val${hp===0?" zero":""}`}>{hasHp?`+${toWhp(hp)}`:"—"}</div></div>
+        <div className="vcstat"><div className="vcstat-label">+WHP</div><div className={`vcstat-val${hp===0?" zero":""}`}>{hasHp?`+${toWhpGain(hp)}`:"—"}</div></div>
         {/* Torque follows the same drivetrain, so it is stated at the wheels
             too — a card showing wheel hp beside crank torque is the same unit
             mismatch in a different column. */}
-        <div className="vcstat"><div className="vcstat-label">+EST WTQ</div><div className={`vcstat-val${tq===0?" zero":""}`}>{tq>0?`+${toWhp(tq)}`:"—"}</div></div>
+        <div className="vcstat"><div className="vcstat-label">+EST WTQ</div><div className={`vcstat-val${tq===0?" zero":""}`}>{tq>0?`+${toWhpGain(tq)}`:"—"}</div></div>
       </div>
-      {hp > 0 && (
+      {/* R16 / S4: a variant the catalog doesn't list for this model adds
+          nothing to it, and says so rather than showing a bare "—". */}
+      {!hasHp && (
+        <p className="vc-notlisted">
+          Not listed for the {MODELS.find(m => m.id === modelId)?.label || "this model"} · adds 0 hp
+        </p>
+      )}
+      {hp > 0 && gain?.none && (
         <div className="t-est-row">
           <div className="t-est-box">
-            <div className="t-est-label">1/4 Mile Est.</div>
-            <div className="t-est-val">−{(currentModel.et * hp / (currentModel.hp + hp)).toFixed(2)}s</div>
+            <div className="t-est-label">Est. time gain</div>
+            <div className="t-est-val">No sourced stock time yet</div>
+          </div>
+        </div>
+      )}
+      {hp > 0 && gain && !gain.none && (
+        // Both deltas are p50 differences from lib/timeModel.js, the same
+        // model the Garage shows, so fitting the part moves the Garage by what
+        // the card promised. 0.1 s, never hundredths: these are estimates.
+        <div className="t-est-row">
+          <div className="t-est-box">
+            <div className="t-est-label">1/4 Mile · {gain.swap ? "est. swap" : "est. gain"}</div>
+            <div className={`t-est-val${gain.swap ? " t-est-swap" : ""}`}>{gain.et == null ? "—"
+              : gain.swap ? swapText(gain.et, gain.fittedName) : gainText(gain.et)}</div>
           </div>
           <div className="t-est-divider"/>
           <div className="t-est-box">
-            <div className="t-est-label">60–130 Est.</div>
-            <div className="t-est-val">−{(currentModel.t60130 * hp / (currentModel.hp + hp)).toFixed(2)}s</div>
+            <div className="t-est-label">60–130 · {gain.swap ? "est. swap" : "est. gain"}</div>
+            <div className={`t-est-val${gain.swap ? " t-est-swap" : ""}`}>{gain.swap ? swapText(gain.t60130, gain.fittedName) : gainText(gain.t60130)}</div>
           </div>
         </div>
       )}
@@ -4141,7 +3088,7 @@ function VariantCard({
 }
 
 function PartSheet({
-  slot, rec, selVarId, otherVarId, buildMode, modelId, currentModel,
+  slot, rec, selVarId, otherVarId, buildMode, modelId, likelyGainFor,
   likedParts, likeCounts, likesLive, adminPicks, onToggleLike, onChoose,
   onInstallFromWishlist, onTrackBuy, onClose, missing, conflicts, missingRecs,
   fuelInert, extras,
@@ -4230,7 +3177,7 @@ function PartSheet({
                 ? (REC_BIG_SINGLE_TURBOS.has(v.id) ? "Big single"
                   : REC_HYBRID_TURBOS.has(v.id) ? "Big turbo" : null)
                 : null}
-              buildMode={buildMode} modelId={modelId} currentModel={currentModel}
+              buildMode={buildMode} modelId={modelId} likelyGainFor={likelyGainFor}
               liked={!!likedParts[v.id]} likeCount={likeCounts[v.id] || 0} likesLive={likesLive}
               onToggleLike={onToggleLike} onChoose={onChoose} onTrackBuy={onTrackBuy}
             />
@@ -4354,12 +3301,15 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
     return next;
   })();
   const modelHp = (MODELS.find(m => m.id === model) || MODELS[0]).hp;
-  const hasTune = Object.keys(prospective).some(k => TUNING_SLOTS.has(k));
-  const base    = (NON_RS_4OT.has(model) && hasTune) ? NORMALIZED_4OT_BASE : modelHp;
+  const base    = usesBlockBase(prospective, model) ? NORMALIZED_4OT_BASE : modelHp;
   // Fuel blend is the one thing the build estimate does not model, so it comes
   // from the doc's table rather than being invented per part.
-  const hp      = base + calcTotals(prospective, model).hp + (fuelInert ? 0 : fu.hp);
-  const delta   = hp - modelHp;
+  // Floored at stock: no part list makes a car slower than the factory did
+  // (an S8 with only a custom-tune slot would otherwise drop from 520 to 450).
+  const hp      = Math.max(modelHp, base + calcTotals(prospective, model).hp + (fuelInert ? 0 : fu.hp));
+  // The headline gain is the shown total minus the shown stock, so the two
+  // numbers on screen always subtract to the third.
+  const shownGain = toWhp(hp) - toWhp(modelHp);
 
   const on = v => (v ? " on" : "");
   // update() already re-arms the CTA and reports the draft upward.
@@ -4371,7 +3321,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
         <div className="setup-hero-lbl">Estimated WHP</div>
         <div className="setup-hero-row">
           <span className="setup-hero-hp">{toWhp(hp).toLocaleString()}</span>
-          <span className="setup-hero-delta">+{toWhp(delta)} whp vs stock</span>
+          <span className="setup-hero-delta">+{shownGain} whp vs stock</span>
         </div>
         <div className="setup-bar">
           <div className="setup-track">
@@ -4553,13 +3503,13 @@ function ActivationScreen({ model, baseHp, nextRec, recs, profileName, onStart, 
           <span className="act-hero-hp">{toWhp(baseHp)}</span>
           <span className="act-hero-unit">whp · factory</span>
           {readyHp > 0 && (
-            <span className="act-hero-ready">+{toWhp(readyHp)} whp ready today</span>
+            <span className="act-hero-ready">+{toWhpGain(readyHp)} whp ready today</span>
           )}
         </div>
 
       <ProgressionBar
         hp={toWhp(baseHp)} wishlistHp={toWhp(unlocked)} ceiling={whpCeiling(CEILINGS.daily)}
-        wishLabel={`+${toWhp(readyHp)}`} wishGain
+        wishLabel={`+${toWhpGain(readyHp)}`} wishGain
         ceilingLabel="DAILY SAFE"
         ariaLabel={`Stock ${toWhp(baseHp)} whp. One part takes this to ${toWhp(unlocked)} whp.`}
       />
@@ -4610,7 +3560,7 @@ function ActivationScreen({ model, baseHp, nextRec, recs, profileName, onStart, 
             <span className="act-what">
               {s.label} <span className="act-when">· {s.when}</span>
             </span>
-            {s.gain > 0 && <span className="act-gain">+{toWhp(s.gain)} whp</span>}
+            {s.gain > 0 && <span className="act-gain">+{toWhpGain(s.gain)} whp</span>}
           </li>
         ))}
       </ol>
@@ -4728,7 +3678,7 @@ function PlannerScreen({
       {rows.length === 0 && !showNext ? (
         <div style={{ color: "var(--text-3)", fontSize: 12, padding: "8px 0 12px" }}>
           Nothing in the build yet. Add parts and this map will show which of them
-          survive to {goalHp.toLocaleString()} hp.
+          survive to {toWhp(goalHp).toLocaleString()} whp.
         </div>
       ) : (
         <ul className="bmap bmap-plan">
@@ -4798,7 +3748,7 @@ function getInitials(name) {
 // Bottom-sheet preview of a build's public profile page.
 // Opened by the owner (Profile → "Preview public page →") or community browsers
 // (Board → Builds → tap a card).
-function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose }) {
+function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [] }) {
   const [pubTab, setPubTab] = useState("build");
   const dialogRef = useDialog(onClose);
   const uid = useId();
@@ -4816,7 +3766,8 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose })
     })
     .filter(Boolean);
   const modCount = installedSlots.length;
-  const best60130 = runs.filter(r => r.type === "60-130" && r.time != null).sort((a,b) => a.time - b.time)[0];
+  // BUG-033: an unchecked 60-130 never becomes the page's best run.
+  const best60130 = bestCountableRun(runs, { modelId: profile.car, installedMap, board });
   const bestTime  = best60130 ? `${best60130.time}s` : (bestRun60130 ? `${bestRun60130.time}s` : "—");
   const fuelGuess = (runs.find(r => r.fuel) || {}).fuel || "—";
   const slug = `theproof.build/${handle}/${model.label.toLowerCase().replace(/\s+/g, "-")}`;
@@ -5343,17 +4294,20 @@ export default function TheProof() {
           const installed = b.installed_map || {};
           const modCount = Object.keys(installed).filter(k => installed[k]).length;
           const userRuns = (runsByUser[p.user_id] || []).sort((a, b) => (b.date || "").localeCompare(a.date || ""));
-          const best60 = userRuns.filter(r => r.type === "60-130" && r.time != null).sort((a, b) => a.time - b.time)[0];
-          const bestTrapRun = userRuns.filter(r => r.trap != null).sort((a, b) => b.trap - a.trap)[0];
           // #4d leads each card with an hp figure. Computed with the same
           // estimator the Garage uses, so a build never shows one number here
           // and another on its own page.
           const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
-          const hasTune = Object.keys(installed).some(k => TUNING_SLOTS.has(k));
-          const carBase = (NON_RS_4OT.has(p.car) && hasTune) ? NORMALIZED_4OT_BASE : car.hp;
+          // BUG-033: only a 60-130 something can check counts as their best.
+          const best60 = bestCountableRun(userRuns, { modelId: car.id, installedMap: installed, board: LEADERBOARD });
+          // A trap counts as a best only on a 60-130 run something checked.
+          const bestTrapRun = userRuns
+            .filter(r => r.trap != null && !isUncheckedRun(r, { modelId: car.id, installedMap: installed, board: LEADERBOARD }))
+            .sort((a, b) => b.trap - a.trap)[0];
+          const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_4OT_BASE : car.hp;
           return {
             ...p, installed_map: installed, modCount, runs: userRuns,
-            estHp: modCount ? carBase + calcTotals(installed, p.car).hp : car.hp,
+            estHp: modCount ? Math.max(car.hp, carBase + calcTotals(installed, p.car).hp) : car.hp,
             bestT60130: best60?.time ?? null,
             bestTrap: bestTrapRun?.trap ?? null,
           };
@@ -5379,13 +4333,15 @@ export default function TheProof() {
         if (build?.installed_map) setInstalledMap(build.installed_map);
         if (build?.wishlist_map)  setWishlistMap(build.wishlist_map);
 
-        // Community leaderboard (falls back to hardcoded LEADERBOARD if empty)
+        // Community leaderboard (falls back to hardcoded LEADERBOARD if empty).
+        // `board` is the sheet tab the row came from (P0-06). A table that
+        // predates the column reads it as null rather than dropping it.
         const { data: lb } = await sb.from("leaderboard").select("*").order("rank");
         if (lb?.length) setLiveLeaderboard(lb.map(r => ({
           rank:r.rank, driver:r.driver, car:r.car, tuner:r.tuner,
           t60130:r.t60130, et:r.et, mph:r.mph, turbo:r.turbo, fuel:r.fuel,
           trans:r.trans, manifolds:r.manifolds, supFuel:r.sup_fuel,
-          ic:r.ic, dp:r.dp, da:r.da
+          ic:r.ic, dp:r.dp, da:r.da, board:r.board ?? null,
         })));
       } catch(e) { console.warn("Supabase load error:", e); }
     }
@@ -5430,18 +4386,48 @@ export default function TheProof() {
 
   // Normalize base HP for non-RS 4.0T when aftermarket tuning mods are present
   // (S6/S7/A8/S8 are the same block — stock differences are OEM turbo/tune only)
-  const hasTuningInst = Object.keys(installedMap).some(k => TUNING_SLOTS.has(k));
-  const hasTuningAny  = hasTuningInst || Object.keys(wishlistMap).some(k => TUNING_SLOTS.has(k));
-  const baseHp        = (NON_RS_4OT.has(modelId) && hasTuningInst) ? NORMALIZED_4OT_BASE : currentModel.hp;
-  const baseHpCombined= (NON_RS_4OT.has(modelId) && hasTuningAny)  ? NORMALIZED_4OT_BASE : currentModel.hp;
+  // Only a tune or turbo with a stated gain moves the base (R6a, usesBlockBase).
+  const baseHp        = usesBlockBase(installedMap, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
+  const baseHpCombined= usesBlockBase({ ...installedMap, ...wishlistMap }, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
 
-  const speeds  = calcSpeeds(currentModel, installedTotals.hp, baseHp);
-  const totalHp = baseHp + installedTotals.hp;
+  // Floored at the model's own stock (spec §1): normalising an S8 to the 450
+  // block baseline must never show it slower than it left the factory.
+  const totalHp = Math.max(currentModel.hp, baseHp + installedTotals.hp);
+  // Headline gain = shown total − shown stock, not toWhp(sum of parts): for a
+  // normalised S8 those differ, and the Garage showed "+70" on a car whose
+  // total had moved by 10.
+  const shownGainWhp = toWhp(totalHp) - toWhp(currentModel.hp);
   // Where the build lands once the wishlist is fitted, and the safe ceiling that
   // the turbo it is running (or planning) actually allows. Both feed the single
   // ProgressionBar used on Garage, Parts, Activation and the Planner.
-  const projectedHp  = baseHpCombined + installedTotals.hp + wishlistTotals.hp;
+  const projectedHp  = Math.max(currentModel.hp, baseHpCombined + installedTotals.hp + wishlistTotals.hp);
   const buildCeiling = ceilingForBuild({ ...installedMap, ...wishlistMap });
+
+  // ── LIKELY TIMES (P1-10) ────────────────────────────────────────────────
+  // One projection, from lib/timeModel.js, read by the Garage, Profile, the
+  // part card, the live region AND the plausibility check. The offset is the
+  // same trapOffset() the board and the held check use, computed once here,
+  // so a projected (time, trap) pair can never be held by the band that
+  // judges the board.
+  const myBandOffset = trapOffset(liveLeaderboard, timeForTrap).offset;
+  const likely = likelyTimes({ modelId, crankTotal: totalHp, offset: myBandOffset, board: liveLeaderboard });
+  const likelyRange = rangeText(likely);
+  // What one part takes off this build (lib/timeModel.js partGain: the build
+  // with that slot empty vs with this part; never negative, ruling R4).
+  const cardBaseMap = buildMode === "installed" ? installedMap : { ...installedMap, ...wishlistMap };
+  // When the slot already holds ANOTHER variant, the card says what the swap
+  // does instead (swapGain, ruling R10), labelled against the fitted part.
+  const likelyGainFor = (slotId, variantId) => {
+    const args = { modelId, map: cardBaseMap, slotId, variantId, offset: myBandOffset, board: liveLeaderboard };
+    const swap = swapGain(args);
+    if (swap) {
+      const v = getVariantById(slotId, swap.fitted);
+      // "XRC5764S — formerly XR6564S (Big Frame)" → "XRC5764S"
+      const name = v ? v.label.split(" — ")[0].split(" (")[0] : "current part";
+      return { ...swap, swap: true, fittedName: name };
+    }
+    return partGain(args);
+  };
 
   // ── SINGLE SOURCE OF TRUTH FOR "NEXT STEP" ──────────────────────────────
   // Computed once here and handed to BOTH the recommendation card and the build
@@ -5459,6 +4445,9 @@ export default function TheProof() {
   });
   const nextRec = recs[0] || null;
 
+  // BUG-033: the same car, build and board the held check uses.
+  const myCheckCtx = { modelId, installedMap, board: liveLeaderboard, offset: myBandOffset };
+  const myProof = run => runProof(run, { unchecked: isUncheckedRun(run, myCheckCtx) });
   // Leaderboard placement is gated on evidence: only datalog/slip-backed runs
   // can place, and the number of runs that could NOT place is counted so the
   // consequence can be stated rather than the runs quietly disappearing.
@@ -5466,22 +4455,21 @@ export default function TheProof() {
     // "Rank my proven runs" off means the row is withheld from the board; the
     // runs themselves are untouched and still show on Times.
     const sixty = rankMyRuns ? runs.filter(r => r.type === "60-130" && r.time != null) : [];
-    const proven = sixty.filter(r => runProof(r).proven)
+    const proven = sixty.filter(r => myProof(r).proven)
       .sort((a, b) => parseFloat(a.time) - parseFloat(b.time))[0] || null;
-    return { proven, claimCount: sixty.filter(r => !runProof(r).proven).length };
+    return { proven, claimCount: sixty.filter(r => !myProof(r).proven).length };
   })();
   // ── PLAUSIBILITY, THIS BUILD (09) ───────────────────────────────────────
   // A logged run is judged against its own trap speed where it has one, and
   // against this build's estimated output where it does not — the same 9.59s
   // figure the Garage already shows for 465 hp. Outside the band it is HELD:
   // surfaced and explained, never silently ranked and never silently dropped.
-  const myBandOffset = trapOffset(liveLeaderboard, timeForTrap).offset;
   function judgeMyRun(run) {
     if (!run || run.time == null) return { checked: false, held: false };
     return judgeTime({
       t60130: run.time,
       mph: run.type === "60-130" ? (run.trap ?? null) : null,
-      modelTime: speeds.t60130,
+      modelTime: likely?.p50 ?? null,
       offset: myBandOffset,
       timeForTrap,
     });
@@ -5702,7 +4690,26 @@ export default function TheProof() {
       has_splits:  Object.keys(r.splits||{}).length > 0,
       has_video:   !!r.videoUrl,
       car_model:   currentModel.id,
+      // R9: the run is slower than the model allows for this build (not held).
+      slow_flag:   r.type === "60-130" && r.time != null ? !!judgeMyRun(r).slow : false,
     });
+    // P1-10 metric: how often a verified 60-130 lands inside the likely range.
+    // "Verified" is the app's own test today (evidence attached, not held).
+    // Target 40–60% in range; no PII, only the build's bucket.
+    if (r.type === "60-130" && r.time != null && likely && !likely.none
+        && myProof(r).proven && !judgeMyRun(r).held) {
+      const actual = Number(r.time);
+      track("projection_compared", {
+        model_id:   currentModel.id,
+        stage:      inferStage(installedMap),
+        whp_bucket: Math.floor(likely.whp / 50) * 50,
+        p50: +likely.p50.toFixed(2), p25: +likely.p25.toFixed(2), p75: +likely.p75.toFixed(2),
+        actual,
+        in_range:   inShownRange(likely, actual),   // R3: the displayed bounds; raw p25/p75 above
+        wide:       likely.wide,
+        slow_flag:  !!judgeMyRun(r).slow,
+      });
+    }
 
     // ── 3. SAVE TO DB IN BACKGROUND ──────────────────────────────────
     // Try time_val first; if schema uses "time" column it will error and we retry
@@ -5922,12 +4929,16 @@ Fields to extract:
     conflicts.forEach(c => allIssues.push({type:"conflict", msg:`${canonicalSlotName(slot)} conflicts with ${canonicalSlotName(getSlotById(c))||c}`}));
   });
 
-  const bestRun60130 = runs.filter(r=>r.type==="60-130" && r.time != null).sort((a,b)=>parseFloat(a.time)-parseFloat(b.time))[0];
+  // BUG-033: an unchecked 60-130 is a claim and never the Garage's best run.
+  const bestRun60130 = bestCountableRun(runs, myCheckCtx) || undefined;
   // The verdict on the number the Garage would otherwise headline. A run does
   // not have to be datalogged to be checked — a claim that the model cannot
   // account for is exactly the case #7a exists to surface.
   const bestRunVerdict = judgeMyRun(bestRun60130);
-  const bestRun14    = runs.filter(r=>r.et != null).sort((a,b)=>parseFloat(a.et)-parseFloat(b.et))[0];
+  // Quarter-mile runs are never checked (judgeTime is 60-130 only), so they are
+  // claims (Darrell, 2026-11-30): the tile shows the LATEST one, labelled a
+  // claim, never a "best".
+  const claimRun14   = latestQuarterMileClaim(runs);
 
   // ── SHARED RUN LIST (used in both Garage and Times tabs) ──────────
   const SPLIT_KEYS_G   = ["60_70","60_80","60_90","60_100","60_110","60_120","60_130"];
@@ -5972,7 +4983,7 @@ Fields to extract:
   const runCardsJSX = filteredRuns.map(run => {
     const isOpen   = selectedRunId===run.id;
     const hasSplits = run.splits && Object.keys(run.splits).length>0;
-    const proof     = runProof(run);
+    const proof     = myProof(run);
     return (
       <div key={run.id} id={`run-${run.id}`}
         className={`run-card${isOpen?" selected":""}${proof.proven?"":" run-claim"}`}>
@@ -6039,7 +5050,7 @@ Fields to extract:
           <div className="run-detail" id={`run-detail-${run.id}`}>
             {/* #4c: "TRAP CHART IN DETAIL VIEW" — it is no longer a top-level
                 toggle on Times, it lives here, against the run you opened. */}
-            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} />
+            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} claim={!proof.proven} />
             <div className="run-detail-grid">
               {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{surfaceLabel(run.surface)}</span></div>}
               {run.fuel    && <div className="rdg-item"><span className="rdg-label">Fuel</span><span className="rdg-val">{run.fuel}</span></div>}
@@ -6115,8 +5126,8 @@ Fields to extract:
             <div className="gh-stat-lbl">Est. WHP</div>
             <div className="gh-stat-row">
               <span className="gh-stat-val">{toWhp(totalHp)}</span>
-              {installedTotals.hp > 0 && (
-                <span className="gh-stat-sfx gh-gain">+{toWhp(installedTotals.hp)}</span>
+              {shownGainWhp > 0 && (
+                <span className="gh-stat-sfx gh-gain">+{shownGainWhp}</span>
               )}
             </div>
           </div>
@@ -6124,27 +5135,73 @@ Fields to extract:
               run does not become the headline number and displace the model —
               it stays visible in the run card below, with the reason. And a
               CLAIM is never labelled proven: ✓ means a datalog exists. */}
+          {/* A measured run is one number at 2 dp. An estimate is a P25–P75
+              range at 0.1 s with "est" (P1-10): a lone two-decimal estimate
+              read like a timeslip. */}
           <div className="gh-stat">
             <div className="gh-stat-lbl">60–130</div>
-            <div className="gh-stat-row">
-              <span className="gh-stat-val">
-                {bestRun60130 && !bestRunVerdict.held ? bestRun60130.time : speeds.t60130}
-              </span>
-              {!bestRun60130 || bestRunVerdict.held
-                ? <span className="gh-stat-sfx">est</span>
-                : runProof(bestRun60130).proven
-                  ? <span className="gh-stat-sfx gh-gain"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
-                  : <span className="gh-stat-sfx">claim</span>}
-            </div>
+            {bestRun60130 && !bestRunVerdict.held ? (
+              <>
+                <div className="gh-stat-row">
+                  <span className="gh-stat-val">{bestRun60130.time}</span>
+                  {myProof(bestRun60130).proven
+                    ? <span className="gh-stat-sfx gh-gain"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
+                    : <span className="gh-stat-sfx">claim</span>}
+                </div>
+                {likelyRange && <div className="gh-stat-sub">est {likelyRange.text}</div>}
+              </>
+            ) : likelyRange ? (
+              // BUG-031 / R11: the range never breaks at the dash, and "est"
+              // sits under it, so the value gets the tile's whole width at 375px.
+              <>
+                <div className="gh-stat-row">
+                  <span className={`gh-stat-val gh-stat-est${likelyRange.text.length > 8 ? " gh-stat-est-xlong"
+                    : likelyRange.text.length > 7 ? " gh-stat-est-long" : ""}`} aria-hidden="true">{likelyRange.text}</span>
+                  <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
+                </div>
+                <div className="gh-stat-sub" aria-hidden="true">est</div>
+              </>
+            ) : likely?.none ? (
+              <>
+                <div className="gh-stat-row"><span className="gh-stat-val gh-stat-est">—</span></div>
+                <div className="gh-stat-sub">No sourced stock time yet</div>
+              </>
+            ) : (
+              <div className="gh-stat-row"><span className="gh-stat-val gh-stat-est">—</span></div>
+            )}
           </div>
           <div className="gh-stat">
             <div className="gh-stat-lbl">1/4 mile</div>
-            <div className="gh-stat-row">
-              <span className="gh-stat-val">{bestRun14 ? bestRun14.et : "—"}</span>
-              {bestRun14?.trap ? <span className="gh-stat-sfx">@{bestRun14.trap}</span> : null}
-            </div>
+            {claimRun14 ? (
+              <>
+                <div className="gh-stat-row">
+                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">{claimRun14.et}</span>
+                  <span className="sr-only">Quarter mile {claimRun14.et} seconds{claimRun14.trap ? ` at ${claimRun14.trap} miles per hour` : ""}, your latest claim.</span>
+                </div>
+                <div className="gh-stat-sub" aria-hidden="true">▲ claim{claimRun14.trap ? ` · @${claimRun14.trap}` : ""}</div>
+              </>
+            ) : likely?.et != null ? (
+              <>
+                <div className="gh-stat-row">
+                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">≈{likely.et.toFixed(1)}</span>
+                  <span className="gh-stat-sfx" aria-hidden="true">est</span>
+                  <span className="sr-only">Estimated quarter mile about {likely.et.toFixed(1)} seconds at about {Math.round(likely.trap)} miles per hour.</span>
+                </div>
+                <div className="gh-stat-sub" aria-hidden="true">≈{Math.round(likely.trap)} mph</div>
+              </>
+            ) : (
+              <div className="gh-stat-row"><span className="gh-stat-val">—</span></div>
+            )}
           </div>
         </div>
+        {(() => {
+          const notes = [
+            likely?.wide && !(bestRun60130 && !bestRunVerdict.held) && "Few real runs at this power yet",
+            !claimRun14 && likely?.none && "No sourced stock time yet for this model",
+            !claimRun14 && likely && !likely.none && likely.et == null && "1/4 mile: not enough real runs at this power",
+          ].filter(Boolean);
+          return notes.length ? <div className="gh-est-note">{notes.join(" · ")}</div> : null;
+        })()}
 
         <ProgressionBar hp={toWhp(totalHp)} wishlistHp={toWhp(projectedHp)} ceiling={whpCeiling(buildCeiling)} />
         <HealthChips installedMap={installedMap} />
@@ -6200,7 +5257,7 @@ Fields to extract:
               <>
                 <div className="grun-flag">
                   <span className="grun-flag-lbl"><span aria-hidden="true">▲</span> CHECK</span>
-                  <span className="grun-flag-why">{heldReason(bestRunVerdict, { hp: toWhp(totalHp) })}</span>
+                  <span className="grun-flag-why">{heldReason(bestRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}</span>
                 </div>
                 <button type="button" className="grun-cta" onClick={()=>{
                   setActiveTab("times"); setTimesView("runs");
@@ -6208,6 +5265,10 @@ Fields to extract:
                   track("attach_datalog_prompt", { from: "garage" });
                 }}>Attach datalog to verify</button>
               </>
+            )}
+            {/* R9: slower than the model is a note, never held styling. */}
+            {bestRunVerdict.slow && (
+              <p className="grun-note">Slower than we'd expect for {toWhp(totalHp)} whp. Check the run type and your parts.</p>
             )}
           </div>
         </>
@@ -6324,20 +5385,21 @@ Fields to extract:
       const verdict = judgeTime({
         t60130: t,
         mph: runForm.trap ? parseFloat(runForm.trap) : null,
-        modelTime: speeds.t60130, offset: myBandOffset, timeForTrap,
+        modelTime: likely?.p50 ?? null, offset: myBandOffset, timeForTrap,
       });
-      if (verdict.held) {
-        return { tone: "warn", label: "▲ WILL BE HELD",
-          text: `${heldReason(verdict, { hp: toWhp(totalHp) })}. Saved either way, but it will not rank until it checks out.` };
-      }
+      // Held, or unchecked (BUG-036: a claim that won't be placed, never the rank line).
+      const c = presaveVerdictConsequence(verdict,
+        `${heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange })}. Saved either way, but it will not rank until it checks out.`);
+      if (c) return c;
     }
     if (!proven) {
       return { tone: "warn", label: "▲ WON'T RANK",
         text: "No datalog attached — this saves as a claim and stays off the board." };
     }
     if (!isRoll) {
-      return { tone: "ok", label: "WILL SAVE",
-        text: `Datalog attached. ${runForm.type} runs are logged but the board ranks 60–130.` };
+      // Darrell, 2026-11-30: only 60-130 is checked, so any other type is a claim.
+      return { tone: "warn", label: "▲ SAVES AS A CLAIM",
+        text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
     }
     // Which board: the class the build's own turbo puts it in, read the same
     // way every leaderboard row is classified.
@@ -6397,7 +5459,7 @@ Fields to extract:
           </div>
         </div>
         <div className="tm-hero-right">
-          <ProofBadge run={bestRun60130}
+          <ProofBadge run={bestRun60130} unchecked={isUncheckedRun(bestRun60130, myCheckCtx)}
             onOpen={id=>{ setActiveTab("times"); setSelectedRunId(id); }} />
           {fieldPercentile != null && (
             <div className="tm-hero-pct">faster than {fieldPercentile}% of field</div>
@@ -6670,7 +5732,7 @@ Fields to extract:
         return s ? { name: canonicalSlotName(s), brand: getVariantById(sid, vid)?.brand || "" } : null;
       })
       .filter(Boolean);
-    const best = runs.filter(r => r.type === "60-130" && r.time != null).sort((a, b) => a.time - b.time)[0];
+    const best = bestCountableRun(runs, myCheckCtx);   // BUG-033: never an unchecked claim
     const fuel = (runs.find(r => r.fuel) || {}).fuel || "—";
     const initials = getInitials(profile.name);
     // Rank is a real placement or nothing — never a placeholder number.
@@ -6702,8 +5764,15 @@ Fields to extract:
             <span className="pfx-stat-lbl">WHP</span>
           </span>
           <span className="pfx-stat">
-            <span className="pfx-stat-val pfx-measure">{best ? best.time : speeds.t60130}</span>
-            <span className="pfx-stat-lbl">60–130</span>
+            {best || !likelyRange ? (
+              <span className="pfx-stat-val pfx-measure">{best ? best.time : "—"}</span>
+            ) : (
+              <>
+                <span className="pfx-stat-val pfx-measure pfx-est" aria-hidden="true">{likelyRange.text}</span>
+                <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
+              </>
+            )}
+            <span className="pfx-stat-lbl">{best ? "60–130" : "60–130 est"}</span>
           </span>
           <span className="pfx-stat">
             <span className={`pfx-stat-val${myRank ? "" : " pfx-none"}`}>{myRank ? `#${myRank}` : "—"}</span>
@@ -7211,7 +6280,7 @@ Fields to extract:
             <span className="lb-time lb-time-held">{myBoardRuns.proven.time}</span>
             <span className="lb-review">REVIEW</span>
           </span>
-          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp) })}. Opens the run.</span>
+          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}. Opens the run.</span>
         </button>
       )}
 
@@ -7377,7 +6446,7 @@ Fields to extract:
   // the displayed figure and the ordering can never disagree.
   function whpGain(slot) {
     const g = slotGain(slot);
-    return g === null ? null : toWhp(g);
+    return g === null ? null : toWhpGain(g);
   }
   // Enablers are a dependency lookup over the catalog's own `requires` edges,
   // not a hand-maintained list (10 §"Enablers score zero and must not sink").
@@ -7395,7 +6464,7 @@ Fields to extract:
     if (enabler) {
       const verb = enabler.kind === "gates" ? "gates" : "supports";
       const target = getSlotById(enabler.targetId);
-      return `${variantId || slot.id} · ${verb} ${shortSlotName(target)} +${toWhp(enabler.targetGain)}`;
+      return `${variantId || slot.id} · ${verb} ${shortSlotName(target)} +${toWhpGain(enabler.targetGain)}`;
     }
     const pct = runPct != null ? `${runPct}% run this` : null;
     if (missing.length) {
@@ -7460,7 +6529,7 @@ Fields to extract:
     const tuneSlot = getSlotById(idx === STAGE_1 ? "ecu_s1" : "ecu_s2");
     const g = tuneSlot ? slotGain(tuneSlot) : null;
     const n = idx + 1;
-    return g ? `Stage ${n} · +${toWhp(g)} whp` : `Stage ${n}`;
+    return g ? `Stage ${n} · +${toWhpGain(g)} whp` : `Stage ${n}`;
   }
 
   const stageGroups = groupByStage({
@@ -7570,7 +6639,8 @@ Fields to extract:
           than letting the number change silently for screen-reader users. */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {`Estimated ${toWhp(totalHp)} wheel horsepower. `}
-        {`Estimated 60 to 130 in ${speeds.t60130} seconds.`}
+        {likelyRange ? `Estimated 60 to 130 between ${likelyRange.lo} and ${likelyRange.hi} seconds.`
+          : likely?.none ? "No sourced stock time yet." : ""}
       </div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{likeAnnounce}</div>
 
@@ -7601,7 +6671,7 @@ Fields to extract:
             otherVarId={buildMode==="installed" ? wishlistMap[slot.id] : installedMap[slot.id]}
             buildMode={buildMode}
             modelId={activeModelId}
-            currentModel={currentModel}
+            likelyGainFor={likelyGainFor}
             likedParts={likedParts}
             likeCounts={likeCounts}
             likesLive={likesLive}
@@ -7620,7 +6690,7 @@ Fields to extract:
               !Object.keys(selectedMap).some(k => TUNING_SLOTS.has(k))}
             extras={slot.id === "ecu_custom" ? (
               <>
-                <TuneComparison runs={runs} />
+                <TuneComparison runs={runs.filter(r => !isUncheckedRun(r, myCheckCtx))} />
                 <CustomFeatures value={customFeatures} onChange={setCustomFeatures} />
               </>
             ) : null}
@@ -7635,6 +6705,7 @@ Fields to extract:
           installedMap={installedMap}
           bestRun60130={bestRun60130}
           runs={runs}
+          board={liveLeaderboard}
           onClose={()=>setShowPublicPage(false)}
         />
       )}
@@ -7646,6 +6717,7 @@ Fields to extract:
           installedMap={viewedBuild.installed_map || {}}
           bestRun60130={viewedBuild.bestT60130 != null ? { time: viewedBuild.bestT60130 } : null}
           runs={viewedBuild.runs || []}
+          board={liveLeaderboard}
           onClose={()=>setViewedBuild(null)}
         />
       )}
