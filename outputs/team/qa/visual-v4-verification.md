@@ -339,3 +339,85 @@ New shots:
 - `52-bug051-garage-build-map-raw-ids-375`
 - `53-rmr1-catback-full-milltek-loads-under-catback-375`
 - `54-rmr1-catback-taken-duplicate-dropped-375`
+
+
+---
+
+# BUG-051 / BUG-052 MERGE GATE: `fix/garage-map-sublines` @ `5b3a5f3` (2026-11-30, Sofia)
+
+Branch cut from `main` @ `e92b358` (#3, #4, #6). Worktree `fix-051-052`, clean at `5b3a5f3`, 3 commits. Tests **121/121**, build OK, lint 6 (baseline).
+
+## Verdict: **FAIL, narrowly.** One P2 at 320px (BUG-053). Everything else passes.
+- **BUG-051: PASS.** No catalog id anywhere on the Garage or Planner build map, in every state I could reach.
+- **BUG-052: PASS on Parts. FAIL on the build maps at 320.** Parts: 0 of 32 sub-lines clipped at 375 and 320. Garage: 1 of 18 clipped at 320 (the "·" after "AWE Touring Edition"). Planner: "ARM Motorsports Catless Race DP" is cut to "…Catless R" with no ellipsis. Both are BUG-053: the no-break segments can't wrap, and the clip is now silent.
+- **Also found (P3, not blocking on their own):**
+  - BUG-054: Planner lines split at the hyphen in "end-state".
+  - BUG-055: Planner rows drop the reason for a long full name; "Milltek res" reads like a typo.
+- **Fix suggestion for a quick re-gate:**
+  - `overflow-wrap:anywhere` on `.bmap-sub` / `.sp-sub` (or a short-name fallback when the full name alone exceeds the column), and
+  - U+2011 for "-" in `breakAfterDots`.
+
+  I can re-test in about 10 minutes on the new SHA.
+
+## Method
+- Pinned exports of `5b3a5f3` and `e92b358` served through the demo stubs (`QA_SNAP`). One server per data set, on ports 5190–5195:
+  - the demo build
+  - R-MR1 case A (`seedMR1a`) and case B (`seedMR1b`)
+  - `seedStale.js` (new): the demo build plus `cai: "qa_retired_intake"`, a variant no longer in the catalog
+  - the 17-row seed
+- Headless Chrome at 375 and 320 (DPR 2, mobile). Per sub-line I measured:
+  - visual lines, per character
+  - clipping (`scrollWidth > clientWidth`)
+  - whether each line except the last ends in "·"
+  - id tokens
+  - row height
+  - tag-chip position: beside the name or below it, and overlap with the sub-line
+- Independent Node walk of `buildMapSubLine`: 2,013 lines.
+- Page-text walk (`sofia-s-pt.json`, 13 views) plus a Planner capture, `5b3a5f3` vs `e92b358`.
+
+## BUG-051 (Garage + Planner build maps): PASS
+| State | Example on screen (375) | Result |
+|---|---|---|
+| Installed | "AWE AirGate Intake · installed", "APR · installed", "IE · installed", "NGK 0.024\" · installed" | 18/18 named, 0 ids. Shot 55 |
+| Next, with caution chip | "Walbro · clears fuel sys ▲" | Named. Shot 56 |
+| Not fitted | "DS1 · 43% of builds", "Turbosmart TS1 · 49% of builds", "TGK 60mm · 29% of builds", "APR DSG Tune · 16% of builds" | Named |
+| Part no longer in catalog | `cai: "qa_retired_intake"` → "Installed" (Garage and Parts) | Pass. Shot 57 |
+| R-MR1 saved builds | A: "Milltek Resonated · installed". B: "AWE Touring Edition · installed", duplicate dropped | Pass. Shot 58 |
+| Planner keeps/orph | "IE · survives end-state", "Motul X-cess · survives end-state", "COBB · survives end-state" | 13/13 named, 0 ids. Shot 59. The "buy once, at the goal" line doesn't render in the demo state (nor on `e92b358`), so it's verified in the walk only: 0 ids |
+| Walk | every slot × variant (+ none, + retired) × inst / next / next+clears / open ×3 / plan ×3 tails | 2,013 lines: **0 ids, 0 over 34** |
+
+## BUG-052 (sub-lines wrap, never clip)
+| Check | 375 | 320 |
+|---|---|---|
+| Parts, Installed + Wishlist, all groups expanded (none collapsed in this state) | 0 / 32 clipped, all 1 line | 0 / 32 clipped; 7 wrap, all only after "·" |
+| Tag chip | beside the name on all 28 tagged rows, no overlap | beside, or below the name (Wastegate "TURBO MUST", Cat-back "SOUND MOD"), never over the sub-line. Shots 60, 61 |
+| Parts row height ≥ 44 | 48–53px | 48–81px |
+| Garage map clipped | 0 / 18 | **1 / 18** ("AWE Touring Edition ·" 132px in 126px; the "·" is hidden) → **BUG-053**. Shot 62 |
+| Planner map clipped | 0 / 13 | **1 / 13** ("ARM Motorsports Catless Race DP" 195px in 157px → "…Catless R") → **BUG-053**. Shot 63 |
+| Wraps only after "·" | Parts and Garage yes; Planner 1 row splits "end-" / "state" | Planner 4 rows split at the hyphen → **BUG-054** |
+| Horizontal scroll / page height | none / 812 everywhere (BUG-048 sweep 28 states at 812) | none / 812 |
+
+## Page text vs `e92b358`
+- **Changed:** the Garage map, 18 lines (all ids → names; the full list is in my `sofia-ptcmp51.txt`). The Planner map, 13 lines (ids → names). The brief named only the Planner "next-up" line, but the keeps/orph rows are the same fix and expected under BUG-051.
+- **Reorder only:** Parts installed, Parts wishlist, and both cat-back sheets. The tag now reads between the name and the sub-line; no text changed.
+- **Identical:** Times (runs, trap, board, expanded, OEM, Big), Builds, Profile (About "Platform: 4.0T (C7, D4) · S6 · S7 · RS6 · RS7 · A8 · S8"), Setup.
+
+## Regression: PASS
+- **Board:** SHEET / SHEET · UNCHECKED / ▲ HELD, 0 green, NOT RANKED group, header lines.
+- **Filters:** ranks 05/06/07 + "3 OF 7 RANKED RUNS · …" (seed17), 06 + "1 OF 6 …" (demo).
+- **Result line:** breaks only after "·" at 320.
+- **Profile:** #8 / #7.
+- **R-MR1:** both cases, including "about the same as your Resonated".
+- **BUG-038/045/047:** hero 8.92 / "No verified run yet", Trap tab, "—".
+- axe 0 (23 runs at 375, 9 at 320). 0 console errors.
+
+New shots:
+- `55-bug051-garage-map-named-375`
+- `56-bug051-garage-next-clears-chip-375`
+- `57-bug051-retired-part-reads-installed-375`
+- `58-bug051-milltek-resonated-installed-375`
+- `59-bug051-planner-map-375`
+- `60-bug052-parts-tags-beside-name-375`
+- `61-bug052-parts-wrap-after-dot-tag-below-320`
+- `62-bug053-garage-cutback-dot-clipped-320`
+- `63-bug053-planner-name-clipped-and-end-state-split-320`

@@ -58,8 +58,11 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-048 | P2 | Layout 375px | The Builds held chip `sr-only` escapes the scroll container: the document grows to 2768px, and the bottom nav can scroll up mid-screen (Garage has the same pre-existing pattern, 1508px) | **Fixed** @ `9f02ab7` (verified 2026-11-30; Garage and planner fixed too) |
 | BUG-049 | P3 | Layout 375px | Builds leaderboard cards with `SHEET · UNCHECKED`: the wider chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge | **Fixed** @ `6ccb7fb` (as a side effect: unchecked cards lost "#N"; verified 2026-11-30) |
 | BUG-050 | P3 | Evidence labels (visual v4) | Builds "From the leaderboard": unchecked and held cards keep the time in white `--text-hi`, while the board greys the same times (`--text-2` unchecked, `--text-3` held) | Open (`6ccb7fb`) |
-| BUG-051 | P2 | Copy / launch polish | Garage build map prints raw variant ids under every row ("awe_cai · installed", "ds1_srm · 43% of builds", "walbro_flex · E85 Injector Kit · …"): the P1-19 defect on the first screen, which P1-19's ACs (Parts rows only) don't cover | Open (pre-existing on `d35411e`; unchanged at `5464a7f` / `63f0d9b`) |
-| BUG-052 | P2 | Layout 375px | Parts sub-lines fit the 34-char budget but still clip at 375 when the row has a tag chip: 10 of 32 rows end in "…", losing the gain or the prerequisite ("TGK 60mm · supports tur…", "44% run this · needs HPF…"); 23 of 32 at 320 | Open (budget pre-existing; found on `2c16ce4`, still at `5464a7f`) |
+| BUG-051 | P2 | Copy / launch polish | Garage build map prints raw variant ids under every row ("awe_cai · installed", "ds1_srm · 43% of builds", "walbro_flex · E85 Injector Kit · …"): the P1-19 defect on the first screen, which P1-19's ACs (Parts rows only) don't cover | **Fixed on `fix/garage-map-sublines` @ `5b3a5f3`** (verified 2026-11-30: no catalog id in any Garage or Planner state). Not merged: the branch fails the gate on BUG-053 |
+| BUG-052 | P2 | Layout 375px | Parts sub-lines fit the 34-char budget but still clip at 375 when the row has a tag chip: 10 of 32 rows end in "…", losing the gain or the prerequisite ("TGK 60mm · supports tur…", "44% run this · needs HPF…"); 23 of 32 at 320 | **Parts fixed @ `5b3a5f3`** (0 of 32 clipped at 375 and 320). The build maps' residual is BUG-053 |
+| BUG-053 | P2 | Layout 320px | `5b3a5f3`: a sub-line segment wider than the build-map column is now cut off silently (no ellipsis). Garage: the "·" after "AWE Touring Edition" (6px). Planner: "ARM Motorsports Catless R" (38px: "ace DP" lost) | Open (blocks `fix/garage-map-sublines`) |
+| BUG-054 | P3 | Layout 375/320px | `5b3a5f3`: Planner sub-lines still wrap at a hyphen: "survives end-" / "state" (1 row at 375, 4 at 320). `breakAfterDots` only protects spaces; "X-cess", "Slip-On" can split the same way | Open (same fix as BUG-053) |
+| BUG-055 | P3 | Copy | `5b3a5f3` Planner map: when name + reason > 34 chars, the reason is dropped for the full name ("ARM Motorsports Catless Race DP", "034 Motorsport", "Turbosmart TS1 Hybrid": 3 of 13 demo rows). A shorter name would keep the reason. The R-MR1 build reads "Milltek res · survives end-state" (catalog `short` "Milltek res" reads like a typo) | Open (Theo/Jun) |
 
 ---
 
@@ -365,3 +368,57 @@ Shot `49-bug052-sub-lines-clipped-by-tag-chips-375`.
 - **P1-20: PASS** (both data sets, 375/320/280/1280). Filters show whole-board ranks with gaps: OEM turbo 05/06/07 (seed17), 06 (demo); Big single 01–03 + "N MORE RANKED". The result line reads "3 OF 7 RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD" (`aria-live="polite"`) and is empty, zero-height, on Full weight. Held/unchecked status is the same under every filter. YOU row = whole-board place = Profile (#8 seed17, #7 demo). Line breaks (measured per character): one line at 375 for N < 10; for N ≥ 10, at 320 and at 280 the only break is after "·"; "1 OF 1 RANKED RUN" at N = 1. No overflow anywhere.
 - **P1-19: PASS on Theo's ACs.** My own walk (8,056 lines on launch, 8,003 on platform; every slot × variant × default/inert/needs 1–6/installed/enabler × 4 gains × 3 targets) found 0 lines over 34, 0 id tokens, 0 "NOS", 0 same-name pairs within a slot (nameless enabler/needs lines excluded, as ruled). Needs ≥ 3 caps as "needs stage 2 + 3 more". Samples: NGK 0.028"/0.026"/0.024"/HR9 0.022", Brisk ER10S/ER12S, R/E -6AN/-8AN/-10AN, Motul X-cess/X-clean/X-power, "DS1 · gates turbo +243", "TGK 60mm · supports turbo +243", Garrett G40-1150/G45-1500, X-power buy link `amazon.com/s?k=Motul+8100+X-power+10W-60`. Open alongside, non-blocking: BUG-051 and BUG-052.
 - **R-MR1: PASS.** A build saved `{catback_full:"milltek_res"}` (no catback) loads with Cat-back exhaust = "Milltek Resonated · installed", the full-system slot not installed, and the catback sheet compares against "your Resonated". `{catback:"awe_cb", catback_full:"milltek_res"}` loads as AWE Touring Edition with the duplicate dropped, no blank part, est. WHP the same as the plain demo (569). Shots 53, 54.
+
+### BUG-053 · P2 · Build-map sub-lines are silently clipped at 320 (`fix/garage-map-sublines` @ `5b3a5f3`)
+**Steps (repro, 320×812, demo seed):**
+- Garage → build map → Cat-back exhaust.
+- Garage → Your goal (Planner) → High-flow downpipes.
+
+**Actual:**
+- `breakAfterDots` turns every space inside a segment into a no-break space, and `.bmap-sub` is `overflow:hidden; white-space:normal` with no ellipsis. So a segment wider than the text column can't wrap, and its end is cut off with no sign that anything is missing.
+- **Garage:** "AWE Touring Edition ·" is 132px in a 126px column, so the "·" is lost. 1 of 18 rows; the brief's AC is 0 of 18 at 375 and 320.
+- **Planner:** "ARM Motorsports Catless Race DP" is 195px in 157px and reads "ARM Motorsports Catless R". Shots `62-bug053-…-320`, `63-bug053-…-320`.
+- **Parts:** unaffected (0 of 32 clipped at 320). 375 is clean everywhere.
+
+**Expected:** no sub-line loses text at 320.
+
+**Fix (small):**
+- add `overflow-wrap:anywhere` to `.bmap-sub` (and `.sp-sub`) so an over-long segment breaks inside rather than vanishing; or
+- have `buildMapSubLine` fall back to the short or brand name when the full name alone exceeds the column; or
+- size the budget for the Planner's narrower column (a KEEPS/ORPH marker plus price).
+
+**Why P2 / blocking:** before this branch these lines ellipsized, so a reader could see text was missing. Now the cut is silent, at the width the brief asked to pass.
+
+### BUG-054 · P3 · Build-map sub-lines wrap at hyphens
+In the Planner, "survives end-state" breaks as "end-" / "state": 1 row at 375 (Michelin PS4S), 4 rows at 320 (AWE, COBB, Autotech, ET Spec). Shot 63. A hyphen is a line-break opportunity, and `breakAfterDots` only protects spaces. My walk over `buildMapSubLine` found 24 distinct segments with a hyphen and a space that can split the same way ("Motul X-cess", "Garrett G40-1150 Single", "Russell / Earls -6AN Fuel Lines"). **Fix:** have `breakAfterDots` also map "-" to U+2011 (non-breaking hyphen).
+
+### BUG-055 · P3 · Planner sub-lines drop the reason before the name
+`buildMapSubLine(kind:"plan")` keeps "{name} · {reason}", else "{name}", else "{reason}". When the full name plus the reason is over 34 chars, it shows only the longest name, even where a shorter one would fit with the reason.
+- **On the demo:** "ARM Motorsports Catless Race DP", "034 Motorsport" and "Turbosmart TS1 Hybrid" lose "survives end-state". The KEEPS/ORPH marker still carries the verdict, so it's polish.
+- **In my walk (151 variants):**
+  - "buy once, at the goal" is dropped for 34 variants, "replaced at the goal" for 28, "survives end-state" for 18.
+  - The Planner's "buy once, at the goal" next-up line never renders in the demo state (not on `e92b358` either), so I could only verify it in code. The walk found no catalog id in it.
+- **Copy:** the R-MR1 build reads "Milltek res · survives end-state". The catalog `short` for `milltek_res` is "Milltek res", which looks like a typo next to "Milltek Resonated".
+
+## Merge-gate pass: `fix/garage-map-sublines` @ `5b3a5f3` (2026-11-30, Sofia)
+- **Verdict: FAIL** (one P2 layout defect at 320, BUG-053). Everything else passes.
+- **BUG-051: PASS.** No catalog id on the Garage or Planner map in any state I could reach. 18/18 Garage lines and 13/13 Planner lines are named in every case:
+  - the demo build
+  - R-MR1 case A: "Milltek Resonated · installed"
+  - R-MR1 case B: "AWE Touring Edition · installed"
+  - a retired variant: "Installed"
+  - next with caution chip: "Walbro · clears fuel sys ▲"
+  - not fitted: "DS1 · 43% of builds", "Turbosmart TS1 · 49% of builds"
+  - Planner keeps: "IE · survives end-state"
+
+  My walk over `buildMapSubLine` (2,013 lines, every slot × variant × inst/next/clears/open/plan, plus a retired id) found 0 ids and 0 lines over 34.
+- **BUG-052: PASS on Parts** (0 of 32 clipped at 375 and 320, installed and wishlist). Wraps happen only after "·" (7 rows at 320). Tag chips sit beside the name, or drop below it (Wastegate, Cat-back exhaust at 320) without overlapping the sub-line. Rows are 48–81px tall, there's no horizontal scroll, and page height = viewport. **Garage/Planner fail at 320** → BUG-053 (and BUG-054 on wrapping).
+- **Page text vs `e92b358`:** only the Garage map (18 lines), the Planner map (13 lines, broader than the brief's "next-up line"; same fix, all expected) and the Parts chip/sub-line order (reorder only, no text change). The board, Times, Builds, Profile and Setup are identical.
+- **Regression:** PASS.
+  - Board labels and NOT RANKED unchanged.
+  - Filter ranks 05/06/07 (seed17) and 06 (demo).
+  - The result line still breaks only after "·".
+  - About line "Platform: 4.0T (C7, D4) · …".
+  - R-MR1 both cases.
+  - BUG-038/045/047/048 (28 states at 812).
+  - axe 0, 0 console errors. Tests 121/121, build OK, lint 6 (baseline).
