@@ -87,6 +87,15 @@ function pointwise(model, whp, times, cal) {
 // as power rises. Away from a switch point it IS the spec's range; near one
 // it is up to ~2.4% wider on one side, never narrower. The `wide` flag and
 // its copy use the spec's hard count at this whp, unchanged.
+// Ruling R2 bounds this, and the tests hold it to them: never narrower than
+// the pointwise range; at most 2.5% wider, on one side only, and only within
+// 3% whp of a switch point; monotonic in the displayed (rounded) values too.
+
+/** The spec's pointwise range at this whp, before the hull. For the R2 tests. */
+export function specRangeAtWhp({ model, whp, board = [], calibration = CALIBRATION }) {
+  return pointwise(model, whp, boardTimes(board), calibration);
+}
+
 function hull(model, whp, times, cal) {
   const here = pointwise(model, whp, times, cal);
   if (!here) return null;

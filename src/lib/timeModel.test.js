@@ -9,7 +9,7 @@ import { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } from "./units.js";
 import { SLOTS, buildCrankTotal } from "./catalog.js";
 import { trapOffset, judgeTime } from "./integrity.js";
 import {
-  likelyTimes, likelyTimesAtWhp, p50AtWhp, rangeText, resolveCalibration,
+  likelyTimes, likelyTimesAtWhp, p50AtWhp, specRangeAtWhp, rangeText, resolveCalibration,
   FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
 } from "./timeModel.js";
 
@@ -80,6 +80,42 @@ test("monotonic: p25, p50, p75 never increase as whp rises (300 to 1,300, 1 hp s
       }
       assert.ok(t.p25 <= t.p50 && t.p50 <= t.p75);
       prev = t;
+    }
+  }
+});
+
+test("R2: the hull is never narrower, at most 2.5% wider on one side, only within 3% of a switch", () => {
+  for (const m of MODELS) {
+    const spec = GRID.map(whp => specRangeAtWhp({ model: m, whp, board: LEADERBOARD }));
+    // A switch point is a whp where the pointwise wide flag differs from whp − 1.
+    const switches = [];
+    spec.forEach((s, i) => { if (i && s.wide !== spec[i - 1].wide) switches.push(GRID[i]); });
+    GRID.forEach((whp, i) => {
+      const s = spec[i];
+      const t = likelyTimesAtWhp({ model: m, whp, offset: OFFSET, board: LEADERBOARD });
+      assert.ok(t.p25 <= s.lo && t.p75 >= s.hi, `${m.id} narrower @${whp}`);
+      const wideLo = s.lo / t.p25 - 1, wideHi = t.p75 / s.hi - 1;
+      assert.ok(wideLo <= 0.025 && wideHi <= 0.025, `${m.id} >2.5% @${whp}`);
+      assert.ok(!(wideLo > 1e-12 && wideHi > 1e-12), `${m.id} both sides @${whp}`);
+      if (wideLo > 1e-12 || wideHi > 1e-12) {
+        assert.ok(switches.some(w => Math.abs(w - whp) <= 0.03 * whp), `${m.id} widened away from a switch @${whp}`);
+      }
+      assert.equal(t.wide, s.wide, `${m.id} wide flag is the hard count @${whp}`);
+    });
+  }
+});
+
+test("R2e: the displayed, rounded range never moves the wrong way as whp rises", () => {
+  for (const m of MODELS) {
+    let prev = null;
+    for (const whp of GRID) {
+      const r = rangeText(likelyTimesAtWhp({ model: m, whp, offset: OFFSET, board: LEADERBOARD }));
+      const lo = Number(r.lo), hi = Number(r.hi);
+      if (prev) {
+        assert.ok(lo <= prev.lo, `${m.id} shown low @${whp}`);
+        assert.ok(hi <= prev.hi, `${m.id} shown high @${whp}`);
+      }
+      prev = { lo, hi };
     }
   }
 });
@@ -174,7 +210,7 @@ test("parts order by gain is unchanged (only rounding ties allowed)", () => {
   }
 });
 
-test("integrity: a projected time is never held by the board's own checks", () => {
+test("integrity (R2d): the hull endpoints and p50 are never held by the board's own checks", () => {
   for (const id of FOUR_LITRE) {
     const m = MODELS.find(x => x.id === id);
     for (const whp of GRID) {
