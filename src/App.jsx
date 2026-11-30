@@ -1076,6 +1076,7 @@ button.hdr-slug{cursor:pointer}
 .rfy-note{margin-top:7px;font-size:10px;line-height:1.45;color:var(--yellow);opacity:.9}
 .vc-why{font-size:13px;line-height:1.45;color:var(--text-2);text-wrap:pretty;margin:7px 0 0}
 .vc-stats{display:flex;gap:4px;margin-bottom:7px}
+.vc-notlisted{margin:0 0 7px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-2)}
 .vcstat{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:4px;padding:4px 3px;text-align:center}
 .vcstat-label{font-family:var(--font-mono);font-size:10px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase}
 .vcstat-val{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--measure);line-height:1.2}
@@ -3021,6 +3022,13 @@ function VariantCard({
             mismatch in a different column. */}
         <div className="vcstat"><div className="vcstat-label">+EST WTQ</div><div className={`vcstat-val${tq===0?" zero":""}`}>{tq>0?`+${toWhpGain(tq)}`:"—"}</div></div>
       </div>
+      {/* R16 / S4: a variant the catalog doesn't list for this model adds
+          nothing to it, and says so rather than showing a bare "—". */}
+      {!hasHp && (
+        <p className="vc-notlisted">
+          Not listed for the {MODELS.find(m => m.id === modelId)?.label || "this model"} · adds 0 hp
+        </p>
+      )}
       {hp > 0 && gain?.none && (
         <div className="t-est-row">
           <div className="t-est-box">
