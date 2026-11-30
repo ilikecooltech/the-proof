@@ -25,6 +25,13 @@
 // verified times (09-data-integrity) and never reads this column. It is stored
 // in agreement with the times so the two can never be seen to disagree; rows
 // with no 60–130 time carry rank:null rather than a placeholder number.
+// Where the sheet rows come from (D4-A: attribute the sheet on the board).
+// View-only public Google Sheet; checked 2026-11-29 (bizdev/outreach).
+export const SHEET_SOURCE = {
+  name: "Audi 4.0T Drag Racing Leaderboard",
+  url: "https://docs.google.com/spreadsheets/d/1TDiEgneJfZaGbl3e6lSyOnUFGZA8ljMi",
+};
+
 export const LEADERBOARD = [
   // ── Fastest Overall 4.0T ──────────────────────────────────────────────────
   { rank:1,  driver:"Level Performance",  car:"C7.5 RS6",   tuner:"Level Performance",    t60130:4.03, et:"9.168",mph:156.60, turbo:"G30-990a",  fuel:"VP Race",   trans:"ZF8HP90",  manifolds:"Billet",  supFuel:"Port/Meth", ic:"W2A",       dp:"Catless", da:"-90ft",   board:"overall" },

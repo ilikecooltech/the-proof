@@ -3,22 +3,25 @@ import { createClient } from "@supabase/supabase-js";
 import posthog from "posthog-js";
 import { pickTunePair } from "./tuneCompare.js";
 import StagedParts from "./components/StagedParts.jsx";
+import { Glyph, GlyphText } from "./components/Glyph.jsx";
 import {
   STAGE_INDEX_BY_BUILD_STAGE, SORT_KEYS,
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
-  enablerMap, groupByStage, shortSlotName,
+  enablerMap, groupByStage,
 } from "./lib/stages.js";
-import { trapOffset, judgeTime, rankBoard, heldReason } from "./lib/integrity.js";
+import { trapOffset, judgeTime, rankBoard, filterBoard, rankedView, heldReason } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
-import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap } from "./lib/boardData.js";
+import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap, SHEET_SOURCE } from "./lib/boardData.js";
+import { SheetChip } from "./components/SheetChip.jsx";
 import {
   TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
   getSlotById, getVariantById, calcTotals, usesBlockBase,
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
-import { isUncheckedRun, bestCountableRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+import { partsSubLine } from "./lib/partsRow.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -789,7 +792,7 @@ function ProgressionBar({
   hp, wishlistHp = 0, ceiling = CEILINGS.daily, goalHp = null,
   // The readout carries its unit: every number on this bar is wheel hp.
   nowLabel = "WHP", wishLabel = "PLANNED", ariaLabel,
-  // #4b hatches in --verify and labels the delta, not the absolute: the bar is
+  // #4b labels the delta, not the absolute (the hatch is --model, v4 §9.4): the bar is
   // showing what ONE part unlocks, which is a gain, not a plan.
   wishGain = false, ceilingLabel = null, hideTopEnd = false,
 }) {
@@ -864,36 +867,50 @@ const CSS = `
   --nav:           #0D0D12;  /* tab bar, sheet background */
   --line:          #22222E;  /* hairline dividers, resting borders */
   --line-strong:   #2C2C3C;  /* card borders that need to read */
-  --line-dashed:   #34344A;  /* empty-slot borders, secondary buttons */
+  --line-dashed:   #34344A;  /* empty-slot borders (decorative) */
+  /* v4 C7: the only border a control may use. 3.27:1 on --bg, 3.13:1 on
+     --surface, 3.03:1 on --surface-raised (WCAG 1.4.11). Also the dashed
+     border on claim chips and claim cards. */
+  --line-control:  #60607E;
   --track:         #3A3A54;  /* progress bar unfilled track */
 
   /* ── text ── */
   --text:          #DEDEEA;  /* body (see --text-hi for pure-white headings) */
   --text-hi:       #FFFFFF;  /* primary values, headings */
+  --readout:       #FFFFFF;  /* v4: EVERY measured number (times, mph, ET, prices, counts) */
   --text-body:     #DEDEEA;
   --text-2:        #B4B4CC;  /* secondary / inactive labels */
   --text-3:        #9494B0;  /* micro-labels, meta — CONTRAST FLOOR, never dimmer */
   --fill-neutral:  #C8C8DC;  /* progress fill, neutral markers */
 
-  /* ── semantic (see 02-color-rules.md) ──
-     --action  ONLY things you can act on: buttons, active tab, selected chips, [→]
-     --measure hero metrics + caution state          --verify proven / safe / installed / price
-     --relevant matched to your car or build         --danger  orphaned spend only            */
+  /* ── semantic: colour as evidence (ux/visual-direction-v4.md §3) ──
+     One colour, one job. Anything without evidence gets no colour at all.
+     --readout  white: every measured number
+     --verify   green: the ✓ verified chip and the ✓ suffix. NOTHING else.
+     --caution  yellow: ▲ flags only (held runs, pre-save warnings)
+     --model    blue: computed for your car (est. whp, ranges, gains, planned, YOU row)
+     --action   orange: things you can press, or the selected one
+     --danger   red: errors and orphaned spend only. Never a held run.
+     Claims are uncoloured: --text-2 with a dashed --line-control border.
+     Border style carries meaning too: solid = checked, dashed = nothing to
+     check it with, dotted = we computed it. */
   --action:        #FF6A16;
-  --measure:       #FFD000;
   --verify:        #00E887;
-  --relevant:      #5CC8FF;
+  --caution:       #FFD000;
+  --model:         #5CC8FF;
   --danger:        #FF3B5C;
+  --focus:         #FFFFFF;  /* :focus-visible ring, 19.8:1 on --bg */
 
-  /* on-color foregrounds — near-black on orange is 5.4:1; white would be 2.6:1 */
+  /* on-color foregrounds — near-black on orange is 6.90:1; white would be 2.6:1 */
   --on-action:     #0A0A0C;
 
-  /* tinted fills + borders (rgba over --bg) */
+  /* tinted fills + borders (rgba over the surface they sit on) */
   --action-bg:     rgba(255,106,22,.12);
-  --measure-bg:    rgba(255,208,0,.05);   --measure-bd: rgba(255,208,0,.30);
-  --verify-bg:     rgba(0,232,135,.08);   --verify-bd:  rgba(0,232,135,.35);
-  --relevant-bg:   rgba(92,200,255,.07);  --relevant-bd:rgba(92,200,255,.35);
+  --verify-bg:     rgba(0,232,135,.10);   --verify-bd:  rgba(0,232,135,.40);
+  --caution-bg:    rgba(255,208,0,.08);   --caution-bd: rgba(255,208,0,.45);
+  --model-bg:      rgba(92,200,255,.08);  --model-bd:   rgba(92,200,255,.45);
   --danger-bg:     rgba(255,59,92,.05);   --danger-bd:  rgba(255,59,92,.30);
+
 
   /* ── type ── */
   --font-ui:   'Titillium Web', system-ui, sans-serif;
@@ -917,10 +934,22 @@ const CSS = `
   --on-accent: var(--on-action);
   --dim:       var(--text-3);
   --muted:     var(--text-2);
-  --green:     var(--verify);
   --red:       var(--danger);
-  --yellow:    var(--measure);
-  --blue:      var(--relevant);
+
+  /* Dark-only (v4 §4): native pickers, selects and scrollbars render dark even
+     when the OS is light. */
+  color-scheme: dark;
+}
+/* v4 §4: more contrast on request — the floor text steps up to --text-2 and
+   hairlines become control-weight. */
+@media (prefers-contrast: more){
+  :root{--text-3:#B4B4CC;--line:var(--line-control)}
+  .proof-chip,.cmt-proven{border-width:1.5px}
+}
+/* Forced colours: chips keep a border in CanvasText; the SVG glyphs are
+   currentColor, so the word and the glyph carry the meaning. */
+@media (forced-colors: active){
+  .proof-chip,.cmt-proven{border:1px solid CanvasText}
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overscroll-behavior:none}
@@ -956,7 +985,6 @@ body{background:var(--bg);color:var(--text-body);font-family:var(--font-ui);-web
 button.hdr-slug{cursor:pointer}
 .hdr-slug-upper{text-transform:uppercase;letter-spacing:.08em}
 .hdr-slug-lg{font-size:11px}
-.hdr-slug-verify{color:var(--verify)}
 /* The chip keeps its 2px/7px box; the 10/11 that makes the button 40px tall
    is applied as margin so the visible chip is unchanged. */
 .hdr-slug-chip{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
@@ -965,7 +993,7 @@ button.hdr-slug{cursor:pointer}
 
 .model-strip{display:flex;gap:6px;overflow-x:auto;padding:0 0 4px;-webkit-overflow-scrolling:touch;scrollbar-width:none}
 .model-strip::-webkit-scrollbar{display:none}
-.mbtn{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:0 13px;border:1px solid var(--line-dashed);background:transparent;color:var(--text-3);border-radius:var(--r-pill);cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0}
+.mbtn{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:0 13px;border:1px solid var(--line-control);background:transparent;color:var(--text-3);border-radius:var(--r-pill);cursor:pointer;transition:all .15s;white-space:nowrap;flex-shrink:0}
 .mbtn.active{background:var(--action-bg);border-color:var(--action);color:var(--action);font-weight:600}
 
 /* ── BODY ── */
@@ -974,9 +1002,9 @@ button.hdr-slug{cursor:pointer}
 /* ── CAT STRIP (mobile) ── */
 .cat-strip{display:flex;gap:6px;overflow-x:auto;padding:10px 14px;border-bottom:1px solid var(--border);-webkit-overflow-scrolling:touch;scrollbar-width:none;background:var(--surface);flex-shrink:0}
 .cat-strip::-webkit-scrollbar{display:none}
-.cbtn{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:0 14px;border:1px solid var(--line-dashed);background:transparent;color:var(--text-3);border-radius:var(--r-pill);cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .15s;position:relative}
+.cbtn{font-family:var(--font-mono);font-size:10.5px;letter-spacing:.06em;text-transform:uppercase;padding:0 14px;border:1px solid var(--line-control);background:transparent;color:var(--text-3);border-radius:var(--r-pill);cursor:pointer;white-space:nowrap;flex-shrink:0;transition:all .15s;position:relative}
 .cbtn.active{background:var(--action-bg);border-color:var(--action);color:var(--action);font-weight:600}
-.cbtn-dot{position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--green);border:1.5px solid var(--bg)}
+.cbtn-dot{position:absolute;top:2px;right:2px;width:7px;height:7px;border-radius:50%;background:var(--text-hi);border:1.5px solid var(--bg)}
 
 /* ── PARTS AREA ── */
 .parts-area{flex:1;overflow-y:auto;padding:13px 18px 0;-webkit-overflow-scrolling:touch}
@@ -984,8 +1012,8 @@ button.hdr-slug{cursor:pointer}
 
 /* ── SLOT CARD ── */
 .slot-card{background:var(--surface);border:1px solid var(--line);border-radius:7px;overflow:hidden;transition:border-color .18s}
-.slot-card.sel{border-color:var(--verify-bd)}
-.slot-card.warn{border-color:rgba(255,208,0,.5)}
+.slot-card.sel{border-color:var(--line-control)}
+.slot-card.warn{border-color:var(--caution-bd)}
 .slot-card.conflict{border-color:rgba(255,59,92,.5)}
 .slot-hdr{display:flex;align-items:center;gap:11px;padding:11px 13px;cursor:pointer;user-select:none;-webkit-user-select:none;min-height:60px;width:100%;box-sizing:border-box;text-align:left;background:transparent;border:0;font-family:inherit;color:inherit}
 .slot-hdr:active{background:rgba(255,255,255,.03)}
@@ -996,9 +1024,9 @@ button.hdr-slug{cursor:pointer}
 /* ── SLOT ROW (#5b) ──
    Bracket marker in mono, not a filled orb; every row ends in a price. */
 .slot-mark{font-family:var(--font-mono);font-size:11.5px;font-weight:400;flex:none;color:var(--text-3)}
-.slot-mark-inst{color:var(--verify)}
-.slot-mark-wish{color:var(--relevant)}
-.slot-mark-warn{color:var(--measure)}
+.slot-mark-inst{color:var(--text-hi)}
+.slot-mark-wish{color:var(--model)}
+.slot-mark-warn{color:var(--caution)}
 .slot-mark-conflict{color:var(--danger)}
 .slot-price{font-family:var(--font-mono);font-size:11.5px;color:var(--text-3);flex:none;white-space:nowrap}
 
@@ -1017,54 +1045,54 @@ button.hdr-slug{cursor:pointer}
 .sheet-body::-webkit-scrollbar-thumb{background:var(--line-dashed);border-radius:2px}
 .sheet-title{font-family:var(--font-ui);font-weight:700;font-size:19px;color:var(--text-hi);margin:0;
   text-transform:none;letter-spacing:normal}
-.sheet-x{width:44px;height:44px;flex:none;border:1px solid var(--line-dashed);border-radius:22px;
+.sheet-x{width:44px;height:44px;flex:none;border:1px solid var(--line-control);border-radius:22px;
   background:transparent;color:var(--text-2);font-family:var(--font-mono);font-size:15px;cursor:pointer}
 .sheet-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;
   -webkit-overflow-scrolling:touch;display:flex;flex-direction:column;gap:8px}
 /* The cards must not be squeezed by the scroll container either. */
 .sheet-body>*{flex:none}
-.sheet-more{width:100%;min-height:46px;border:1px solid var(--line-dashed);border-radius:var(--r-row);
+.sheet-more{width:100%;min-height:46px;border:1px solid var(--line-control);border-radius:var(--r-row);
   background:transparent;color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;
   letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .sheet-more:hover{border-color:var(--text-2);color:var(--text-hi)}
 
 .slot-install{display:block;width:calc(100% - 28px);min-height:44px;margin:0 14px 12px;
-  border:1px solid var(--verify-bd);border-radius:var(--r-row);background:var(--verify-bg);
-  color:var(--verify);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
+  border:1px solid var(--line-control);border-radius:var(--r-row);background:transparent;
+  color:var(--text-hi);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
   text-transform:uppercase;cursor:pointer}
 .slot-tag{font-family:var(--font-mono);font-size:10px;font-weight:700;letter-spacing:.08em;padding:2px 6px;border-radius:3px;white-space:nowrap;flex-shrink:0}
-.t-maint{background:rgba(100,160,255,.08);color:#88aaff;border:1px solid rgba(100,160,255,.2)}
-.t-pop{background:rgba(0,232,135,.1);color:var(--green);border:1px solid rgba(0,232,135,.2)}
+.t-maint{background:transparent;color:var(--text-2);border:1px solid var(--line-dashed)}
+.t-pop{background:transparent;color:var(--text-2);border:1px solid var(--line)}
 .t-best{background:rgba(200,200,220,.07);color:var(--text-2);border:1px solid var(--line-dashed)}
-.t-race{background:rgba(255,59,92,.1);color:var(--red);border:1px solid rgba(255,59,92,.2)}
-.t-snd{background:rgba(180,120,255,.1);color:#c080ff;border:1px solid rgba(180,120,255,.2)}
-.t-lb{background:rgba(68,153,255,.1);color:var(--blue);border:1px solid rgba(68,153,255,.2)}
-.t-uni{background:rgba(255,208,0,.1);color:var(--yellow);border:1px solid rgba(255,208,0,.2)}
+.t-race{background:transparent;color:var(--text-2);border:1px solid var(--line-dashed)}
+.t-snd{background:transparent;color:var(--text-2);border:1px solid var(--line-dashed)}
+.t-lb{background:transparent;color:var(--text-2);border:1px solid var(--line)}
+.t-uni{background:transparent;color:var(--text-2);border:1px solid var(--line)}
 .t-oth{background:rgba(100,100,160,.08);color:var(--muted);border:1px solid var(--border)}
 
 /* ── VARIANT PICKER ── */
 .v-alert{font-size:11px;padding:6px 8px;border-radius:5px;margin-bottom:8px;display:flex;gap:6px;align-items:flex-start;line-height:1.4}
-.v-alert.warn{background:rgba(255,208,0,.06);color:var(--yellow);border-left:2px solid var(--yellow)}
+.v-alert.warn{background:var(--caution-bg);color:var(--caution);border-left:2px solid var(--caution)}
 .v-alert.conflict{background:rgba(255,59,92,.06);color:var(--red);border-left:2px solid var(--red)}
-.v-alert.rec{background:rgba(0,232,135,.05);color:var(--green);border-left:2px solid rgba(0,232,135,.3)}
+.v-alert.rec{background:var(--surface-raised);color:var(--text);border-left:2px solid var(--line-strong)}
 .vcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px 13px;transition:border-color .15s,background .15s;position:relative;overflow:hidden}
 .vcard::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:transparent;transition:background .15s}
 .vcard.vactive{border-color:var(--action);background:var(--surface-raised)}
-.vcard.vactive::before{background:var(--verify)}
+.vcard.vactive::before{background:var(--action)}
 .vc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:2px}
 .vc-brand{font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--text-3);letter-spacing:.14em;text-transform:uppercase}
-.vc-price{font-family:var(--font-mono);font-size:15px;color:var(--verify);font-weight:600;font-variant-numeric:tabular-nums}
+.vc-price{font-family:var(--font-mono);font-size:15px;color:var(--readout);font-weight:600;font-variant-numeric:tabular-nums}
 .vc-name-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:3px}
 .vc-name{font-family:var(--font-ui);font-weight:600;font-size:16px;color:var(--text-hi)}
 /* Blue: a fact about relevance to your car, not an action. Held at the 10px
    floor rather than the mockup's 8.5px (06-accessibility.md). */
 .vc-rec-chip{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  text-transform:uppercase;color:var(--relevant);border:1px solid var(--relevant-bd);
-  border-radius:var(--r-chip);padding:2px 5px;flex:none;font-size:8.5px}
+  text-transform:uppercase;color:var(--text-2);border:1px solid var(--line);
+  border-radius:var(--r-chip);padding:2px 5px;flex:none}
 .vc-rec-curated{color:var(--text-2);border-color:var(--line-dashed)}
 .vc-actions{display:flex;align-items:center;gap:7px;margin-top:11px}
 .vc-rating{font-family:var(--font-mono);font-size:11px;color:var(--text-3);white-space:nowrap}
-.vc-like{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.04em;padding:0 13px;border:1px solid var(--line-dashed);border-radius:22px;background:transparent;color:var(--muted);cursor:pointer;transition:all .15s}
+.vc-like{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:11.5px;font-weight:600;letter-spacing:.04em;padding:0 13px;border:1px solid var(--line-control);border-radius:22px;background:transparent;color:var(--muted);cursor:pointer;transition:all .15s}
 .vc-like:hover{border-color:var(--muted);color:var(--text)}
 .vc-like.on{border-color:var(--action);background:rgba(255,106,22,.12);color:var(--action)}
 .vc-like-ic{font-size:11px;filter:grayscale(1);opacity:.7;transition:all .15s}
@@ -1072,30 +1100,30 @@ button.hdr-slug{cursor:pointer}
 .vc-like-n{margin-left:2px;padding-left:6px;border-left:1px solid currentColor;opacity:.85;font-size:10px;letter-spacing:.04em}
 
 /* ── RECOMMENDED FOR YOUR BUILD ── */
-.rfy{border:1px solid rgba(68,153,255,.3);background:linear-gradient(180deg,rgba(68,153,255,.09),rgba(68,153,255,.03));border-radius:8px;padding:10px;margin-bottom:8px}
+.rfy{border:1px solid var(--line-strong);background:var(--surface-raised);border-radius:8px;padding:10px;margin-bottom:8px}
 .rfy-hdr{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-.rfy-badge{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--blue);font-weight:700}
+.rfy-badge{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--text-2);font-weight:700}
 .rfy-ctx{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--dim)}
 .rfy-pick{font-family:var(--font-ui);font-weight:700;font-size:15px;text-transform:uppercase;letter-spacing:.04em;color:#fff;display:flex;align-items:baseline;gap:8px}
-.rfy-price{font-family:var(--font-mono);font-size:12px;color:var(--green);font-weight:700}
+.rfy-price{font-family:var(--font-mono);font-size:12px;color:var(--readout);font-weight:700}
 .rfy-why{font-size:11px;color:var(--text);line-height:1.5;font-weight:300;margin-top:3px}
-.rfy-alts{margin-top:8px;padding-top:7px;border-top:1px solid rgba(68,153,255,.18);display:flex;flex-direction:column;gap:5px}
+.rfy-alts{margin-top:8px;padding-top:7px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:5px}
 .rfy-alt{font-size:10px;line-height:1.45}
 .rfy-alt-name{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin-right:6px}
 .rfy-alt-why{color:var(--dim);font-weight:300}
-.rfy-note{margin-top:7px;font-size:10px;line-height:1.45;color:var(--yellow);opacity:.9}
+.rfy-note{margin-top:7px;font-size:10px;line-height:1.45;color:var(--text-2)}
 .vc-why{font-size:13px;line-height:1.45;color:var(--text-2);text-wrap:pretty;margin:7px 0 0}
 .vc-stats{display:flex;gap:4px;margin-bottom:7px}
 .vc-notlisted{margin:0 0 7px;font-family:var(--font-mono);font-size:10.5px;color:var(--text-2)}
 .vcstat{flex:1;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:4px;padding:4px 3px;text-align:center}
 .vcstat-label{font-family:var(--font-mono);font-size:10px;color:var(--dim);letter-spacing:.05em;text-transform:uppercase}
-.vcstat-val{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--measure);line-height:1.2}
+.vcstat-val{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--model);line-height:1.2}
 .vcstat-val.zero{color:var(--dim);font-size:12px}
 .vc-pc{display:flex;gap:8px;font-size:10px;line-height:1.45;margin-bottom:6px}
-.vc-pros{color:var(--green)}.vc-cons{color:var(--red)}
+.vc-pros{color:var(--text)}.vc-cons{color:var(--text)}
 .vc-diff{font-size:10px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
-.d-plug{color:var(--verify)}.d-diy{color:var(--measure)}.d-pro{color:var(--danger)}
-.vc-btn{flex:1;min-height:44px;height:44px;padding:0 10px;border:1px solid var(--line-dashed);background:transparent;color:var(--text-2);font-family:var(--font-ui);font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;border-radius:var(--r-row);cursor:pointer;transition:all .15s}
+.d-plug,.d-diy,.d-pro{color:var(--text-2)}
+.vc-btn{flex:1;min-height:44px;height:44px;padding:0 10px;border:1px solid var(--line-control);background:transparent;color:var(--text-2);font-family:var(--font-ui);font-weight:700;font-size:12.5px;letter-spacing:.08em;text-transform:uppercase;border-radius:var(--r-row);cursor:pointer;transition:all .15s}
 .vc-btn:active,.vc-btn:hover{border-color:var(--text-2);color:var(--text-hi)}
 .vc-btn.vsel{background:var(--action);border-color:var(--action);color:var(--on-action)}
 .vc-btn.vsel:active,.vc-btn.vsel:hover{filter:brightness(1.08)}
@@ -1107,7 +1135,9 @@ button.hdr-slug{cursor:pointer}
 .t-est-box{flex:1;padding:7px 9px;display:flex;flex-direction:column;gap:2px}
 .t-est-divider{width:1px;background:var(--border);flex-shrink:0}
 .t-est-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
-.t-est-val{font-family:var(--font-ui);font-weight:700;font-size:17px;color:var(--measure);letter-spacing:.02em;line-height:1}
+.t-est-val{font-family:var(--font-ui);font-weight:700;font-size:17px;color:var(--model);letter-spacing:.02em;line-height:1}
+/* "No sourced stock time yet" is a sentence, not an estimate. */
+.t-est-none{color:var(--text-2);font-size:13px;line-height:1.3;letter-spacing:0}
 /* R10: a swap card names the fitted part, so it wraps; smaller, same neutral colour. */
 .t-est-swap{font-size:13px;line-height:1.3;letter-spacing:0}
 
@@ -1121,7 +1151,7 @@ button.hdr-slug{cursor:pointer}
 .perf-footer{font-family:var(--font-mono);font-size:10px;color:var(--dim);letter-spacing:.05em}
 /* metric toggle */
 .perf-metric-toggle{display:flex;gap:4px;align-items:center}
-.pmtbtn{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;padding:4px 10px;border-radius:4px;border:1px solid var(--border);background:transparent;color:var(--dim);cursor:pointer;text-transform:uppercase;transition:all .15s}
+.pmtbtn{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;padding:4px 10px;border-radius:4px;border:1px solid var(--line-control);background:transparent;color:var(--dim);cursor:pointer;text-transform:uppercase;transition:all .15s}
 .pmtbtn.pma{background:var(--action-bg);border-color:var(--action);color:var(--action);font-weight:600}
 .pmtbtn:not(.pma):hover{border-color:var(--muted);color:var(--muted)}
 
@@ -1135,23 +1165,23 @@ button.hdr-slug{cursor:pointer}
 .g-track{height:3px;background:var(--border);border-radius:2px;overflow:hidden}
 .g-fill{height:100%;border-radius:2px;transition:width .4s cubic-bezier(.4,0,.2,1)}
 .ghp{background:var(--fill-neutral)}
-.gtq{background:linear-gradient(90deg,#0080ff,#00e4ff)}
-.gcost{background:linear-gradient(90deg,var(--green),#00aa66)}
+.gtq{background:var(--model)}
+.gcost{background:var(--fill-neutral)}
 .speed-row{display:flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-top:6px}
 .speed-box{flex:1;padding:12px 8px;display:flex;flex-direction:column;align-items:center;gap:2px}
 .spd-divider{width:1px;background:var(--border)}
 .spd-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.spd-val{font-family:var(--font-ui);font-weight:700;font-size:28px;line-height:1;color:var(--measure)}
-.spd-val.green{color:var(--green)}
+.spd-val{font-family:var(--font-ui);font-weight:700;font-size:28px;line-height:1;color:var(--model)}
+.spd-val.green{color:var(--model)}
 .spd-unit{font-size:13px;font-weight:400;color:var(--muted);margin-left:1px}
-.spd-delta{font-family:var(--font-mono);font-size:10px;color:var(--green);margin-top:1px}
+.spd-delta{font-family:var(--font-mono);font-size:10px;color:var(--model);margin-top:1px}
 .build-empty{text-align:center;padding:32px 16px;color:var(--dim);font-size:12px;line-height:1.6}
 .build-empty-icon{font-size:32px;margin-bottom:10px;opacity:.4}
 .bitem{display:flex;align-items:flex-start;gap:8px;padding:10px;border-radius:7px;margin-bottom:6px;border:1px solid transparent;background:rgba(255,255,255,.02)}
-.bwarn{border-color:rgba(255,208,0,.2);background:rgba(255,208,0,.03)}
+.bwarn{border-color:var(--caution-bd);background:var(--caution-bg)}
 .bconflict{border-color:rgba(255,59,92,.2);background:rgba(255,59,92,.03)}
 .borb{width:24px;height:24px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;flex-shrink:0;margin-top:1px}
-.bok{background:rgba(0,232,135,.1);color:var(--green)}.bwicon{background:rgba(255,208,0,.1);color:var(--yellow)}.bcicon{background:rgba(255,59,92,.1);color:var(--red)}
+.bok{background:transparent;color:var(--text-2)}.bwicon{background:var(--caution-bg);color:var(--caution)}.bcicon{background:rgba(255,59,92,.1);color:var(--red)}
 .bitem-name{font-family:var(--font-ui);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#fff;line-height:1.2}
 .bitem-brand{font-size:10px;color:var(--text-3);margin-top:1px;font-weight:500}
 .bitem-price{font-size:10px;color:var(--muted);margin-top:1px}
@@ -1160,18 +1190,18 @@ button.hdr-slug{cursor:pointer}
 .alerts{padding:10px;border-top:1px solid var(--border);flex-shrink:0}
 .alerts-title{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
 .alert-item{font-size:10px;padding:5px 7px;border-radius:4px;margin-bottom:4px;line-height:1.4;display:flex;gap:5px}
-.ai-warn{background:rgba(255,208,0,.05);color:var(--yellow);border-left:2px solid var(--yellow)}
+.ai-warn{background:var(--caution-bg);color:var(--caution);border-left:2px solid var(--caution)}
 .ai-conflict{background:rgba(255,59,92,.05);color:var(--red);border-left:2px solid var(--red)}
 
 /* ── LEADERBOARD ── */
 .lb-area{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px}
 .lb-time{text-align:right;flex-shrink:0}
-.lc-tuner{background:rgba(68,153,255,.1);color:var(--blue);border-color:rgba(68,153,255,.25)}
+.lc-tuner{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
 .lc-turbo{background:rgba(200,200,220,.07);color:var(--text-2);border-color:var(--line-dashed)}
-.lc-fuel{background:rgba(0,232,135,.08);color:var(--green);border-color:rgba(0,232,135,.2)}
-.lc-mani{background:rgba(180,120,255,.08);color:#c080ff;border-color:rgba(180,120,255,.2)}
-.lc-dp{background:rgba(255,59,92,.08);color:var(--red);border-color:rgba(255,59,92,.2)}
-.lc-port{background:rgba(255,208,0,.08);color:var(--yellow);border-color:rgba(255,208,0,.2)}
+.lc-fuel{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
+.lc-mani{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
+.lc-dp{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
+.lc-port{background:transparent;color:var(--text-2);border-color:var(--line-dashed)}
 .lb-da{font-family:var(--font-mono);font-size:10px;color:var(--dim);margin-top:6px}
 
 /* ── BOTTOM NAV ── */
@@ -1189,9 +1219,10 @@ button.hdr-slug{cursor:pointer}
 .bnav.active{color:var(--action);font-weight:600;box-shadow:inset 0 2px 0 var(--action)}
 
 /* Keyboard focus must be visible on every control, including the ones that
-   were <div>s until now. --measure clears 3:1 against all four surfaces, and
-   keeping the ring off --action leaves orange meaning "you can act on this". */
-:focus-visible{outline:2px solid var(--measure);outline-offset:2px}
+   were <div>s until now. v4 C6: white, 2px, 2px offset (19.8:1 on --bg). Not
+   yellow, which now means "flag", and not orange, which means "press". The
+   offset leaves a dark gap, so it reads on the orange primary too. */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .slot-hdr:focus-visible,.admin-var:focus-visible{outline-offset:-2px}
 ::-webkit-scrollbar{width:3px;height:3px}
 ::-webkit-scrollbar-track{background:transparent}
@@ -1217,8 +1248,8 @@ button.hdr-slug{cursor:pointer}
 .garage-hero::before{content:none}
 /* ── GARAGE IDENTITY + STAT TILES (04-screens.md #4a) ──
    Identity is a quiet mono kicker over the car name; the three tiles are
-   separate bordered cards, not one segmented strip, and every value is
-   --measure because all three are hero metrics. */
+   separate bordered cards, not one segmented strip. v4: a measured value is
+   --readout, an estimate --model (.gh-model), a claim --text-2 (.gh-claim). */
 .gh-id{font-family:var(--font-mono);font-size:10px;font-weight:400;line-height:normal;letter-spacing:.16em;
   text-transform:uppercase;color:var(--text-3)}
 .gh-car{font-family:var(--font-ui);font-weight:700;font-size:22px;letter-spacing:-.01em;
@@ -1233,7 +1264,11 @@ button.hdr-slug{cursor:pointer}
 .gh-stat-row{display:flex;align-items:baseline;gap:6px;margin-top:2px}
 .gh-stat-wide .gh-stat-row{gap:7px}
 .gh-stat-val{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;letter-spacing:normal;
-  color:var(--measure);font-variant-numeric:tabular-nums}
+  color:var(--readout);font-variant-numeric:tabular-nums}
+/* v4: an estimate is blue, a claim is uncoloured. Colour never upgrades a number. */
+.gh-stat-val.gh-model{color:var(--model)}
+.gh-stat-val.gh-claim{color:var(--text-2)}
+.gh-stat-sub .gh-model{color:var(--model)}
 .gh-stat-sfx{font-family:var(--font-mono);font-size:10px;line-height:normal;letter-spacing:normal;color:var(--text-3);white-space:nowrap}
 /* P1-10: an estimate is a range, set smaller so "10.9–11.3" fits an 83px tile at 375px. */
 /* ~77px of content per tile at 375px. Measured at 0.55em per digit:
@@ -1245,14 +1280,15 @@ button.hdr-slug{cursor:pointer}
 .gh-est-note{font-family:var(--font-mono);font-size:10px;line-height:1.35;letter-spacing:.06em;
   text-transform:uppercase;color:var(--text-3);margin-top:6px}
 .gh-stat-wide .gh-stat-sfx{font-size:10.5px}
-.gh-gain{color:var(--verify)}
+.gh-gain{color:var(--model)}
+.gh-verified{color:var(--verify)}
 
 /* One orange action per screen, at the primary-button spec (03-components). */
 .g-cta{width:100%;min-height:46px;margin-top:9px;border:none;border-radius:var(--r-row);
   background:var(--action);color:var(--on-action);font-family:var(--font-ui);font-weight:700;
   font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
 .g-tertiary{width:100%;min-height:44px;margin-top:4px;border:none;background:transparent;
-  color:var(--relevant);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
+  color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
   text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 
 /* Section headings are Mono 10/600 .16em --text-3 with an optional counter on
@@ -1262,12 +1298,12 @@ button.hdr-slug{cursor:pointer}
 .parts-area .section-title{margin-bottom:9px}
 .section-title{font-family:var(--font-mono);font-weight:600;font-size:10px;text-transform:uppercase;letter-spacing:.16em;color:var(--text-3);margin:0 0 8px;display:flex;justify-content:space-between;align-items:center;gap:8px}
 .section-count{font-family:var(--font-mono);font-weight:600;font-size:10px;letter-spacing:.16em;color:var(--text-body)}
-.section-title button{font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:transparent;border:1px solid var(--border);color:var(--muted);padding:3px 10px;border-radius:4px;cursor:pointer}
+.section-title button{font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;background:transparent;border:1px solid var(--line-control);color:var(--muted);padding:3px 10px;border-radius:4px;cursor:pointer}
 .section-title button:active{color:#fff;border-color:var(--action)}
 .mod-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:7px;margin-bottom:5px;background:rgba(255,255,255,.02);border:1px solid transparent}
-.mod-row.installed{border-color:rgba(0,232,135,.15);background:rgba(0,232,135,.03)}
-.mod-row.wishlist{border-color:rgba(68,153,255,.15);background:rgba(68,153,255,.03)}
-.mo-inst{background:rgba(0,232,135,.15);color:var(--green)}
+.mod-row.installed{border-color:var(--line-strong);background:var(--surface)}
+.mod-row.wishlist{border-color:var(--model-bd);background:var(--surface)}
+.mo-inst{background:var(--surface-raised);color:var(--text-hi)}
 .mod-name{flex:1;min-width:0}
 .mod-n{font-family:var(--font-ui);font-weight:600;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#fff;line-height:1.2}
 .mod-b{font-size:10px;color:var(--muted);margin-top:1px}
@@ -1278,13 +1314,13 @@ button.hdr-slug{cursor:pointer}
 .bt-card{flex:1;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:12px;text-align:center;position:relative;overflow:hidden}
 .bt-card::before{content:'';position:absolute;top:0;left:0;right:0;height:2px}
 .bt-card.speed-card::before{background:var(--fill-neutral)}
-.bt-card.strip-card::before{background:linear-gradient(90deg,var(--blue),#00e4ff)}
+.bt-card.strip-card::before{background:var(--line-strong)}
 .bt-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
-.bt-val{font-family:var(--font-ui);font-weight:700;font-size:28px;color:var(--measure);line-height:1}
-.bt-val.blue{color:var(--blue)}
+.bt-val{font-family:var(--font-ui);font-weight:700;font-size:28px;color:var(--readout);line-height:1}
+.bt-val.blue{color:var(--readout)}
 .bt-unit{font-size:13px;font-weight:400;color:var(--muted);margin-left:1px}
 .bt-sub{font-size:10px;color:var(--muted);margin-top:3px;font-family:var(--font-mono)}
-.add-run-btn{width:100%;padding:12px;border:1px dashed var(--border);background:transparent;color:var(--muted);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;border-radius:8px;cursor:pointer;transition:all .15s;margin-bottom:10px}
+.add-run-btn{width:100%;padding:12px;border:1px solid var(--line-control);background:transparent;color:var(--muted);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.08em;text-transform:uppercase;border-radius:8px;cursor:pointer;transition:all .15s;margin-bottom:10px}
 .add-run-btn:active,.add-run-btn:hover{border-color:var(--action);color:var(--action)}
 .run-form{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
 .rf-title{font-family:var(--font-ui);font-weight:700;font-size:16px;text-transform:uppercase;letter-spacing:.05em;color:#fff;margin-bottom:12px}
@@ -1295,18 +1331,18 @@ button.hdr-slug{cursor:pointer}
 .rf-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
 /* 44px floor: these sat at 38px, which is under the target minimum the rest
    of the app holds — and this is the form the whole proof story runs through. */
-.rf-input{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:5px;padding:8px 10px;min-height:44px;color:var(--text);font-family:var(--font-ui);font-size:13px;outline:none;-webkit-appearance:none;width:100%}
-.rf-input:focus{border-color:var(--measure);background:rgba(255,255,255,.06)}
+.rf-input{background:rgba(255,255,255,.05);border:1px solid var(--line-control);border-radius:5px;padding:8px 10px;min-height:44px;color:var(--text);font-family:var(--font-ui);font-size:13px;-webkit-appearance:none;width:100%}
+.rf-input:focus{border-color:var(--text-hi);background:rgba(255,255,255,.06)}
 .rf-input option{background:var(--card2);color:var(--text)}
 .rf-btns{display:flex;gap:8px}
 .rf-save{flex:1;padding:10px;background:var(--action);border:none;color:var(--on-accent);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;cursor:pointer}
-.rf-cancel{padding:10px 16px;background:transparent;border:1px solid var(--border);color:var(--muted);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;cursor:pointer}
+.rf-cancel{padding:10px 16px;background:transparent;border:1px solid var(--line-control);color:var(--muted);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;cursor:pointer}
 .run-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-row);padding:8px 12px;margin-bottom:6px;position:relative}
 .run-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px}
 .run-date{font-family:var(--font-mono);font-size:10px;color:var(--muted)}
 .run-type{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;padding:2px 7px;border-radius:var(--r-chip);background:rgba(200,200,220,.07);color:var(--text-2);border:1px solid var(--line-dashed)}
 .run-times{display:flex;gap:12px;margin-bottom:8px}
-.run-time-big{font-family:var(--font-ui);font-weight:700;font-size:24px;color:var(--green);line-height:1}
+.run-time-big{font-family:var(--font-mono);font-weight:600;font-size:17px;color:var(--readout);line-height:1.2;font-variant-numeric:tabular-nums}
 .run-time-lbl{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.1em;text-transform:uppercase}
 .run-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
 .run-chip{font-family:var(--font-mono);font-size:10px;padding:2px 6px;border-radius:3px;background:rgba(255,255,255,.05);color:var(--muted);border:1px solid var(--border)}
@@ -1321,14 +1357,15 @@ button.hdr-slug{cursor:pointer}
 @keyframes spin{to{transform:rotate(360deg)}}
 .draggy-preview{border:1px solid var(--border);border-radius:8px;overflow:hidden}
 .draggy-img{width:100%;max-height:160px;object-fit:cover;display:block}
-.draggy-preview-actions{display:flex;align-items:center;gap:8px;padding:7px 10px;background:rgba(0,232,135,.06);border-top:1px solid rgba(0,232,135,.15)}
-.draggy-ok{flex:1;font-family:var(--font-mono);font-size:10px;color:var(--green);letter-spacing:.08em;text-transform:uppercase}
-.draggy-reupload{font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--border);background:transparent;border-radius:4px;padding:3px 8px;cursor:pointer}
+.draggy-preview-actions{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--surface);border-top:1px solid var(--line-strong)}
+.draggy-ok{flex:1;font-family:var(--font-mono);font-size:10px;color:var(--text-2);letter-spacing:.08em;text-transform:uppercase}
+.draggy-reupload{font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);border:1px solid var(--line-control);background:transparent;border-radius:4px;padding:3px 8px;cursor:pointer}
 .draggy-clear{background:transparent;border:none;color:var(--dim);font-size:16px;cursor:pointer;padding:2px 4px;line-height:1}
 .draggy-clear:hover{color:var(--red)}
 .draggy-error{font-size:11px;color:var(--red);margin-top:7px;padding:6px 8px;background:rgba(255,59,92,.06);border-radius:5px;border-left:2px solid var(--red)}
 /* ── SAVE TOAST ── */
-.save-toast{background:rgba(0,232,135,.12);border:1px solid rgba(0,232,135,.3);border-radius:6px;padding:9px 14px;margin-bottom:10px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--green);text-align:center;animation:fadeIn .2s ease}
+.save-toast{background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:6px;padding:9px 14px;margin-bottom:10px;font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-hi);text-align:center;animation:toastIn 150ms ease-out}
+@keyframes toastIn{from{opacity:0}to{opacity:1}}
 
 /* ── TRAP CHART ── */
 .trap-chart-card{background:var(--card);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:10px}
@@ -1337,27 +1374,27 @@ button.hdr-slug{cursor:pointer}
 .tc-svg{width:100%;height:auto;display:block;background:rgba(0,0,0,.25);border:1px solid var(--border);border-radius:8px}
 .tc-grid{stroke:rgba(255,255,255,.06);stroke-width:1}
 .tc-axis-lbl{fill:var(--dim);font-family:var(--font-mono);font-size:10px}
-.tc-ref-line{stroke:var(--measure);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
-.tc-real-dot{fill:var(--blue);stroke:#0a0a0c;stroke-width:1}
-.tc-you-dot{fill:var(--green);stroke:#0a0a0c;stroke-width:1.5}
-.tc-you-line{stroke:var(--green);stroke-width:1;stroke-dasharray:3 3;opacity:.5}
+.tc-ref-line{stroke:var(--model);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.tc-real-dot{fill:var(--text-3);stroke:#0a0a0c;stroke-width:1}
+.tc-you-dot{fill:var(--readout);stroke:#0a0a0c;stroke-width:1.5}
+.tc-you-line{stroke:var(--text-2);stroke-width:1;stroke-dasharray:3 3}
 .tc-legend{display:flex;gap:14px;margin-top:8px;flex-wrap:wrap}
 .tc-legend-item{display:flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
 .tc-legend-item i{width:12px;height:3px;border-radius:2px;display:inline-block;flex-shrink:0}
-.tc-sw-ref{background:var(--measure)}
-.tc-sw-real{background:var(--blue);width:8px;height:8px;border-radius:50%}
-.tc-sw-you{background:var(--green);width:8px;height:8px;border-radius:50%}
+.tc-sw-ref{background:var(--model)}
+.tc-sw-real{background:var(--text-3);width:8px;height:8px;border-radius:50%}
+.tc-sw-you{background:var(--readout);width:8px;height:8px;border-radius:50%}
 .tc-stat{margin-top:10px;padding:8px 10px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px;font-size:11px;color:var(--text);line-height:1.5}
-.tc-stat strong{color:var(--measure)}
+.tc-stat strong{color:var(--model)}
 .tc-lookup{margin-top:10px;padding:10px;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px}
 .tc-lookup-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);display:block;margin-bottom:6px}
 .tc-lookup-row{display:flex;align-items:center;gap:8px}
-.tc-lookup-input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:8px 10px;color:#fff;font-family:var(--font-mono);font-size:13px}
-.tc-lookup-input:focus{outline:none;border-color:var(--measure)}
+.tc-lookup-input{flex:1;min-width:0;background:var(--surface);border:1px solid var(--line-control);border-radius:5px;padding:8px 10px;color:#fff;font-family:var(--font-mono);font-size:13px}
+.tc-lookup-input:focus{border-color:var(--text-hi)}
 .tc-lookup-arrow{color:var(--dim);font-size:14px;flex-shrink:0}
-.tc-lookup-out{min-width:90px;flex-shrink:0;text-align:center;font-family:var(--font-ui);font-weight:700;font-size:18px;color:var(--measure);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:6px 8px}
+.tc-lookup-out{min-width:90px;flex-shrink:0;text-align:center;font-family:var(--font-ui);font-weight:700;font-size:18px;color:var(--model);background:var(--surface);border:1px solid var(--border);border-radius:5px;padding:6px 8px}
 .tc-you-note{margin-top:8px;font-size:10px;color:var(--muted);font-family:var(--font-mono)}
-.tc-you-note strong{color:var(--green)}
+.tc-you-note strong{color:var(--text-hi)}
 .tc-table-wrap{margin-top:10px}
 .tc-table-toggle{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);cursor:pointer;padding:6px 0;list-style:none}
 .tc-table-toggle::-webkit-details-marker{display:none}
@@ -1367,7 +1404,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .tc-table{width:100%;border-collapse:collapse}
 .tc-table th{position:sticky;top:0;background:var(--card2);font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);padding:6px 10px;text-align:left;border-bottom:1px solid var(--border)}
 .tc-table td{font-family:var(--font-mono);font-size:11px;color:var(--text);padding:5px 10px;border-bottom:1px solid rgba(255,255,255,.04)}
-.tc-table td:last-child{color:var(--measure);font-weight:700}
+.tc-table td:last-child{color:var(--model);font-weight:700}
 
 /* ── OTS vs CUSTOM TUNE COMPARISON ── */
 .tcmp-card{background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:14px;margin-top:10px}
@@ -1378,29 +1415,29 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .tcmp-col.custom::before{background:var(--fill-neutral)}
 .tcmp-col-hd{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
 .tcmp-big{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;color:#fff}
-.tcmp-col.custom .tcmp-big{color:var(--measure)}
+.tcmp-col.custom .tcmp-big{color:var(--readout)}
 .tcmp-u{font-size:14px;font-weight:400;color:var(--muted);margin-left:1px}
 .tcmp-sub{font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--font-mono);line-height:1.4}
 .tcmp-delta{display:flex;gap:8px;margin-top:8px}
 .tcmp-delta-item{flex:1;display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:6px;padding:8px 10px}
 .tcmp-delta-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .tcmp-delta-val{font-family:var(--font-ui);font-weight:700;font-size:17px;color:#fff}
-.tcmp-delta-val.good{color:var(--green)}
-.tcmp-delta-val.bad{color:var(--red)}
+.tcmp-delta-val.good{color:var(--model)}
+.tcmp-delta-val.bad{color:var(--model)}
 .tcmp-empty{text-align:center;padding:14px 8px;color:var(--text);font-size:12px;line-height:1.55}
 .tcmp-empty-icon{font-size:26px;opacity:.5;margin-bottom:6px}
-.tcmp-empty strong{color:var(--measure)}
+.tcmp-empty strong{color:var(--text-hi)}
 .tcmp-empty-note{font-size:10px;color:var(--muted);margin-top:8px;font-family:var(--font-mono);line-height:1.5}
-.tcmp-empty-note strong{color:var(--measure)}
+.tcmp-empty-note strong{color:var(--text-hi)}
 .tcmp-anchor{margin-top:10px;padding:8px 10px;background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:6px;font-size:11px;color:var(--text);text-align:center}
-.tcmp-anchor strong{color:var(--measure)}
-.tcmp-headline{font-size:12px;color:var(--text);line-height:1.5;margin-bottom:10px;padding:8px 10px;background:rgba(0,232,135,.06);border:1px solid rgba(0,232,135,.18);border-radius:6px}
-.tcmp-headline strong{color:var(--green);text-transform:uppercase;letter-spacing:.03em}
+.tcmp-anchor strong{color:var(--readout)}
+.tcmp-headline{font-size:12px;color:var(--text);line-height:1.5;margin-bottom:10px;padding:8px 10px;background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:6px}
+.tcmp-headline strong{color:var(--model);text-transform:uppercase;letter-spacing:.03em}
 .tcmp-ref-row{padding:8px 0;border-top:1px solid rgba(255,255,255,.05)}
 .tcmp-ref-hd{font-family:var(--font-ui);font-weight:700;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#fff}
 .tcmp-ref-line{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-top:3px;flex-wrap:wrap}
 .tcmp-ref-swap{font-family:var(--font-mono);font-size:10px;color:var(--muted)}
-.tcmp-ref-gain{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--verify)}
+.tcmp-ref-gain{font-family:var(--font-ui);font-weight:700;font-size:15px;color:var(--model)}
 .tcmp-ref-note{font-size:10px;color:var(--muted);margin-top:3px;line-height:1.45}
 .tcmp-val-line{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:5px 0;font-size:11px;color:var(--text)}
 .tcmp-val-factor{font-weight:600;color:#fff;min-width:110px}
@@ -1430,12 +1467,13 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .act-cta:hover{filter:brightness(1.08)}
 
 /* ── RECOMMENDED NEXT ── */
-@keyframes fadeIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+/* v4 §7: opacity only. No slide, bounce or count-up anywhere. */
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
 /* ── RUN LIST SORT / FILTER BAR ── */
 .run-ctrl-bar{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap;align-items:center}
 .run-ctrl-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-right:2px}
-.run-ctrl-select{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:5px;padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;outline:none;-webkit-appearance:none;cursor:pointer}
-.run-ctrl-select:focus{border-color:var(--measure)}
+.run-ctrl-select{background:rgba(255,255,255,.05);border:1px solid var(--line-control);border-radius:5px;padding:5px 8px;color:var(--text);font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;-webkit-appearance:none;cursor:pointer}
+.run-ctrl-select:focus{border-color:var(--text-hi)}
 .run-ctrl-select option{background:var(--card2);color:var(--text)}
 .run-ctrl-divider{width:1px;height:16px;background:var(--border);align-self:center}
 /* ── RUN CARD EXPANDED DETAIL ── */
@@ -1453,7 +1491,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .splits-table th{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);text-align:left;padding:3px 6px;border-bottom:1px solid var(--border)}
 .splits-table td{font-family:var(--font-mono);font-size:11px;color:#fff;padding:4px 6px;border-bottom:1px solid rgba(255,255,255,.04)}
 .splits-table tr:last-child td{border-bottom:none}
-.splits-table td.split-val{color:var(--green);font-weight:700}
+.splits-table td.split-val{color:var(--readout);font-weight:700}
 .run-video-link{display:inline-flex;align-items:center;gap:5px;margin-top:8px;font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--action);text-decoration:none;border:1px solid rgba(255,106,22,.3);border-radius:4px;padding:4px 10px}
 .run-video-link:hover{background:rgba(255,106,22,.08)}
 
@@ -1465,22 +1503,22 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pf-field{display:flex;flex-direction:column;gap:4px}
 .pf-field.full{grid-column:1/-1}
 .pf-label{font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.pf-input{background:rgba(255,255,255,.05);border:1px solid var(--border);border-radius:5px;padding:8px 10px;color:var(--text);font-family:var(--font-ui);font-size:13px;outline:none;-webkit-appearance:none;width:100%}
-.pf-input:focus{border-color:var(--measure);background:rgba(255,255,255,.06)}
+.pf-input{background:rgba(255,255,255,.05);border:1px solid var(--line-control);border-radius:5px;padding:8px 10px;color:var(--text);font-family:var(--font-ui);font-size:13px;-webkit-appearance:none;width:100%}
+.pf-input:focus{border-color:var(--text-hi);background:rgba(255,255,255,.06)}
 .pf-input option{background:var(--card2);color:var(--text)}
 .pf-save{width:100%;padding:12px;background:var(--action);border:none;color:var(--on-accent);font-family:var(--font-ui);font-weight:700;font-size:14px;letter-spacing:.1em;text-transform:uppercase;border-radius:6px;cursor:pointer;transition:background .15s}
 .pf-save:active{filter:brightness(1.08)}
-.pf-saved{background:var(--green) !important;color:var(--on-accent) !important}
-.share-copy{width:100%;padding:9px;background:rgba(0,232,135,.1);border:1px solid rgba(0,232,135,.3);color:var(--green);font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-radius:5px;cursor:pointer}
+.pf-saved{background:var(--surface-raised) !important;color:var(--text-hi) !important}
+.share-copy{width:100%;padding:9px;background:var(--action);border:1px solid var(--action);color:var(--on-action);font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;border-radius:5px;cursor:pointer}
 
 /* ── MODE TOGGLE ── */
 .mode-toggle{display:flex;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin:0 0 10px;flex-shrink:0}
 .mtbtn{flex:1;padding:8px;background:transparent;border:none;color:var(--muted);font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .15s;display:flex;align-items:center;justify-content:center;gap:6px}
-.mtbtn.active.inst{background:rgba(0,232,135,.12);color:var(--green)}
-.mtbtn.active.wish{background:rgba(68,153,255,.12);color:var(--blue)}
+.mtbtn.active.inst{background:var(--action-bg);color:var(--action)}
+.mtbtn.active.wish{background:var(--action-bg);color:var(--action)}
 .mtbtn-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
-.dot-inst{background:var(--green)}
-.dot-wish{background:var(--blue)}
+.dot-inst{background:var(--text-hi)}
+.dot-wish{background:var(--model)}
 /* ── BOARD TOGGLE (Times ↔ Builds) ── */
 .board-toggle{display:flex;background:rgba(0,0,0,.3);border:1px solid var(--border);border-radius:8px;overflow:hidden;margin-bottom:10px;flex-shrink:0}
 /* ── MODEL FILTER BAR ── */
@@ -1496,7 +1534,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .sc-car{font-family:var(--font-mono);font-size:10px;color:var(--text-3);letter-spacing:.05em;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sc-stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px}
 .sc-stat{background:rgba(0,0,0,.3);border-radius:5px;padding:7px 5px;text-align:center}
-.sc-stat-val{font-family:var(--font-ui);font-weight:700;font-size:16px;line-height:1}
+.sc-stat-val{font-family:var(--font-mono);font-weight:600;font-size:16px;line-height:1;color:var(--readout)}
 .sc-stat-lbl{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin-top:2px}
 .sc-chips{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
 .sc-chip{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;padding:2px 7px;background:rgba(200,200,220,.07);border:1px solid var(--line-dashed);border-radius:3px;color:var(--text-2)}
@@ -1510,7 +1548,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .admin-title span{color:var(--fill-neutral)}
 .admin-close{background:transparent;border:none;color:var(--muted);font-size:26px;cursor:pointer;line-height:1;padding:0 4px}
 .admin-search{width:100%;padding:10px 16px;background:rgba(0,0,0,.4);border:none;border-bottom:1px solid var(--border);color:var(--text);font-family:var(--font-ui);font-size:13px;flex-shrink:0}
-.admin-search:focus{outline:none;background:rgba(255,255,255,.06)}
+.admin-search:focus{background:rgba(255,255,255,.06)}
 .admin-search::placeholder{color:var(--muted)}
 .admin-body{flex:1;overflow-y:auto}
 .admin-slot{border-bottom:1px solid var(--border)}
@@ -1519,14 +1557,14 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .admin-slot-cat{font-family:var(--font-mono);font-size:10px;color:var(--muted);letter-spacing:.06em}
 .admin-var{display:flex;align-items:center;padding:9px 16px;cursor:pointer;border:0;border-top:1px solid rgba(255,255,255,.03);gap:10px;transition:background .1s;width:100%;box-sizing:border-box;text-align:left;background:transparent;color:inherit;font-family:inherit}
 .admin-var:active{background:rgba(255,255,255,.04)}
-.admin-var.on{background:rgba(0,232,135,.07)}
+.admin-var.on{background:var(--action-bg)}
 .admin-var-info{flex:1;min-width:0}
 .admin-var-brand{font-family:var(--font-ui);font-weight:700;font-size:13px;color:#fff;text-transform:uppercase;letter-spacing:.03em}
 .admin-var-label{font-size:10px;color:var(--muted);display:block;margin-top:1px}
 .admin-var-price{font-family:var(--font-mono);font-size:10px;color:var(--dim);display:block;margin-top:2px}
 .admin-check{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;color:var(--muted);transition:all .15s}
-.admin-var.on .admin-check{border-color:var(--green);color:var(--green);background:rgba(0,232,135,.12)}
-.admin-toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--green);color:#000;font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:7px 18px;border-radius:20px;z-index:600;opacity:0;transition:opacity .2s;pointer-events:none}
+.admin-var.on .admin-check{border-color:var(--action);color:var(--action);background:var(--action-bg)}
+.admin-toast{position:fixed;bottom:90px;left:50%;transform:translateX(-50%);background:var(--surface-raised);border:1px solid var(--line-strong);color:var(--text-hi);font-family:var(--font-ui);font-weight:700;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:7px 18px;border-radius:20px;z-index:600;opacity:0;transition:opacity .2s;pointer-events:none}
 .admin-toast.show{opacity:1}
 /* ── PUBLIC PROFILE TOGGLE ── */
 .pub-toggle{width:100%;display:flex;align-items:center;justify-content:space-between;background:rgba(0,0,0,.2);border:1px solid var(--border);border-radius:10px;padding:12px 14px;cursor:pointer;margin:10px 0;text-align:left;font-family:inherit;box-sizing:border-box;transition:border-color .15s}
@@ -1535,9 +1573,9 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pub-toggle-label{font-family:var(--font-ui);font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.04em;color:var(--text)}
 .pub-toggle-sub{font-family:var(--font-mono);font-size:10px;letter-spacing:.05em;color:var(--muted);margin-top:3px}
 .pub-toggle-pill{width:44px;height:24px;border-radius:12px;background:rgba(255,255,255,.1);border:1px solid var(--border);flex-shrink:0;margin-left:12px;position:relative;transition:background .2s,border-color .2s}
-.pub-toggle-pill.on{background:rgba(0,232,135,.2);border-color:var(--green)}
+.pub-toggle-pill.on{background:var(--action-bg);border-color:var(--action)}
 .pub-toggle-thumb{position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:var(--muted);transition:transform .2s,background .2s}
-.pub-toggle-pill.on .pub-toggle-thumb{transform:translateX(20px);background:var(--green)}
+.pub-toggle-pill.on .pub-toggle-thumb{transform:translateX(20px);background:var(--action)}
 /* ── COMMUNITY TEASER (Garage shortcut) ── */
 /* ── PUBLIC PAGE BOTTOM SHEET ── */
 .pub-overlay{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:200;display:flex;align-items:flex-end;justify-content:center;animation:fadeIn .18s ease}
@@ -1550,7 +1588,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pub-stats-row{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
 .pub-stat-cell{padding:10px 8px;text-align:center;border-right:1px solid var(--border)}
 .pub-stat-cell:last-child{border-right:none}
-.pub-stat-val{font-family:var(--font-ui);font-weight:700;font-size:18px;line-height:1}
+.pub-stat-val{font-family:var(--font-mono);font-weight:600;font-size:18px;line-height:1;color:var(--readout)}
 .pub-stat-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-top:2px}
 .pub-ptabs{display:flex;background:var(--surface);border-bottom:1px solid var(--border)}
 .pub-ptab{flex:1;padding:9px;font-family:var(--font-ui);font-weight:700;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);text-align:center;border:none;background:transparent;cursor:pointer;border-bottom:2px solid transparent;transition:color .15s,border-color .15s}
@@ -1558,7 +1596,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pub-body{padding:10px 16px}
 .pub-mod-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)}
 .pub-mod-row:last-child{border-bottom:none}
-.pub-mod-dot{width:7px;height:7px;border-radius:50%;background:var(--verify);flex-shrink:0}
+.pub-mod-dot{width:7px;height:7px;border-radius:50%;background:var(--text-3);flex-shrink:0}
 .pub-mod-name{font-family:var(--font-ui);font-weight:700;font-size:14px;text-transform:uppercase;letter-spacing:.02em;color:#fff;flex:1;line-height:1.1}
 .pub-mod-brand{font-size:10px;color:var(--text-3);margin-top:2px}
 .pub-empty{font-size:12px;color:var(--muted);padding:16px 0;text-align:center}
@@ -1572,21 +1610,20 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .pbar-wrap{margin:9px 0 0}
 .pbar-ceiling-row{position:relative;height:14px}
 .pbar-ceiling-lbl{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap;
-  font-family:var(--font-mono);font-weight:700;font-size:11px;letter-spacing:.06em;color:var(--verify)}
+  font-family:var(--font-mono);font-weight:700;font-size:11px;letter-spacing:.06em;color:var(--text-hi)}
 /* At a ceiling that lands on 100% the tick sits at the very end, so a centred label hangs off the
    right edge. Pin it instead. */
 .pbar-ceiling-lbl-end{transform:none}
 .pbar-track{position:relative;height:8px;border-radius:2px;background:var(--track);overflow:hidden}
-.pbar-fill{position:absolute;top:0;left:0;height:100%;border-radius:2px;background:var(--fill-neutral);
-  transition:width .25s ease}
+.pbar-fill{position:absolute;top:0;left:0;height:100%;border-radius:2px;background:var(--model);
+  transition:width 200ms ease-out}
 /* The hatch is drawn from 0 to the projected total and sits UNDER the solid
    fill, so the two can never disagree about where "now" ends. */
 .pbar-ceiling-lg .pbar-ceiling-lbl{font-size:11.5px}
-.pbar-wish{position:absolute;top:0;left:0;height:100%;border-radius:2px;transition:width .25s ease;
-  background:repeating-linear-gradient(115deg,rgba(200,200,220,.5) 0 4px,rgba(200,200,220,.14) 4px 8px)}
-.pbar-wish-gain{background:repeating-linear-gradient(115deg,rgba(0,232,135,.6) 0 4px,rgba(0,232,135,.18) 4px 8px)}
-.pbar-tick{position:absolute;top:0;width:2px;height:100%;background:var(--verify);transition:left .25s ease}
-.pbar-tick-goal{background:var(--measure)}
+.pbar-wish{position:absolute;top:0;left:0;height:100%;border-radius:2px;transition:width 200ms ease-out;
+  background:repeating-linear-gradient(45deg,rgba(92,200,255,.5) 0 4px,transparent 4px 8px)}
+.pbar-tick{position:absolute;top:0;width:2px;height:100%;background:var(--text-hi);transition:left .25s ease}
+.pbar-tick-goal{background:var(--text-hi)}
 .pbar-labels{position:relative;height:13px;margin-top:3px}
 /* TOP END drops to its own line rather than colliding with NOW at high hp. */
 .pbar-labels-stacked{height:26px}
@@ -1594,10 +1631,10 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   letter-spacing:.04em}
 .pbar-now{transform:translateX(-100%);color:var(--text-hi);font-weight:600}
 .pbar-now-left{transform:none}
-.pbar-wish-lbl{padding-left:5px;color:var(--text-3)}
+.pbar-wish-lbl{padding-left:5px;color:var(--model)}
 /* #4b labels the delta in --verify, tight to the hatch. */
-.pbar-wish-lbl-gain{padding-left:3px;color:var(--verify)}
-.pbar-goal-lbl{transform:translateX(-50%);color:var(--measure);font-weight:600}
+.pbar-wish-lbl-gain{padding-left:3px;color:var(--model)}
+.pbar-goal-lbl{transform:translateX(-50%);color:var(--text-hi);font-weight:600}
 /* 9px is the one place below the 10px floor, and only because this label is
    meant to be the quietest thing on the bar. */
 .pbar-labels .pbar-top{right:0;left:auto;font-size:9px;color:var(--text-3)}
@@ -1609,28 +1646,28 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .act-hero-lbl{font-family:var(--font-mono);font-size:10px;font-weight:400;line-height:normal;text-transform:uppercase;letter-spacing:.16em;
   color:var(--text-3)}
 .act-hero-row{display:flex;align-items:baseline;gap:9px;margin-top:4px}
-.act-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:52px;line-height:.9;letter-spacing:normal;color:var(--measure)}
+.act-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:52px;line-height:.9;letter-spacing:normal;color:var(--model)}
 .act-hero-unit{font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:.1em;text-transform:uppercase;color:var(--text-3);white-space:nowrap}
-.act-hero-ready{margin-left:auto;font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:normal;color:var(--verify);white-space:nowrap}
+.act-hero-ready{margin-left:auto;font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:normal;color:var(--model);white-space:nowrap}
 .act-card{background:var(--surface-raised);border:1px solid var(--line-strong);
   border-top:3px solid var(--fill-neutral);border-radius:var(--r-card);padding:12px 15px;margin:0 0 10px}
 .act-card-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 .act-card-brand{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.14em;
   color:var(--text-3);text-transform:uppercase}
-.act-card-price{font-family:var(--font-mono);font-size:16px;font-weight:600;color:var(--verify)}
+.act-card-price{font-family:var(--font-mono);font-size:16px;font-weight:600;color:var(--readout)}
 .act-card-title{font-family:var(--font-ui);font-weight:600;font-size:21px;color:var(--text-hi);
   margin:4px 0 0;line-height:1.2}
 .act-card-reason{font-size:13.5px;line-height:1.5;color:var(--text-2);text-wrap:pretty;
   border-left:2px solid var(--line-dashed);padding-left:11px;margin-top:9px}
 /* Blue = a fact about relevance to your car, not an action. */
-.act-card-proof{color:var(--relevant);font-weight:600}
+.act-card-proof{color:var(--text-2);font-weight:600}
 .act-card-meta{margin:10px 0 0;font-family:var(--font-mono);font-size:11px;letter-spacing:.05em;color:var(--text-3)}
 .act-card-actions{display:flex;gap:8px;margin-top:12px}
-.act-alt{min-height:46px;padding:0 13px;border:1px solid var(--line-dashed);border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+.act-alt{min-height:46px;padding:0 13px;border:1px solid var(--line-control);border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .act-alt:hover{border-color:var(--text-2);color:var(--text-hi)}
 .act-safe{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10px;
-  font-weight:600;letter-spacing:.06em;color:var(--verify);background:var(--verify-bg);
-  border:1px solid var(--verify-bd);border-radius:var(--r-chip);padding:4px 9px}
+  font-weight:600;letter-spacing:.06em;color:var(--text-2);background:transparent;
+  border:1px solid var(--line);border-radius:var(--r-chip);padding:4px 9px}
 .act-safe-note{color:var(--text-2);background:transparent;border-color:var(--line-dashed)}
 .act-path{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .act-path li{display:flex;align-items:center;gap:10px;padding:7px 12px;border:1px dashed var(--line);border-radius:var(--r-row)}
@@ -1638,8 +1675,8 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .act-mark{flex:none;font-family:var(--font-mono);font-size:11.5px;color:var(--text-3)}
 .act-step-now .act-mark{color:var(--action)}
 .act-gain{flex:none;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
-.act-step-now .act-gain{color:var(--verify)}
-.act-browse{width:100%;min-height:44px;margin-top:10px;background:transparent;border:0;color:var(--relevant);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.act-step-now .act-gain{color:var(--model)}
+.act-browse{width:100%;min-height:44px;margin-top:10px;background:transparent;border:0;color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .act-when{font-family:var(--font-ui);font-weight:400;font-size:14px;letter-spacing:normal;
   color:var(--text-3)}
 .act-what{flex:1;min-width:0;font-family:var(--font-ui);font-weight:600;font-size:14px;color:var(--text-body);line-height:normal}
@@ -1653,15 +1690,15 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .plan-hero-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.16em;
   color:var(--text-3)}
 .plan-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:46px;line-height:.92;letter-spacing:normal;
-  letter-spacing:-.01em;color:var(--measure);margin-top:6px}
+  letter-spacing:-.01em;color:var(--model);margin-top:6px}
 .plan-hero-unit{font-size:20px;font-weight:600;color:var(--text-3);margin-left:4px}
 .plan-change{margin-top:8px;min-height:44px;padding:0 14px;background:transparent;
-  border:1px solid var(--line-dashed);border-radius:var(--r-row);color:var(--text-2);
+  border:1px solid var(--line-control);border-radius:var(--r-row);color:var(--text-2);
   font-family:var(--font-mono);font-size:11.5px;cursor:pointer}
 .plan-donor{display:flex;align-items:center;gap:7px;margin-top:9px;padding:7px 9px;
-  background:var(--relevant-bg);border:1px solid var(--relevant-bd);border-radius:5px}
+  background:var(--surface);border:1px solid var(--line-strong);border-radius:5px}
 .plan-donor-tag{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--relevant)}
+  color:var(--text-2)}
 .plan-donor-txt{font-size:12px;color:var(--text-2);line-height:1.45}
 .plan-goals{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 /* Red is ONLY money wasted at the goal — it is not an error color. */
@@ -1674,19 +1711,28 @@ details[open] .tc-table-toggle::before{content:'▾ '}
    ✓ LOG reads as settled fact; ▲ CLAIM is deliberately quieter and dashed, so
    an unbacked time cannot be mistaken for a verified one at a glance. */
 .run-proof-row{display:inline-flex;align-items:center;gap:6px}
-/* FLAGGED: 9.5px, under the 10px text minimum in 01-tokens.md, which reserves
-   sub-10px for the muted "1400+ TOP END" label alone. Matched to the mockup —
-   #4c's run chips and #4c/#3a's hero proof badge are both 9.5px/600. */
+/* v4 §9.1 evidence chips: Plex Mono 600 10px (the floor), solid border for
+   checked, DASHED for a claim, no colour on a claim. */
 .proof-chip{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-mono);
-  font-size:9.5px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
+  font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;
   padding:2px 6px;border-radius:var(--r-chip);white-space:nowrap}
-/* The hero badge sits on a tinted fill at .1em; the run-list chips are bare. */
-.proof-link{letter-spacing:.1em;background:var(--verify-bg);border:1px solid var(--verify-bd)}
+/* The hero badge carries the verified fill; the run-list chips are bare. */
+.proof-link{letter-spacing:.1em}
 .proof-log{color:var(--verify);border:1px solid var(--verify-bd)}
-.proof-claim{color:var(--measure);background:transparent;border:1px solid var(--measure-bd)}
+.proof-link.proof-log{background:var(--verify-bg)}
+.proof-claim{color:var(--text-2);background:transparent;border:1px dashed var(--line-control)}
 /* Tertiary link, still a 44px target. */
 .proof-link{margin-top:6px;text-decoration:none;min-height:44px}
-.run-card.run-claim{border-style:dashed;border-color:var(--line-dashed);background:transparent;opacity:.75}
+/* v4 §9.5 claim card: transparent, dashed --line-control, number in --text-2.
+   No opacity: the old .75 dropped the meta text to 4.19:1. */
+.run-card.run-claim{border-style:dashed;border-color:var(--line-control);background:transparent}
+.run-card.run-claim .run-time-big{color:var(--text-2)}
+/* v4 §9.5 held card: caution fill, solid caution border, time --text-3. */
+.run-card.run-held{border-color:var(--caution-bd);background:var(--caution-bg)}
+.run-card.run-held .run-time-big{color:var(--text-3)}
+.proof-held{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
+/* v4 §9.1 Sheet: someone else's record. Solid (we checked it), never green. */
+.proof-sheet{color:var(--text-2);background:transparent;border:1px solid var(--line-dashed)}
 
 /* ── VEHICLE SETUP (#5a) ──
    Chip on-state is SEL from the mockup's own logic class:
@@ -1699,16 +1745,16 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
 .setup-hero-row{display:flex;align-items:baseline;gap:10px;margin-top:2px}
 .setup-hero-hp{font-family:var(--font-ui);font-weight:700;font-size:48px;line-height:.9;
-  letter-spacing:normal;color:var(--measure);font-variant-numeric:tabular-nums}
-.setup-hero-delta{font-family:var(--font-mono);font-size:11.5px;font-weight:400;color:var(--verify);
+  letter-spacing:normal;color:var(--model);font-variant-numeric:tabular-nums}
+.setup-hero-delta{font-family:var(--font-mono);font-size:11.5px;font-weight:400;color:var(--model);
   white-space:nowrap}
 .setup-bar{margin-top:9px}
 .setup-track{position:relative;height:8px;border-radius:2px;background:var(--track);overflow:hidden}
-.setup-fill{height:100%;background:var(--fill-neutral);transition:width .25s ease}
-.setup-tick{position:absolute;top:0;bottom:0;width:2px;background:var(--verify);transition:left .25s ease}
+.setup-fill{height:100%;background:var(--model);transition:width 200ms ease-out}
+.setup-tick{position:absolute;top:0;bottom:0;width:2px;background:var(--text-hi);transition:left .25s ease}
 .setup-bar-lbls{position:relative;height:13px;margin-top:3px;font-family:var(--font-mono);
   font-size:10px;letter-spacing:.04em}
-.setup-ceil{position:absolute;left:0;font-weight:600;color:var(--verify);white-space:nowrap}
+.setup-ceil{position:absolute;left:0;font-weight:600;color:var(--text-3);white-space:nowrap}
 .setup-top{position:absolute;right:0;top:1px;font-size:9px;color:var(--text-3);white-space:nowrap}
 
 .setup-body{display:flex;flex-direction:column;gap:11px;padding:11px 18px 0}
@@ -1721,7 +1767,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .setup-area .setup-row:has(.setup-pill){gap:7px}
 
 /* Year pills — 44px, fully round. */
-.setup-pill{min-height:44px;padding:0 15px;border-radius:22px;border:1px solid var(--line-dashed);
+.setup-pill{min-height:44px;padding:0 15px;border-radius:22px;border:1px solid var(--line-control);
   background:transparent;color:var(--text-3);font-family:var(--font-mono);font-size:12.5px;
   letter-spacing:.06em;cursor:pointer;display:flex;flex-direction:column;align-items:center;
   justify-content:center;gap:1px;transition:all .15s}
@@ -1732,7 +1778,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 
 /* Model cards — 3-up grid, 52px. */
 .setup-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
-.setup-card{min-height:52px;border-radius:7px;border:1px solid var(--line-dashed);background:transparent;
+.setup-card{min-height:52px;border-radius:7px;border:1px solid var(--line-control);background:transparent;
   color:var(--text-3);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
   gap:2px;padding:0 11px;cursor:pointer;transition:all .15s;overflow:hidden}
 .setup-card.on{background:var(--action-bg);border-color:var(--action);color:var(--action)}
@@ -1746,15 +1792,14 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .setup-pair{display:flex;gap:14px}
 .setup-tune{flex:1.35;min-width:0}
 .setup-fuel{flex:1;min-width:0}
-.setup-seg{flex:1;min-height:44px;border-radius:var(--r-row);border:1px solid var(--line-dashed);
+.setup-seg{flex:1;min-height:44px;border-radius:var(--r-row);border:1px solid var(--line-control);
   background:transparent;color:var(--text-3);font-family:var(--font-mono);font-size:10.5px;
   font-weight:600;letter-spacing:.04em;text-transform:uppercase;padding:0 4px;cursor:pointer;
   transition:all .15s}
 .setup-fuel .setup-seg{padding:0 2px}
 .setup-seg.on{background:var(--action-bg);border-color:var(--action);color:var(--action)}
 /* Stock dims the fuel row: fuel contributes nothing without a tune. */
-.setup-inert{opacity:.4}
-.setup-inert .setup-seg{cursor:not-allowed}
+.setup-inert .setup-seg{cursor:not-allowed;background:var(--surface-raised);border-color:var(--line);color:var(--text-3)}
 
 /* End-state rows. */
 .setup-ends{display:flex;flex-direction:column;gap:5px}
@@ -1773,14 +1818,14 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .setup-cta{width:100%;min-height:46px;margin-bottom:14px;border:none;border-radius:var(--r-row);
   background:var(--action);color:var(--on-action);font-family:var(--font-ui);font-weight:700;
   font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
-.setup-cta.saved{background:transparent;color:var(--verify);border:1px solid rgba(0,232,135,.4)}
+.setup-cta.saved{background:var(--surface-raised);color:var(--text-hi);border:1px solid var(--line-strong)}
 
 /* ── SCREEN ERROR STATE ── */
 .screen-error{margin:18px;padding:16px;border:1px solid var(--line-strong);border-radius:var(--r-card);
   background:var(--surface-raised)}
 .screen-error-hd{font-family:var(--font-ui);font-weight:700;font-size:16px;color:var(--text-hi)}
 .screen-error-body{font-size:13.5px;line-height:1.5;color:var(--text-2);margin:8px 0 0;text-wrap:pretty}
-.screen-error-btn{min-height:44px;margin-top:12px;padding:0 15px;border:1px solid var(--line-dashed);
+.screen-error-btn{min-height:44px;margin-top:12px;padding:0 15px;border:1px solid var(--line-control);
   border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);
   font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 
@@ -1790,7 +1835,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-filters{display:flex;gap:7px;padding:11px 18px}
 /* FLAGGED: 34px, under the 44px target floor in 06-accessibility.md.
    Matched to #4d, which sizes its filter chips at 34px. */
-.csbtn{min-height:34px;padding:0 14px;border:1px solid var(--line-dashed);border-radius:17px;
+.csbtn{min-height:34px;padding:0 14px;border:1px solid var(--line-control);border-radius:17px;
   background:transparent;color:var(--text-3);font-family:var(--font-mono);font-size:10.5px;
   font-weight:400;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;white-space:nowrap;
   transition:all .15s}
@@ -1798,7 +1843,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-list{display:flex;flex-direction:column;gap:7px;padding:11px 18px 0}
 .cmt-empty{padding:11px 18px;font-size:12px;color:var(--text-3)}
 
-.cmt-card{width:100%;text-align:left;display:block;padding:10px 14px;border:1px solid var(--line);
+.cmt-card{position:relative;width:100%;text-align:left;display:block;padding:10px 14px;border:1px solid var(--line);
   border-radius:var(--r-card);background:var(--surface);cursor:pointer;font-family:inherit;
   transition:border-color .15s}
 /* The card carrying the relevance row is raised, per #4d. */
@@ -1810,13 +1855,13 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-tag{font-family:var(--font-mono);font-size:9px;font-weight:600;letter-spacing:.08em;
   color:var(--text-3);border:1px solid var(--line-dashed);border-radius:var(--r-chip);
   padding:2px 6px;flex:none;white-space:nowrap}
-.cmt-tag-rel{color:var(--relevant);border-color:var(--relevant-bd)}
+.cmt-tag-rel{color:var(--text-2);border-color:var(--line)}
 .cmt-stats{display:flex;align-items:baseline;gap:16px;margin-top:9px}
-.cmt-stat{font-family:var(--font-ui);font-weight:700;font-size:24px;line-height:1;color:var(--text-hi);
+.cmt-stat{font-family:var(--font-mono);font-weight:600;font-size:22px;line-height:1;color:var(--text-hi);
   font-variant-numeric:tabular-nums}
-.cmt-stat-hp{color:var(--measure)}
+.cmt-stat-hp{color:var(--model)}
 .cmt-unit{font-size:12px;font-weight:700;line-height:1;color:var(--text-3);margin-left:3px}
-.cmt-proven{font-family:var(--font-mono);font-size:9.5px;font-weight:600;color:var(--verify);
+.cmt-proven{font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--verify);
   border:1px solid var(--verify-bd);border-radius:var(--r-chip);padding:2px 6px;white-space:nowrap}
 .cmt-mods{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);white-space:nowrap}
 .cmt-summary{margin-top:8px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
@@ -1832,9 +1877,12 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .tm-hero-lbl{font-family:var(--font-mono);font-size:10px;font-weight:400;line-height:normal;
   letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
 .tm-hero-row{display:flex;align-items:baseline;gap:8px;margin-top:2px}
-.tm-hero-val{font-family:var(--font-ui);font-weight:700;font-size:52px;line-height:.9;
-  letter-spacing:normal;color:var(--measure);font-variant-numeric:tabular-nums}
-.tm-hero-unit{font-size:22px;color:var(--text-3)}
+/* Readout L (§5): Plex Mono 600 40px, unit 16px. */
+.tm-hero-val{font-family:var(--font-mono);font-weight:600;font-size:40px;line-height:1;
+  letter-spacing:normal;color:var(--readout);font-variant-numeric:tabular-nums}
+/* BUG-038: no verified run, no number. */
+.tm-hero-none{font-family:var(--font-ui);font-weight:600;font-size:17px;line-height:1.3;color:var(--text-2)}
+.tm-hero-unit{font-size:16px;font-weight:500;color:var(--text-2);margin-left:2px}
 .tm-hero-right{text-align:right;padding-bottom:4px}
 .tm-hero-pct{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3);margin-top:5px}
 .tm-body{padding:13px 18px 0}
@@ -1845,26 +1893,27 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
 
 /* ── FIELD BANDS (#4c) ──
-   Four counts, your band highlighted, your true position a --measure line. */
+   Four counts, your band highlighted, your true position a --model line. */
 .tm-h2-field{margin-bottom:9px}
 .fb{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
 .fb-row{display:flex;align-items:center;gap:9px}
 .fb-lbl{width:74px;flex:none;text-align:right;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
-.fb-lbl-mine{color:var(--measure);font-weight:600}
+.fb-lbl-mine{color:var(--model);font-weight:600}
 .fb-track{flex:1;height:14px;border-radius:2px;background:var(--surface-raised);overflow:hidden;position:relative}
 .fb-fill{height:100%;background:var(--track)}
 .fb-fill-mine{background:var(--fill-neutral)}
-.fb-you{position:absolute;top:0;bottom:0;width:2px;background:var(--measure)}
+.fb-you{position:absolute;top:0;bottom:0;width:2px;background:var(--model)}
 .fb-n{width:24px;flex:none;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
 .fb-n-mine{color:var(--text-body)}
 .fb-cap{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.04em;color:var(--text-3);margin-top:1px;line-height:normal}
 
 /* ── HAS YOUR NEXT PART (#4d) ──
-   Leads the card, above the numbers. Blue: a fact about relevance. */
+   Leads the card, above the numbers. A label about relevance, so neutral (v4:
+   blue is only for numbers computed for your car). */
 .cmt-next{display:flex;align-items:center;gap:7px;margin:9px 0 0;padding:7px 9px;
-  border:1px solid var(--relevant-bd);background:var(--relevant-bg);border-radius:5px}
-.cmt-next-tag{font-family:var(--font-mono);font-size:9.5px;font-weight:600;letter-spacing:.1em;
-  color:var(--relevant);flex:none}
+  border:1px solid var(--line-strong);background:var(--surface);border-radius:5px}
+.cmt-next-tag{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
+  color:var(--text-2);flex:none}
 .cmt-next-txt{flex:1;min-width:0;font-family:var(--font-ui);font-weight:600;font-size:13px;line-height:normal;
   color:var(--text-hi);overflow:hidden;text-overflow:ellipsis}
 
@@ -1880,7 +1929,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   text-transform:uppercase;color:var(--text-3);white-space:nowrap}
 .plan-body{padding:10px 18px 0}
 /* FLAGGED: 30px, under the 44px target floor. Matched to #4f. */
-.plan-change{margin-left:auto;min-height:30px;padding:0 11px;border:1px solid var(--line-dashed);
+.plan-change{margin-left:auto;min-height:30px;padding:0 11px;border:1px solid var(--line-control);
   border-radius:15px;background:transparent;color:var(--text-2);font-family:var(--font-mono);
   font-size:10px;font-weight:400;letter-spacing:.06em;text-transform:uppercase;cursor:pointer;
   white-space:nowrap}
@@ -1900,21 +1949,24 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .lb-row-top{background:var(--surface-raised);border-color:var(--line-strong)}
 .lb-rank{flex:none;width:30px;font-family:var(--font-ui);font-weight:700;font-size:20px;color:var(--text-3);
   font-variant-numeric:tabular-nums}
-.lb-rank-top{color:var(--measure)}
+.lb-rank-top{color:var(--text-hi)}
 .lb-mid{flex:1;min-width:0}
 .lb-name{display:block;font-family:var(--font-ui);font-weight:600;font-size:15px;color:var(--text-hi);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb-spec{display:block;margin-top:1px;font-family:var(--font-mono);font-size:10px;color:var(--text-3);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lb-right{flex:none;text-align:right}
-.lb-time{display:block;font-family:var(--font-ui);font-weight:700;font-size:22px;line-height:1;
+/* Readout S (§5): Plex Mono 600 17px. */
+.lb-time{display:block;font-family:var(--font-mono);font-weight:600;font-size:17px;line-height:1.2;
   color:var(--text-hi);font-variant-numeric:tabular-nums}
 /* FLAGGED: 9px, under the 10px text minimum. Matched to #4e. */
-.lb-da{display:block;margin-top:2px;font-family:var(--font-mono);font-size:9px;color:var(--verify);
+.lb-da{display:block;margin-top:2px;font-family:var(--font-mono);font-size:10px;color:var(--text-3);
   white-space:nowrap}
-/* Your row: outlined in --measure, carrying the real gap to the next tier. */
-.lb-row-you{background:rgba(255,208,0,.05);border-color:rgba(255,208,0,.4)}
-.lb-row-you .lb-rank,.lb-row-you .lb-time{color:var(--measure)}
+/* Your row: outlined in --model (blue = your car), carrying the real gap to
+   the next tier. Was yellow, which now means "flag" (v4 §9.5). */
+.lb-row-you{background:var(--surface);border-color:var(--model-bd)}
+.lb-row-you .lb-rank{color:var(--text-3)}
+.lb-row-you .lb-time{color:var(--readout)}
 .lb-cta{width:100%;min-height:46px;margin:2px 0 14px;border:none;border-radius:var(--r-row);
   background:var(--action);color:var(--on-action);font-family:var(--font-ui);font-weight:700;
   font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
@@ -1926,19 +1978,25 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 /* 10px floor: the one sanctioned 9px exception is the muted "1400+ TOP END"
    bar label, not this. */
 .lb-divider-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.14em;color:var(--text-3)}
+/* BUG-027: the ranked list's expander. Same dashed rule as the dividers, but
+   a real button: orange label (pressable, v4), 44px target, global focus ring. */
+.lb-more{width:100%;min-height:44px;display:flex;align-items:center;gap:8px;padding:0;margin:0;
+  background:transparent;border:0;cursor:pointer;font:inherit}
+.lb-more-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.14em;color:var(--action)}
+.lb-divider-unranked{margin-top:6px}
 .lb-hidden{margin:0;padding:4px 1px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
   color:var(--text-3)}
 
 /* ── LEADERBOARD GATE ───────────────────────────────────────────────────────*/
 .lb-req{display:inline-flex;align-items:center;gap:5px;font-family:var(--font-mono);font-size:10px;
-  font-weight:600;letter-spacing:.1em;color:var(--verify);background:var(--verify-bg);
-  border:1px solid var(--verify-bd);border-radius:var(--r-chip);padding:3px 8px;margin-bottom:6px}
+  font-weight:600;letter-spacing:.1em;color:var(--text-3);background:transparent;
+  border:0;border-radius:var(--r-chip);padding:3px 0;margin-bottom:6px}
 .lb-you{margin-top:12px;padding:12px;border-radius:var(--r-card);background:var(--surface-raised);
-  border:1px solid var(--measure-bd)}
+  border:1px solid var(--model-bd)}
 .lb-you-hd{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure)}
-.lb-you-time{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;
-  color:var(--measure);margin-top:4px}
+  color:var(--text-2)}
+.lb-you-time{font-family:var(--font-mono);font-weight:600;font-size:30px;line-height:1;
+  color:var(--readout);margin-top:4px}
 .lb-you-gap{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);
   margin-top:4px}
 
@@ -1948,7 +2006,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .bmap{display:flex;flex-direction:column;gap:6px;list-style:none;margin:0;padding:0}
 .bmap-dense{gap:5px}
 ul.bmap-plan{gap:5px}
-.bmap-row{display:flex;align-items:stretch;gap:6px}
+.bmap-row{display:flex;align-items:stretch;gap:6px;position:relative}
 /* Every row ends in a price (#4a/#4f). Orphaned money reads red — that is the
    one place --danger is allowed to appear. */
 .bmap-price{font-family:var(--font-mono);font-size:11px;color:var(--text-3);flex:none;white-space:nowrap}
@@ -1960,7 +2018,7 @@ ul.bmap-plan{gap:5px}
 .bmap-dense .bmap-body{min-height:40px}
 .bmap-inst .bmap-body{background:var(--surface);border:1px solid var(--line)}
 .bmap-marker{font-family:var(--font-mono);font-size:11.5px;font-weight:400;flex-shrink:0}
-.bmap-marker-inst{color:var(--verify)}
+.bmap-marker-inst{color:var(--text-hi)}
 .bmap-marker-next{color:var(--action)}
 .bmap-marker-open{color:var(--text-3)}
 .bmap-text{min-width:0;display:flex;flex-direction:column;gap:1px}
@@ -1970,7 +2028,7 @@ ul.bmap-plan{gap:5px}
 .bmap-sub{font-family:var(--font-mono);font-size:10.5px;letter-spacing:normal;color:var(--text-3);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bmap-rm{flex-shrink:0;min-width:44px;min-height:44px;display:inline-flex;align-items:center;
-  justify-content:center;background:transparent;border:1px solid var(--line);border-radius:var(--r-row);
+  justify-content:center;background:transparent;border:1px solid var(--line-control);border-radius:var(--r-row);
   color:var(--text-3);font-size:18px;line-height:1;cursor:pointer}
 .bmap-rm:hover,.bmap-rm:active{color:var(--danger);border-color:var(--danger-bd)}
 
@@ -1981,18 +2039,29 @@ ul.bmap-plan{gap:5px}
 .hchip{flex:1;display:flex;align-items:center;justify-content:space-between;gap:6px;
   font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.06em;line-height:normal;
   padding:4px 9px;border-radius:var(--r-chip)}
-.hchip-ok{color:var(--verify);background:rgba(0,232,135,.05);border:1px solid rgba(0,232,135,.3)}
-.hchip-caution{color:var(--measure);background:var(--measure-bg);border:1px solid var(--measure-bd)}
+.hchip-ok{color:var(--text-2);background:transparent;border:1px solid var(--line)}
+.hchip-caution{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
+
+/* v4 C8: ✓ and ▲ are inline SVG, 8px in chips and labels, 16px standalone. */
+.glyph{display:inline-block;width:8px;height:8px;flex:none;margin-right:4px;vertical-align:.05em}
+.glyph-solo{margin-right:0;width:10px;height:10px}
+.glyph-lg{width:14px;height:14px;margin-right:0;vertical-align:-.1em}
 
 /* Visually hidden, still announced. */
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;
   clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* BUG-048: an absolutely positioned sr-only span with no positioned ancestor
+   is laid out against the page and stretched the document (Builds 2768px,
+   Garage 1508px), so the window scrolled and dragged the tab bar up. Every
+   tab's scroll area is its containing block, so nothing can escape it. */
+.garage-area,.parts-area,.times-area,.lb-area,.profile-area,.build-inner,
+.setup-area,.sp-scroll,.sheet-body{position:relative}
 
 /* Fuel hardware on a stock tune contributes zero to the estimate, so the row
    reads as inert rather than as an available gain. Text stays at the --text-3
    floor — dimming is done with the label, not by going below legal contrast. */
 .slot-card.fuel-inert .slot-name,.slot-card.fuel-inert .slot-desc-text{color:var(--text-3)}
-.t-inert{background:var(--measure-bg);color:var(--measure);border:1px solid var(--measure-bd)}
+.t-inert{background:transparent;color:var(--text-2);border:1px solid var(--line)}
 
 /* ── DENSITY + HIT TARGETS (06-accessibility.md) ─────────────────────────────
    44px minimum, no exceptions — including like buttons, dismiss ✕ glyphs and
@@ -2015,13 +2084,12 @@ ul.bmap-plan{gap:5px}
 .mtbtn{flex:1}
 /* The tab bar's 52px + 22px safe area now lives with the rest of its rules. */
 
-/* ── REDUCED MOTION (06-accessibility.md) ───────────────────────────────────
-   Only the bar fill and ceiling tick are meant to animate at all; honour the
-   preference by dropping every transition and the spinner rotation. */
+/* ── REDUCED MOTION (06-accessibility.md, v4 §7) ─────────────────────────────
+   Under reduce there is no motion at all: no fade, no fill animation, no
+   spinner rotation. Values jump. */
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{
-    animation-duration:.01ms !important;animation-iteration-count:1 !important;
-    transition-duration:.01ms !important;scroll-behavior:auto !important}
+    animation:none !important;transition:none !important;scroll-behavior:auto !important}
 }
 
 /* ── PARTS · STAGED LIST (#8a) ──────────────────────────────────────────────
@@ -2051,7 +2119,7 @@ ul.bmap-plan{gap:5px}
 .sp-h2-cur .sp-h2-rule{border-top-color:var(--action)}
 .sp-h2-cur .sp-h2-count{color:var(--action);font-weight:600}
 /* Rungs already behind you read as settled, not as pending work. */
-.sp-h2-done .sp-h2-lbl{color:var(--verify)}
+.sp-h2-done .sp-h2-lbl{color:var(--text-2)}
 
 /* Far-future groups collapse behind a real disclosure button. */
 .sp-h2-collapsed{display:block;padding:10px 0 0}
@@ -2079,9 +2147,9 @@ ul.bmap-plan{gap:5px}
 .sp-row-inert .sp-name{color:var(--text-3)}
 .sp-mark{font-family:var(--font-mono);font-size:11px;flex:none;line-height:1}
 .sp-mark-open{color:var(--text-3)}
-.sp-mark-inst{color:var(--verify)}
+.sp-mark-inst{color:var(--text-hi)}
 .sp-mark-next{color:var(--action)}
-.sp-mark-enabler{color:var(--relevant)}
+.sp-mark-enabler{color:var(--model)}
 .sp-body{flex:1;min-width:0}
 .sp-name{display:block;font-family:var(--font-ui);font-weight:600;font-size:14px;color:var(--text-2);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2091,12 +2159,12 @@ ul.bmap-plan{gap:5px}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sp-metric{text-align:right;flex:none}
 .sp-gain{display:block;font-family:var(--font-ui);font-weight:700;font-size:14px;line-height:1;
-  color:var(--measure)}
+  color:var(--model)}
 .sp-row-next .sp-gain{font-size:15px}
 .sp-gain-none{color:var(--text-3)}
 /* ENABLER, never "+0" — "+0" reads as worthless on a row that unlocks a tier. */
 .sp-enabler-lbl{display:block;font-family:var(--font-mono);font-size:10px;font-weight:600;
-  color:var(--relevant);line-height:1.2}
+  color:var(--model);line-height:1.2}
 .sp-price{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:2px}
 .sp-price-only{font-family:var(--font-mono);font-size:10px;color:var(--text-3);flex:none}
 /* ── SLOT EXPANDED (#8b) ── */
@@ -2105,7 +2173,7 @@ ul.bmap-plan{gap:5px}
 .vcard.vrec{border-color:var(--line-strong);background:var(--surface-raised)}
 .vc-fyb-row{display:flex;align-items:center;gap:7px;margin-bottom:8px}
 .vc-fyb{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  text-transform:uppercase;color:var(--relevant);border:1px solid var(--relevant-bd);
+  text-transform:uppercase;color:var(--text-2);border:1px solid var(--line);
   border-radius:var(--r-chip);padding:2px 6px;flex:none}
 .vc-fyb-ev{flex:1;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
 .vc-reason{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-hi);
@@ -2131,12 +2199,12 @@ ul.bmap-plan{gap:5px}
 .rf-h3{margin:2px 0 8px;font-family:var(--font-mono);font-weight:600;font-size:10px;
   letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
 .dl-attach{width:100%;min-height:56px;display:flex;align-items:center;justify-content:center;gap:8px;
-  border:1px dashed var(--line-dashed);border-radius:var(--r-card);background:transparent;
+  border:1px solid var(--line-control);border-radius:var(--r-card);background:transparent;
   color:var(--text-2);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.06em;
   text-transform:uppercase;cursor:pointer}
 .dl-card{display:flex;align-items:center;gap:12px;min-height:74px;padding:12px 14px;
-  border:1px solid var(--verify-bd);border-radius:var(--r-card);background:var(--verify-bg)}
-.dl-tick{font-family:var(--font-mono);font-size:16px;color:var(--verify);flex:none}
+  border:1px solid var(--line-strong);border-radius:var(--r-card);background:var(--surface)}
+.dl-tick{font-family:var(--font-mono);font-size:16px;color:var(--text-2);flex:none}
 .dl-body{flex:1;min-width:0}
 .dl-name{display:block;font-family:var(--font-ui);font-weight:600;font-size:15px;color:var(--text-hi);
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -2144,14 +2212,16 @@ ul.bmap-plan{gap:5px}
 .dl-replace{flex:none;min-height:44px;display:flex;align-items:center;padding:0 4px;
   font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;
   color:var(--text-3);cursor:pointer}
-.dl-error{margin-top:8px;font-size:12px;line-height:1.45;color:var(--measure)}
+.dl-error{margin-top:8px;font-size:12px;line-height:1.45;color:var(--danger)}
 .rf-cons{display:flex;align-items:flex-start;gap:7px;margin-top:13px;border-radius:5px;padding:8px 10px}
-.rf-cons-ok{border:1px solid var(--verify-bd);background:var(--verify-bg)}
-.rf-cons-warn{border:1px solid var(--measure-bd);background:var(--measure-bg)}
+.rf-cons-ok{border:1px solid var(--line-strong);background:var(--surface-raised)}
+.rf-cons-warn{border:1px solid var(--caution-bd);background:var(--caution-bg)}
+.rf-cons-claim{border:1px dashed var(--line-control);background:transparent}
 .rf-cons-muted{border:1px solid var(--line);background:var(--surface)}
 .rf-cons-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;flex:none}
-.rf-cons-ok .rf-cons-lbl{color:var(--verify)}
-.rf-cons-warn .rf-cons-lbl{color:var(--measure)}
+.rf-cons-ok .rf-cons-lbl{color:var(--text-hi)}
+.rf-cons-warn .rf-cons-lbl{color:var(--caution)}
+.rf-cons-claim .rf-cons-lbl{color:var(--text-2)}
 .rf-cons-muted .rf-cons-lbl{color:var(--text-3)}
 .rf-cons-txt{flex:1;font-family:var(--font-ui);font-weight:600;font-size:13px;color:var(--text-hi);
   text-wrap:pretty}
@@ -2166,11 +2236,11 @@ ul.bmap-plan{gap:5px}
   padding:0;color:var(--text-2);font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;
   text-transform:uppercase;cursor:pointer}
 .setup-unsaved{margin-left:auto;font-family:var(--font-mono);font-size:10.5px;letter-spacing:.08em;
-  text-transform:uppercase;color:var(--measure)}
-.setup-heads{display:flex;align-items:center;gap:7px;border:1px solid var(--measure-bd);
-  background:var(--measure-bg);border-radius:5px;padding:8px 10px}
+  text-transform:uppercase;color:var(--text-2)}
+.setup-heads{display:flex;align-items:center;gap:7px;border:1px solid var(--caution-bd);
+  background:var(--caution-bg);border-radius:5px;padding:8px 10px}
 .setup-heads-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure);flex:none}
+  color:var(--caution);flex:none}
 .setup-heads-txt{flex:1;font-family:var(--font-ui);font-weight:600;font-size:13px;color:var(--text-hi)}
 .unsaved-scrim{align-items:center;justify-content:center;padding:0 26px}
 .unsaved{width:100%;max-width:360px;border:1px solid var(--line-strong);border-radius:12px;
@@ -2181,7 +2251,7 @@ ul.bmap-plan{gap:5px}
 .unsaved-primary{width:100%;min-height:46px;border:0;border-radius:var(--r-row);background:var(--action);
   color:var(--on-action);font-family:var(--font-ui);font-weight:700;font-size:13.5px;
   letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
-.unsaved-secondary{width:100%;min-height:46px;border:1px solid var(--line-dashed);
+.unsaved-secondary{width:100%;min-height:46px;border:1px solid var(--line-control);
   border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);
   font-size:11.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .unsaved-tertiary{width:100%;min-height:44px;border:0;background:transparent;color:var(--text-3);
@@ -2190,36 +2260,45 @@ ul.bmap-plan{gap:5px}
 
 /* ── GARAGE RUN CARD + PLAUSIBILITY (#7a · 09) ── */
 .grun{border:1px solid var(--line);border-radius:7px;background:var(--surface);padding:10px 12px}
-.grun-check{border-color:var(--measure-bd);background:var(--measure-bg)}
+.grun-check{border-color:var(--caution-bd);background:var(--caution-bg)}
 .grun-top{display:flex;align-items:baseline;gap:9px;flex-wrap:wrap}
-.grun-time{font-family:var(--font-ui);font-weight:700;font-size:26px;line-height:1;color:var(--measure)}
+.grun-time{font-family:var(--font-mono);font-weight:600;font-size:22px;line-height:1.1;font-variant-numeric:tabular-nums;color:var(--readout)}
+.grun-claim .grun-time{color:var(--text-2)}
+.grun-check .grun-time{color:var(--text-3)}
 .grun-unit{font-size:13px;color:var(--text-3)}
 .grun-meta{font-family:var(--font-mono);font-size:10.5px;color:var(--text-3)}
 .grun-note{margin:8px 0 0;font-family:var(--font-ui);font-size:12.5px;line-height:1.4;color:var(--text-2)}
 .grun-flag{display:flex;align-items:flex-start;gap:7px;margin-top:9px;padding-top:8px;
-  border-top:1px solid rgba(255,208,0,.2)}
+  border-top:1px solid var(--caution-bd)}
 .grun-flag-lbl{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure);flex:none}
+  color:var(--caution);flex:none}
 .grun-flag-why{flex:1;font-family:var(--font-ui);font-weight:600;font-size:12.5px;
   color:var(--text-hi);text-wrap:pretty}
-.grun-cta{width:100%;min-height:44px;margin-top:9px;border:1px solid var(--line-dashed);
+.grun-cta{width:100%;min-height:44px;margin-top:9px;border:1px solid var(--line-control);
   border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);
   font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 
 /* ── LEADERBOARD · HELD ENTRIES (09) ── */
-/* In the list, outside the ranking. Dashed, ▲ for a rank, REVIEW for ✓ LOG. */
-.lb-row-held{border:1px dashed var(--measure-bd);background:rgba(255,208,0,.04)}
-.lb-rank-held{font-family:var(--font-mono);font-size:13px;color:var(--measure)}
+/* In the list, outside the ranking. ▲ for a rank, ▲ HELD for the SHEET chip. v4: a
+   SOLID caution border (solid = we checked it), never dashed, never red. */
+.lb-row-held{border:1px solid var(--caution-bd);background:var(--caution-bg)}
+.lb-rank-held{font-family:var(--font-mono);font-size:13px;color:var(--caution)}
 .lb-row-held .lb-name{color:var(--text-2)}
-.lb-held-why{display:block;font-family:var(--font-mono);font-size:10px;color:var(--measure);margin-top:3px}
+.lb-held-why{display:block;font-family:var(--font-mono);font-size:10px;color:var(--caution);margin-top:3px}
 .lb-time-held{color:var(--text-3)}
-.lb-review{display:block;font-family:var(--font-mono);font-size:10px;color:var(--measure);margin-top:2px}
-.lb-log{display:block;font-family:var(--font-mono);font-size:10px;color:var(--verify);margin-top:2px}
+/* Board marks are the v4 §9.1 chips (SheetChip): SHEET, SHEET · UNCHECKED, ▲ HELD. */
+.lb-right .proof-chip{margin-top:4px}
 .lb-cond{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:3px}
 /* No time in THIS metric — neutral, because there is nothing to doubt. */
 .lb-row-notime{border:1px solid var(--line);background:transparent;cursor:default}
 .lb-rank-notime{font-family:var(--font-mono);font-size:12px;color:var(--text-3)}
 .lb-row-notime .lb-name{color:var(--text-2)}
+/* Unchecked sheet row (BUG-007): claim styling, v4 §9.1. Dashed, no fill,
+   time in --text-2, not a button (nothing to open). */
+.lb-row-unchecked{border:1px dashed var(--line-control);background:transparent;cursor:default}
+.lb-row-unchecked .lb-name{color:var(--text-2)}
+.lb-time-unchecked{color:var(--text-2)}
+.lb-cond-unchecked{margin-top:4px}
 .lb-notime-lbl{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3)}
 .lb-notime-et{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:2px}
 
@@ -2232,13 +2311,14 @@ ul.bmap-plan{gap:5px}
 .pfx-car{font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:2px}
 /* "Edit car" is a visible 34px chip here and on Garage — the header chip it
    replaces was 19px and nobody found it (08 §Flow requirements). */
-.pfx-editcar{flex:none;min-height:34px;padding:0 12px;border:1px solid var(--line-dashed);
+.pfx-editcar{flex:none;min-height:34px;padding:0 12px;border:1px solid var(--line-control);
   border-radius:17px;background:transparent;color:var(--text-2);font-family:var(--font-mono);
   font-size:10px;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
 .pfx-stats{display:flex;gap:16px;margin-top:12px;padding-top:11px;border-top:1px solid var(--line)}
-.pfx-stat-val{display:block;font-family:var(--font-ui);font-weight:700;font-size:21px;line-height:1;
+.pfx-stat-val{display:block;font-family:var(--font-mono);font-weight:600;font-size:19px;line-height:1.1;
   color:var(--text-hi)}
-.pfx-measure{color:var(--measure)}
+.pfx-readout{color:var(--readout)}
+.pfx-model{color:var(--model)}
 .pfx-est{font-size:15px;line-height:21px;white-space:nowrap}
 .pfx-none{color:var(--text-3)}
 .pfx-stat-lbl{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
@@ -2261,22 +2341,22 @@ ul.bmap-plan{gap:5px}
 .pfx-pill.on{background:var(--action);justify-content:flex-end}
 .pfx-thumb{width:18px;height:18px;border-radius:9px;background:var(--text-3)}
 .pfx-pill.on .pfx-thumb{background:var(--on-action)}
-.pfx-acct{border:1px solid var(--measure-bd);background:var(--measure-bg);
+.pfx-acct{border:1px solid var(--caution-bd);background:var(--caution-bg);
   border-radius:var(--r-row);padding:10px 12px}
-.pfx-acct-ok{border-color:var(--verify-bd);background:var(--verify-bg)}
+.pfx-acct-ok{border-color:var(--line-strong);background:var(--surface-raised)}
 .pfx-acct-hd{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
-  color:var(--measure)}
-.pfx-acct-hd-ok{color:var(--verify)}
+  color:var(--caution)}
+.pfx-acct-hd-ok{color:var(--text-hi)}
 .pfx-acct-body{margin:6px 0 0;font-size:12.5px;line-height:1.45;color:var(--text-2);text-wrap:pretty}
-.pfx-acct-sent{margin:8px 0 0;font-size:12.5px;color:var(--verify)}
+.pfx-acct-sent{margin:8px 0 0;font-size:12.5px;color:var(--text-hi)}
 .pfx-acct-form{margin-top:9px}
 .pfx-acct-row{display:flex;gap:8px;align-items:stretch;margin-top:4px}
 .pfx-acct-row .pf-input{flex:1;min-width:0}
-.pfx-acct-cta{min-height:44px;padding:0 14px;margin-top:9px;border:1px solid var(--line-dashed);
+.pfx-acct-cta{min-height:44px;padding:0 14px;margin-top:9px;border:1px solid var(--line-control);
   border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);
   font-size:11px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
 .pfx-acct-row .pfx-acct-cta{margin-top:0}
-.pfx-acct-cta:disabled{opacity:.5;cursor:default}
+.pfx-acct-cta:disabled{cursor:default;background:var(--surface-raised);border-color:var(--line);color:var(--text-3)}
 .pfx-about{font-size:11px;color:var(--text-2);line-height:1.7;font-weight:300}
 
 /* ── TIMES · THREE SEGMENTS (#7d) ── */
@@ -2285,7 +2365,16 @@ ul.bmap-plan{gap:5px}
 
 /* ── LEADERBOARD, now inside Times ── */
 .lb-req-line{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);
-  padding:10px 0 0}
+  padding:10px 18px 0}
+.lb-req-line-2{padding-top:2px}
+/* P1-20 result line (design §5.2): 10px mono --text-3; no box when empty. */
+.lb-result{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);padding:0 18px}
+.lb-result:not(:empty){padding-bottom:8px}
+/* D4-A attribution under the board: 10px mono --text-3, 44px link target. */
+.lb-source{margin:0;padding:0 1px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
+  color:var(--text-3)}
+.lb-source a{display:inline-flex;align-items:center;min-height:44px;color:var(--text-2);
+  text-decoration:underline;text-underline-offset:2px}
 
 /* ── BUILDS · COMMUNITY DISCOVERY (#7e) ── */
 /* The user's own build is the first row and the way back into their Garage. */
@@ -2302,7 +2391,7 @@ ul.bmap-plan{gap:5px}
   text-transform:uppercase;color:var(--text-3)}
 .cmt-nearby-body{margin:6px 0 0;font-size:13px;line-height:1.45;color:var(--text-2);text-wrap:pretty}
 .cmt-nearby-body strong{color:var(--text-hi);font-weight:600}
-.cmt-publish{width:100%;min-height:44px;margin-top:9px;border:1px solid var(--line-dashed);
+.cmt-publish{width:100%;min-height:44px;margin-top:9px;border:1px solid var(--line-control);
   border-radius:var(--r-row);background:transparent;color:var(--text-2);font-family:var(--font-mono);
   font-size:11px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 .cmt-sect{margin:10px 0 0;font-family:var(--font-mono);font-weight:600;font-size:10px;
@@ -2345,8 +2434,8 @@ function diffClass(d) {
 // ── PERF BAR COMPONENT ────────────────────────────────────────────────────
 // Impact tiers are a MEASUREMENT of how much a part changes the car, so they
 // climb the neutral→measure ramp. None of them is an action, so none is orange.
-const TIER_COLOR = { Moderate:"var(--text-2)", Significant:"var(--fill-neutral)", Transformative:"var(--measure)" };
-const TIER_BG    = { Moderate:"rgba(200,200,220,.07)", Significant:"rgba(200,200,220,.12)", Transformative:"var(--measure-bg)" };
+const TIER_COLOR = { Moderate:"var(--text-2)", Significant:"var(--fill-neutral)", Transformative:"var(--model)" };
+const TIER_BG    = { Moderate:"rgba(200,200,220,.07)", Significant:"rgba(200,200,220,.12)", Transformative:"var(--model-bg)" };
 
 function PerfBar({ slotId, metric }) {
   const d = PERF_TIERS[slotId];
@@ -2376,7 +2465,9 @@ function PerfBar({ slotId, metric }) {
 // as data accumulates: real leaderboard runs are plotted against the baseline and
 // their average deviation is surfaced, and any 60–130 time can be interpolated to
 // an estimated trap via trapForTime(). Lightweight inline SVG — no chart deps.
-function TrapChart({ leaderboard, bestRun60130, claim = false }) {
+// BUG-045: `kind` says what the plotted run IS, so the chart only says
+// "Your best" about the verified best. "best" | "claim" | "held" | "run".
+function TrapChart({ leaderboard, bestRun60130, kind = "best" }) {
   const [lookup, setLookup] = useState("");
   const uid = useId();
 
@@ -2435,7 +2526,7 @@ function TrapChart({ leaderboard, bestRun60130, claim = false }) {
         )}
         {real.map((d, i) => (
           <circle key={i} cx={d.x} cy={d.y} r="3.4" className="tc-real-dot">
-            <title>{`#${d.rank} ${d.driver}: ${d.t60130}s → ${d.mph} mph (ref ${d.ref})`}</title>
+            <title>{`${d.held ? "HELD " : d.rank != null ? `#${d.rank} ` : ""}${d.driver}: ${d.t60130}s → ${d.mph} mph (ref ${d.ref})`}</title>
           </circle>
         ))}
       </svg>
@@ -2443,7 +2534,7 @@ function TrapChart({ leaderboard, bestRun60130, claim = false }) {
       <div className="tc-legend">
         <span className="tc-legend-item"><i className="tc-sw-ref" />Reference</span>
         <span className="tc-legend-item"><i className="tc-sw-real" />Real runs ({real.length})</span>
-        {you && <span className="tc-legend-item"><i className="tc-sw-you" />{claim ? "You (claim)" : "You (est)"}</span>}
+        {you && <span className="tc-legend-item"><i className="tc-sw-you" />{kind === "claim" ? "You (claim)" : kind === "held" ? "You (held)" : "You (est)"}</span>}
       </div>
 
       {avgDelta != null && (
@@ -2463,7 +2554,7 @@ function TrapChart({ leaderboard, bestRun60130, claim = false }) {
         </div>
         {you && (
           <div className="tc-you-note">
-            {claim ? "This claimed" : "Your best"} 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
+            {kind === "claim" ? "This claimed" : kind === "held" ? "This held" : kind === "run" ? "This" : "Your best"} 60–130 ({you.t}s) projects to ~<strong>{you.est} mph</strong> trap
           </div>
         )}
       </div>
@@ -2706,7 +2797,7 @@ function runProof(run, { unchecked = false } = {}) {
 }
 
 // The badge is an <a>, never a <span> — it opens the logged run with its date,
-// DA and fuel. A claim renders in --measure at 75% opacity with a dashed border.
+// DA and fuel. A claim is uncoloured (--text-2) with a dashed border (v4 §9.1).
 function ProofBadge({ run, onOpen, unchecked = false }) {
   if (!run) return null;
   const p = runProof(run, { unchecked });
@@ -2714,7 +2805,7 @@ function ProofBadge({ run, onOpen, unchecked = false }) {
     <a className={`proof-chip proof-link${p.proven ? " proof-log" : " proof-claim"}`}
       href={`#run-${run.id}`}
       onClick={() => onOpen(run.id)}>
-      <span aria-hidden="true">{p.proven ? "✓ Proven ›" : "▲ CLAIM ›"}</span>
+      <span aria-hidden="true"><GlyphText text={p.proven ? "✓ Proven ›" : "▲ CLAIM ›"} /></span>
       <span className="sr-only">{p.words}. Open run detail</span>
     </a>
   );
@@ -2852,7 +2943,7 @@ function HealthChips({ installedMap }) {
 
 // ── FIELD BANDS (04-screens.md #4c) ─────────────────────────────────────────
 // "You vs the field" as four count bands, not a chart. Your position is a
-// --measure line inside your band, at its TRUE position within that band —
+// --model line inside your band, at its TRUE position within that band —
 // the trap chart moves to the run detail view.
 //
 // The mockup's 8.5 / 9.5 / 11.0 edges belong to its sample field. Hard-coding
@@ -3049,7 +3140,7 @@ function VariantCard({
         <div className="t-est-row">
           <div className="t-est-box">
             <div className="t-est-label">Est. time gain</div>
-            <div className="t-est-val">No sourced stock time yet</div>
+            <div className="t-est-val t-est-none">No sourced stock time yet</div>
           </div>
         </div>
       )}
@@ -3409,7 +3500,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
 
         {refitCount > 0 && (
           <div className="setup-heads" role="status">
-            <span className="setup-heads-lbl"><span aria-hidden="true">▲</span> HEADS UP</span>
+            <span className="setup-heads-lbl"><Glyph kind="triangle" />HEADS UP</span>
             <span className="setup-heads-txt">
               Changing model re-checks fitment on {refitCount} installed part{refitCount === 1 ? "" : "s"}
             </span>
@@ -3766,8 +3857,9 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
     })
     .filter(Boolean);
   const modCount = installedSlots.length;
-  // BUG-033: an unchecked 60-130 never becomes the page's best run.
-  const best60130 = bestCountableRun(runs, { modelId: profile.car, installedMap, board });
+  // BUG-033/038: the page's best is verified only: never a claim, never held.
+  const pageCtx = { modelId: profile.car, installedMap, board };
+  const best60130 = bestVerifiedRun(runs, pageCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, pageCtx) }).proven });
   const bestTime  = best60130 ? `${best60130.time}s` : (bestRun60130 ? `${bestRun60130.time}s` : "—");
   const fuelGuess = (runs.find(r => r.fuel) || {}).fuel || "—";
   const slug = `theproof.build/${handle}/${model.label.toLowerCase().replace(/\s+/g, "-")}`;
@@ -3790,15 +3882,15 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
         </div>
         <div className="pub-stats-row">
           <div className="pub-stat-cell">
-            <div className="pub-stat-val" style={{color:"var(--green)"}}>{bestTime}</div>
+            <div className="pub-stat-val">{bestTime}</div>
             <div className="pub-stat-lbl">Best 60–130</div>
           </div>
           <div className="pub-stat-cell">
-            <div className="pub-stat-val" style={{color:"var(--measure)"}}>{modCount || "—"}</div>
+            <div className="pub-stat-val">{modCount || "—"}</div>
             <div className="pub-stat-lbl">Mods</div>
           </div>
           <div className="pub-stat-cell">
-            <div className="pub-stat-val" style={{color:"var(--blue)"}}>{fuelGuess}</div>
+            <div className="pub-stat-val">{fuelGuess}</div>
             <div className="pub-stat-lbl">Fuel</div>
           </div>
         </div>
@@ -3905,9 +3997,9 @@ function CommunityBuildCard({ build, onView, userCar, nextRec }) {
           {build.estHp != null ? toWhp(build.estHp).toLocaleString() : "—"}<span className="cmt-unit">whp</span>
         </span>
         <span className="cmt-stat">
-          {proven ? build.bestT60130 : "—"}<span className="cmt-unit">s</span>
+          {proven ? <>{build.bestT60130}<span className="cmt-unit">s</span></> : "—"}
         </span>
-        {proven && <span className="cmt-proven">✓ PROVEN</span>}
+        {proven && <span className="cmt-proven"><GlyphText text="✓ PROVEN" /></span>}
         <span className="cmt-mods">{build.modCount} mods</span>
       </div>
 
@@ -4050,6 +4142,7 @@ export default function TheProof() {
   // #7e: the default is the whole 4.0T population, never the user's own model.
   const [buildSort, setBuildSort]       = useState("all4");   // "all4" | "like" | "fast" | "mods"
   const [lbClass, setLbClass]           = useState("all");    // see LB_CLASSES
+  const [lbExpanded, setLbExpanded]     = useState(false);    // BUG-027: ranked #4–#N shown
   const [communityBuilds, setCommunityBuilds]   = useState([]);
   const [communityLoading, setCommunityLoading] = useState(false);
   const [viewedBuild, setViewedBuild]   = useState(null);  // {profile, installedMap} for community sheet
@@ -4299,7 +4392,9 @@ export default function TheProof() {
           // and another on its own page.
           const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
           // BUG-033: only a 60-130 something can check counts as their best.
-          const best60 = bestCountableRun(userRuns, { modelId: car.id, installedMap: installed, board: LEADERBOARD });
+          // BUG-038: a build's best (and its ✓ PROVEN) is verified only.
+          const buildCtx = { modelId: car.id, installedMap: installed, board: LEADERBOARD };
+          const best60 = bestVerifiedRun(userRuns, buildCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, buildCtx) }).proven });
           // A trap counts as a best only on a 60-130 run something checked.
           const bestTrapRun = userRuns
             .filter(r => r.trap != null && !isUncheckedRun(r, { modelId: car.id, installedMap: installed, board: LEADERBOARD }))
@@ -4935,6 +5030,11 @@ Fields to extract:
   // not have to be datalogged to be checked — a claim that the model cannot
   // account for is exactly the case #7a exists to surface.
   const bestRunVerdict = judgeMyRun(bestRun60130);
+  // BUG-038: the only run that may headline as "your best" (Times hero,
+  // Profile, share card, public page). Same predicate as your board row:
+  // evidence (myProof) AND checked AND not held (judgeMyRun). A held run or a
+  // claim never headlines; with no verified run the hero says so.
+  const verifiedBest = bestVerifiedRun(runs, myCheckCtx, { isProven: r => myProof(r).proven, judge: judgeMyRun });
   // Quarter-mile runs are never checked (judgeTime is 60-130 only), so they are
   // claims (Darrell, 2026-11-30): the tile shows the LATEST one, labelled a
   // claim, never a "best".
@@ -4980,13 +5080,32 @@ Fields to extract:
     </div>
   ) : null;
 
+  // ── RANK IS DERIVED, NEVER STORED (09) ───────────────────────────────────
+  // The shipped board placed 4.33 above 4.10 because it rendered whatever the
+  // `rank` column said. Rank is now an ascending sort over VERIFIED rows and
+  // nothing else, so the displayed order cannot disagree with the displayed
+  // times. The band self-calibrates off the whole population, not the filtered
+  // slice, so switching class filters never changes who is held.
+  const lbCalibration = trapOffset(liveLeaderboard, timeForTrap);
+  const judgeBoardRow = r => judgeTime({
+    t60130: r.t60130, mph: r.mph, offset: lbCalibration.offset, timeForTrap,
+  });
+  // BUG-022: the whole board, unfiltered, ranked by the same rankBoard and
+  // judge as Times → Leaderboard on "All". Every surface outside the board that
+  // shows a sheet row's rank or proof (Builds cards, trap-chart tooltips) reads
+  // it from here, never from the stored `rank` column.
+  const boardAll = rankBoard(liveLeaderboard, judgeBoardRow);
+  const boardRows = boardAll.all.map(j => ({ ...j.row, rank: j.rank, held: j.held }));
+
   const runCardsJSX = filteredRuns.map(run => {
     const isOpen   = selectedRunId===run.id;
     const hasSplits = run.splits && Object.keys(run.splits).length>0;
     const proof     = myProof(run);
+    // BUG-038: held wins over evidence. A held run is never shown as ✓ LOG.
+    const held      = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
     return (
       <div key={run.id} id={`run-${run.id}`}
-        className={`run-card${isOpen?" selected":""}${proof.proven?"":" run-claim"}`}>
+        className={`run-card${isOpen?" selected":""}${held?" run-held":proof.proven?"":" run-claim"}`}>
         <button className="run-del" aria-label={`Delete the ${run.type} run logged ${run.date}`}
           onClick={e=>{e.stopPropagation();deleteRun(run.id);}}>
           <span aria-hidden="true">×</span>
@@ -4998,9 +5117,9 @@ Fields to extract:
           <span className="run-date">{run.date}</span>
           <span className="run-proof-row">
             <span className="run-type">{run.type}</span>
-            <span className={`proof-chip${proof.proven?" proof-log":" proof-claim"}`}>
-              <span aria-hidden="true">{proof.label}</span>
-              <span className="sr-only">{proof.words}</span>
+            <span className={`proof-chip${held?" proof-held":proof.proven?" proof-log":" proof-claim"}`}>
+              <span aria-hidden="true"><GlyphText text={held ? "▲ HELD" : proof.label} /></span>
+              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : proof.words}</span>
             </span>
           </span>
         </div>
@@ -5013,25 +5132,25 @@ Fields to extract:
           )}
           {run.et!=null && (
             <div>
-              <div className="run-time-big" style={{color:"var(--blue)"}}>{run.et}s</div>
+              <div className="run-time-big">{run.et}s</div>
               <div className="run-time-lbl">1/4 ET</div>
             </div>
           )}
           {run.et8th!=null && (
             <div>
-              <div className="run-time-big" style={{color:"var(--blue)"}}>{run.et8th}s</div>
+              <div className="run-time-big">{run.et8th}s</div>
               <div className="run-time-lbl">1/8 ET</div>
             </div>
           )}
           {run.mph!=null && !run.et && !run.et8th && (
             <div>
-              <div className="run-time-big" style={{color:"var(--measure)"}}>{run.mph}</div>
+              <div className="run-time-big">{run.mph}</div>
               <div className="run-time-lbl">mph</div>
             </div>
           )}
           {run.trap!=null && (
             <div>
-              <div className="run-time-big" style={{color:"var(--measure)"}}>{run.trap}</div>
+              <div className="run-time-big">{run.trap}</div>
               <div className="run-time-lbl">trap mph</div>
             </div>
           )}
@@ -5050,7 +5169,8 @@ Fields to extract:
           <div className="run-detail" id={`run-detail-${run.id}`}>
             {/* #4c: "TRAP CHART IN DETAIL VIEW" — it is no longer a top-level
                 toggle on Times, it lives here, against the run you opened. */}
-            <TrapChart leaderboard={liveLeaderboard} bestRun60130={run} claim={!proof.proven} />
+            <TrapChart leaderboard={boardRows} bestRun60130={run}
+              kind={held ? "held" : !proof.proven ? "claim" : verifiedBest && run.id === verifiedBest.id ? "best" : "run"} />
             <div className="run-detail-grid">
               {run.surface && <div className="rdg-item"><span className="rdg-label">Surface</span><span className="rdg-val">{surfaceLabel(run.surface)}</span></div>}
               {run.fuel    && <div className="rdg-item"><span className="rdg-label">Fuel</span><span className="rdg-val">{run.fuel}</span></div>}
@@ -5119,13 +5239,13 @@ Fields to extract:
         </div>
 
         {/* Three tiles: hp / 60–130 / quarter mile. All three are the numbers
-            you came here for, so all three are --measure — not a mix of
-            yellow, green and blue (02-color-rules.md). */}
+            you came here for. v4: white when measured, blue when estimated,
+            --text-2 when claimed; green only on the ✓ suffix. */}
         <div className="gh-stats">
           <div className="gh-stat gh-stat-wide">
             <div className="gh-stat-lbl">Est. WHP</div>
             <div className="gh-stat-row">
-              <span className="gh-stat-val">{toWhp(totalHp)}</span>
+              <span className="gh-stat-val gh-model">{toWhp(totalHp)}</span>
               {shownGainWhp > 0 && (
                 <span className="gh-stat-sfx gh-gain">+{shownGainWhp}</span>
               )}
@@ -5143,19 +5263,19 @@ Fields to extract:
             {bestRun60130 && !bestRunVerdict.held ? (
               <>
                 <div className="gh-stat-row">
-                  <span className="gh-stat-val">{bestRun60130.time}</span>
+                  <span className={`gh-stat-val${myProof(bestRun60130).proven ? "" : " gh-claim"}`}>{bestRun60130.time}</span>
                   {myProof(bestRun60130).proven
-                    ? <span className="gh-stat-sfx gh-gain"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
+                    ? <span className="gh-stat-sfx gh-verified"><Glyph kind="check" className="glyph-solo" /><span className="sr-only">proven</span></span>
                     : <span className="gh-stat-sfx">claim</span>}
                 </div>
-                {likelyRange && <div className="gh-stat-sub">est {likelyRange.text}</div>}
+                {likelyRange && <div className="gh-stat-sub">est <span className="gh-model">{likelyRange.text}</span></div>}
               </>
             ) : likelyRange ? (
               // BUG-031 / R11: the range never breaks at the dash, and "est"
               // sits under it, so the value gets the tile's whole width at 375px.
               <>
                 <div className="gh-stat-row">
-                  <span className={`gh-stat-val gh-stat-est${likelyRange.text.length > 8 ? " gh-stat-est-xlong"
+                  <span className={`gh-stat-val gh-model gh-stat-est${likelyRange.text.length > 8 ? " gh-stat-est-xlong"
                     : likelyRange.text.length > 7 ? " gh-stat-est-long" : ""}`} aria-hidden="true">{likelyRange.text}</span>
                   <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
                 </div>
@@ -5175,15 +5295,15 @@ Fields to extract:
             {claimRun14 ? (
               <>
                 <div className="gh-stat-row">
-                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">{claimRun14.et}</span>
+                  <span className="gh-stat-val gh-claim gh-stat-est" aria-hidden="true">{claimRun14.et}</span>
                   <span className="sr-only">Quarter mile {claimRun14.et} seconds{claimRun14.trap ? ` at ${claimRun14.trap} miles per hour` : ""}, your latest claim.</span>
                 </div>
-                <div className="gh-stat-sub" aria-hidden="true">▲ claim{claimRun14.trap ? ` · @${claimRun14.trap}` : ""}</div>
+                <div className="gh-stat-sub" aria-hidden="true"><Glyph kind="triangle" />claim{claimRun14.trap ? ` · @${claimRun14.trap}` : ""}</div>
               </>
             ) : likely?.et != null ? (
               <>
                 <div className="gh-stat-row">
-                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">≈{likely.et.toFixed(1)}</span>
+                  <span className="gh-stat-val gh-model gh-stat-est" aria-hidden="true">≈{likely.et.toFixed(1)}</span>
                   <span className="gh-stat-sfx" aria-hidden="true">est</span>
                   <span className="sr-only">Estimated quarter mile about {likely.et.toFixed(1)} seconds at about {Math.round(likely.trap)} miles per hour.</span>
                 </div>
@@ -5245,7 +5365,7 @@ Fields to extract:
             <span>Run log</span>
             <span className="section-count">{runs.length} run{runs.length===1?"":"s"}</span>
           </h2>
-          <div className={`grun${bestRunVerdict.held ? " grun-check" : ""}`}>
+          <div className={`grun${bestRunVerdict.held ? " grun-check" : myProof(bestRun60130).proven ? "" : " grun-claim"}`}>
             <div className="grun-top">
               <span className="grun-time">{bestRun60130.time}<span className="grun-unit">s</span></span>
               <span className="grun-meta">
@@ -5256,7 +5376,7 @@ Fields to extract:
             {bestRunVerdict.held && (
               <>
                 <div className="grun-flag">
-                  <span className="grun-flag-lbl"><span aria-hidden="true">▲</span> CHECK</span>
+                  <span className="grun-flag-lbl"><Glyph kind="triangle" />CHECK</span>
                   <span className="grun-flag-why">{heldReason(bestRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}</span>
                 </div>
                 <button type="button" className="grun-cta" onClick={()=>{
@@ -5357,12 +5477,13 @@ Fields to extract:
   // "faster than N% of field" (#4c) — computed over the VERIFIED field, the
   // same population the ranking uses, so the percentile and the board can
   // never disagree. A held run is not compared at all; it is under review.
-  const verifiedField = liveLeaderboard
-    .filter(r => !judgeTime({ t60130: r.t60130, mph: r.mph, offset: myBandOffset, timeForTrap }).held)
-    .map(r => Number(r.t60130)).filter(Number.isFinite);
+  // BUG-007: the field is the RANKED rows only, so an unchecked sheet time
+  // (no trap to check it against) no longer counts either.
+  const verifiedField = boardAll.ranked
+    .map(j => Number(j.row.t60130)).filter(Number.isFinite);
   const fieldPercentile = (() => {
-    if (!bestRun60130 || judgeMyRun(bestRun60130).held) return null;
-    const mine = parseFloat(bestRun60130.time);
+    if (!verifiedBest) return null;
+    const mine = parseFloat(verifiedBest.time);
     if (!Number.isFinite(mine) || verifiedField.length === 0) return null;
     return Math.round((verifiedField.filter(t => t > mine).length / verifiedField.length) * 100);
   })();
@@ -5393,12 +5514,12 @@ Fields to extract:
       if (c) return c;
     }
     if (!proven) {
-      return { tone: "warn", label: "▲ WON'T RANK",
+      return { tone: "claim", label: "▲ WON'T RANK",
         text: "No datalog attached — this saves as a claim and stays off the board." };
     }
     if (!isRoll) {
       // Darrell, 2026-11-30: only 60-130 is checked, so any other type is a claim.
-      return { tone: "warn", label: "▲ SAVES AS A CLAIM",
+      return { tone: "claim", label: "▲ SAVES AS A CLAIM",
         text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
     }
     // Which board: the class the build's own turbo puts it in, read the same
@@ -5443,7 +5564,7 @@ Fields to extract:
 
       {timesView === "board" ? renderLeaderboard() : timesView === "trap" ? (
         <div className="tm-body">
-          <TrapChart leaderboard={liveLeaderboard} bestRun60130={bestRun60130 || null} />
+          <TrapChart leaderboard={boardRows} bestRun60130={verifiedBest} />
         </div>
       ) : (
       <>
@@ -5452,14 +5573,20 @@ Fields to extract:
         <div className="tm-hero-left">
           <div className="tm-hero-lbl">Your best</div>
           <div className="tm-hero-row">
-            <span className="tm-hero-val">
-              {runsLoading ? "…" : bestRun60130 ? bestRun60130.time : "—"}
-              <span className="tm-hero-unit">s</span>
-            </span>
+            {runsLoading ? (
+              <span className="tm-hero-val">…</span>
+            ) : verifiedBest ? (
+              <span className="tm-hero-val">
+                {verifiedBest.time}
+                <span className="tm-hero-unit">s</span>
+              </span>
+            ) : (
+              <span className="tm-hero-none">No verified run yet</span>
+            )}
           </div>
         </div>
         <div className="tm-hero-right">
-          <ProofBadge run={bestRun60130} unchecked={isUncheckedRun(bestRun60130, myCheckCtx)}
+          <ProofBadge run={verifiedBest} unchecked={isUncheckedRun(verifiedBest, myCheckCtx)}
             onOpen={id=>{ setActiveTab("times"); setSelectedRunId(id); }} />
           {fieldPercentile != null && (
             <div className="tm-hero-pct">faster than {fieldPercentile}% of field</div>
@@ -5473,7 +5600,7 @@ Fields to extract:
           ranking and the percentile above it. */}
       <FieldBands
         times={verifiedField}
-        mine={bestRun60130 && !judgeMyRun(bestRun60130).held ? parseFloat(bestRun60130.time) : null}
+        mine={verifiedBest ? parseFloat(verifiedBest.time) : null}
       />
 
       <h2 className="section-title">
@@ -5522,7 +5649,7 @@ Fields to extract:
               <span aria-hidden="true">↥</span> Attach datalog (.csv / .txt)
             </label>
           )}
-          {datalogError && <div className="dl-error" role="status">{datalogError}</div>}
+          {datalogError && <div className="dl-error" role="alert">{datalogError}</div>}
 
           {/* Draggy screenshot upload */}
           <div className="draggy-upload-area">
@@ -5674,7 +5801,7 @@ Fields to extract:
             if (!c) return null;
             return (
               <div className={`rf-cons rf-cons-${c.tone}`} role="status">
-                <span className="rf-cons-lbl">{c.label}</span>
+                <span className="rf-cons-lbl"><GlyphText text={c.label} /></span>
                 <span className="rf-cons-txt">{c.text}</span>
               </div>
             );
@@ -5732,15 +5859,18 @@ Fields to extract:
         return s ? { name: canonicalSlotName(s), brand: getVariantById(sid, vid)?.brand || "" } : null;
       })
       .filter(Boolean);
-    const best = bestCountableRun(runs, myCheckCtx);   // BUG-033: never an unchecked claim
+    const best = verifiedBest;   // BUG-033/038: never a claim, never held
     const fuel = (runs.find(r => r.fuel) || {}).fuel || "—";
     const initials = getInitials(profile.name);
     // Rank is a real placement or nothing — never a placeholder number.
     // NULL IS NOT ZERO (09): quarter-mile-only entries have no 60–130 time, and
     // Number(null) is 0, which would count every one of them as faster than you.
-    const myRank = myBoardRuns.proven
-      ? liveLeaderboard.filter(r => Number.isFinite(Number(r.t60130)) && r.t60130 != null
-          && Number(r.t60130) < parseFloat(myBoardRuns.proven.time)).length + 1
+    // BUG-038: the same gate as your board row: a held run has no rank.
+    // BUG-007: counted over the board's RANKED rows (boardAll), the same
+    // population the board places you in, so held and unchecked sheet rows
+    // ahead of you don't push your number down.
+    const myRank = myBoardRuns.proven && !myRunVerdict.held
+      ? boardAll.ranked.filter(j => Number(j.row.t60130) < parseFloat(myBoardRuns.proven.time)).length + 1
       : null;
     const handle = `${(profile.name || "yourname").toLowerCase().replace(/\s+/g, "_")}/${currentModel.label.toLowerCase().replace(/\s+/g, "-")}`;
 
@@ -5760,15 +5890,15 @@ Fields to extract:
         </div>
         <div className="pfx-stats">
           <span className="pfx-stat">
-            <span className="pfx-stat-val pfx-measure">{toWhp(totalHp)}</span>
+            <span className="pfx-stat-val pfx-model">{toWhp(totalHp)}</span>
             <span className="pfx-stat-lbl">WHP</span>
           </span>
           <span className="pfx-stat">
             {best || !likelyRange ? (
-              <span className="pfx-stat-val pfx-measure">{best ? best.time : "—"}</span>
+              <span className="pfx-stat-val pfx-readout">{best ? best.time : "—"}</span>
             ) : (
               <>
-                <span className="pfx-stat-val pfx-measure pfx-est" aria-hidden="true">{likelyRange.text}</span>
+                <span className="pfx-stat-val pfx-model pfx-est" aria-hidden="true">{likelyRange.text}</span>
                 <span className="sr-only">Estimated 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
               </>
             )}
@@ -5835,15 +5965,15 @@ Fields to extract:
         </div>
         <div className="sc-stats">
           <div className="sc-stat">
-            <div className="sc-stat-val" style={{color:"var(--green)"}}>{best ? `${best.time}s` : "—"}</div>
+            <div className="sc-stat-val">{best ? `${best.time}s` : "—"}</div>
             <div className="sc-stat-lbl">Best run</div>
           </div>
           <div className="sc-stat">
-            <div className="sc-stat-val" style={{color:"var(--measure)"}}>{instSlots.length || "—"}</div>
+            <div className="sc-stat-val">{instSlots.length || "—"}</div>
             <div className="sc-stat-lbl">Mods</div>
           </div>
           <div className="sc-stat">
-            <div className="sc-stat-val" style={{color:"var(--blue)"}}>{fuel}</div>
+            <div className="sc-stat-val">{fuel}</div>
             <div className="sc-stat-lbl">Fuel</div>
           </div>
         </div>
@@ -5876,7 +6006,7 @@ Fields to extract:
         </div>
       ) : (
         <div className="pfx-acct">
-          <div className="pfx-acct-hd"><span aria-hidden="true">▲</span> THIS DEVICE ONLY</div>
+          <div className="pfx-acct-hd"><Glyph kind="triangle" />THIS DEVICE ONLY</div>
           <p className="pfx-acct-body">
             Your build and runs live on this phone. Clear your browser and they&rsquo;re gone.
           </p>
@@ -6030,7 +6160,7 @@ Fields to extract:
   // The mockup gives every screen the same header and varies only this: a
   // bordered chip where it states build state, plain mono text elsewhere.
   // Verbatim per screen — #4a "Stage 2", #4b "Stock", #4c "60–130 MPH",
-  // #4d "103 BUILDS", #4e "✓ DATALOG REQUIRED", #4f "End-state plan",
+  // #4d "103 BUILDS", #4e (a datalog-gate claim, dropped by BUG-008), #4f "End-state plan",
   // #5b "2016 S6 · STAGE 2".
   // ── WHAT THIS CAR IS, DERIVED FROM THE BUILD ────────────────────────────
   // The header chip states the tune stage and, once a turbo is fitted, WHICH
@@ -6071,10 +6201,10 @@ Fields to extract:
       // tune step; the turbo class would push this past the header's width.
       return { text: `${profile.year || ""} ${currentModel.label} · ${tuneStageName.toUpperCase()}`.trim(),
                action: openSetup, describe: buildStateLabel };
-    // Times owns the board now, so the header states the gate on the segment
-    // that has one and the metric everywhere else (#7d).
-    if (activeTab === "times" && timesView === "board")
-      return { text: "✓ DATALOG GATED", tone: "verify" };
+    // Times owns the board now. BUG-008: the board segment used to read
+    // a ✓ datalog-gate claim, but its rows come from the community sheet and we
+    // hold no log for any of them, so the slug states the metric, as the
+    // other Times segments do. The board's own header line says what ranks.
     if (activeTab === "times")   return { text: "60–130 MPH", lg: true };
     if (activeTab === "builds")
       return { text: `${communityCount} BUILDS`, lg: true };
@@ -6100,43 +6230,50 @@ Fields to extract:
     { id: "profile", label: "profile", count: 0,                 onSelect: goTab("profile") },
   ];
 
-  const lbPool = lbClass === "all"
-    ? liveLeaderboard
-    : liveLeaderboard.filter(r => lbClassOf(r) === lbClass);
-
-  // ── RANK IS DERIVED, NEVER STORED (09) ───────────────────────────────────
-  // The shipped board placed 4.33 above 4.10 because it rendered whatever the
-  // `rank` column said. Rank is now an ascending sort over VERIFIED rows and
-  // nothing else, so the displayed order cannot disagree with the displayed
-  // times. The band self-calibrates off the whole population, not the filtered
-  // slice, so switching class filters never changes who is held.
-  const lbCalibration = trapOffset(liveLeaderboard, timeForTrap);
-  const judgeBoardRow = r => judgeTime({
-    t60130: r.t60130, mph: r.mph, offset: lbCalibration.offset, timeForTrap,
-  });
-  const board = rankBoard(lbPool, judgeBoardRow);
+  // MP-3 → A (P1-20): the board is ranked once (boardAll, above) and a class
+  // filter only chooses which rows show, so every row keeps its whole-board
+  // rank (gaps visible) and the held and unchecked sets never change with it.
+  const board = lbClass === "all"
+    ? boardAll
+    : filterBoard(boardAll, r => lbClassOf(r) === lbClass);
   const LB_TOP = 3;
-  const lbShown  = board.ranked.slice(0, LB_TOP);
-  const lbHidden = Math.max(0, board.ranked.length - lbShown.length);
+  const { shown: lbShown, more: lbMore } = rankedView(board.ranked, { top: LB_TOP, expanded: lbExpanded });
 
   // ── LEADERBOARD (#7d, third segment of Times) ─────────────────────
   // Moved out of Builds. One competitive surface, one population, one count.
   function renderLeaderboard() { return (
     <div className="lb-area">
-      <div className="lb-req-line">60–130 · AUDI 4.0T · CATLESS DOWNPIPES · DATALOG REQUIRED</div>
+      {/* BUG-008 / evidence-labels §4: true for sheet rows and user runs
+          alike. No datalog requirement (we hold no log for a sheet row) and
+          no catless-downpipe claim (not confirmed for every row). */}
+      <div className="lb-req-line">60–130 · AUDI 4.0T</div>
+      {/* evidence-labels §4 line 2. True once BUG-007 stopped unchecked rows
+          ranking. "HOW WE VERIFY ›" waits for its disclosure; no dead link. */}
+      <div className="lb-req-line lb-req-line-2">RANKED = DRAGY, DATALOG OR SHEET TIME THAT PASSES THE CHECK</div>
 
       {/* Class filters (#4e). Derived from each run's own turbo string, so
           a car lands in a class because of what it runs, not a label. */}
       <div className="lb-filters">
         {LB_CLASSES.map(c => (
           <button key={c.id} className={`csbtn${lbClass===c.id?" on":""}`} aria-pressed={lbClass===c.id}
-            onClick={()=>setLbClass(c.id)}>{c.label}</button>
+            onClick={()=>{ setLbClass(c.id); setLbExpanded(false); }}>{c.label}</button>
         ))}
+      </div>
+      {/* P1-20 / design §5.2: under a filter the ranks are the whole board's,
+          so say so. Empty (and zero-height) on "All"; the live region stays
+          mounted so the change is announced. */}
+      <div className="lb-result" aria-live="polite">
+        {lbClass !== "all"
+          // Theo: the only break is after the "·". Each half keeps its spaces
+          // unbreakable, so a narrow screen never splits "RANKED RUNS" or strands the dot.
+          ? [`${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUN${boardAll.ranked.length === 1 ? "" : "S"}`,
+             "RANKS ARE FOR THE WHOLE BOARD"].map(h => h.replace(/ /g, "\u00a0")).join("\u00a0· ")
+          : ""}
       </div>
 
       <div className="lb-list">
 
-      {lbShown.map(({ row: run, rank }) => (
+      {lbShown.map(({ row: run, rank, verdict }) => (
         <button type="button" key={run.driver + run.t60130}
           className={`lb-row${rank === 1 ? " lb-row-top" : ""}`}>
           <span className={`lb-rank${rank === 1 ? " lb-rank-top" : ""}`}>
@@ -6159,19 +6296,102 @@ Fields to extract:
           </span>
           <span className="lb-right">
             <span className="lb-time">{run.t60130}</span>
-            <span className="lb-log">✓ LOG</span>
+            {/* BUG-008: a sheet row never gets the verified log chip; we hold no log for it. */}
+            <SheetChip held={false} checked={verdict.checked} />
           </span>
         </button>
       ))}
 
+      {/* BUG-027: "N MORE" belongs to the ranked list. It sits right after
+          the last visible ranked row, above every unranked group, and it is
+          a real control: it reveals ranked #4–#N in place (above the
+          unranked rows) and collapses again with SHOW LESS. */}
+      {lbMore > 0 && (
+        <button type="button" className="lb-more" aria-expanded={lbExpanded}
+          onClick={()=>setLbExpanded(v => !v)}>
+          <span className="lb-divider-line" aria-hidden="true" />
+          <span className="lb-more-lbl">{lbExpanded ? "SHOW LESS" : `${lbMore} MORE RANKED`}</span>
+          <span className="lb-divider-line" aria-hidden="true" />
+        </button>
+      )}
+
+      {/* Your own placement, pinned under the ranked list (#4e), gated on
+          evidence — same row shape as the field, outlined in --model-bd, carrying the real gap to the next
+          tier up rather than to the bottom of the board. */}
+      {myBoardRuns.proven && !myRunVerdict.held ? (() => {
+        const mine  = parseFloat(myBoardRuns.proven.time);
+        // Placement is measured against VERIFIED entries only, exactly like
+        // every other rank on this board. P1-20: the number is the whole-board
+        // place (the same one Profile shows); the gap is to the next row up in
+        // the list being shown, quoted by its whole-board rank.
+        const aheadIdx = board.ranked.filter(x => Number(x.row.t60130) < mine);
+        const ahead = aheadIdx.length ? aheadIdx[aheadIdx.length - 1] : null;
+        const gap   = ahead ? +(mine - Number(ahead.row.t60130)).toFixed(2) : null;
+        const place = boardAll.ranked.filter(x => Number(x.row.t60130) < mine).length + 1;
+        return (
+          <button type="button" className="lb-row lb-row-you">
+            <span className="lb-rank">{String(place).padStart(2, "0")}</span>
+            <span className="lb-mid">
+              <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
+              <span className="lb-spec">
+                {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}
+                {gap != null ? ` · ${gap}s TO #${ahead.rank}` : " · FASTEST ON THE BOARD"}
+              </span>
+            </span>
+            <span className="lb-right">
+              <span className="lb-time">{myBoardRuns.proven.time}</span>
+              {myBoardRuns.proven.da && <span className="lb-da">✓ DA {myBoardRuns.proven.da}</span>}
+            </span>
+          </button>
+        );
+      })() : null}
+
+      {/* Everything below this line carries no rank: unchecked, held and
+          no-60–130 rows. A heading so they don't read as ranks #N+1… */}
+      {(board.unchecked.length > 0 || board.held.length > 0 || (myBoardRuns.proven && myRunVerdict.held)) && (
+        <div className="lb-divider lb-divider-unranked">
+          <span className="lb-divider-line" />
+          <span className="lb-divider-lbl">NOT RANKED</span>
+          <span className="lb-divider-line" />
+        </div>
+      )}
+
+      {/* ── UNCHECKED ENTRIES (BUG-007, v4 §9.1) ──────────────────────────
+          A sheet time with no trap speed: nothing to check it against, so it
+          doesn't rank. Shown in claim styling (dashed, uncoloured) with a dash
+          for a rank, below the ranked rows, and the ranks close up over it. */}
+      {board.unchecked.map(({ row: run }) => (
+        <div key={"unchecked-" + run.driver + run.t60130} className="lb-row lb-row-unchecked">
+          <span className="lb-rank lb-rank-notime" aria-hidden="true">—</span>
+          <span className="lb-mid">
+            <span className="lb-name">{run.driver}</span>
+            <span className="lb-spec">
+              {[run.car, run.tuner, run.fuel, run.supFuel]
+                .filter(v => v && v !== "Unknown" && v !== "None")
+                .join(" · ").toUpperCase()}
+            </span>
+            {/* The chip sits in the middle column here, not under the time:
+                at 375px a 130px chip in the right column squeezed the spec
+                line to a few characters. */}
+            <span className="lb-cond lb-cond-unchecked">
+              <SheetChip held={false} checked={false} />
+            </span>
+            <span className="lb-cond">NOT ENOUGH DATA TO CHECK · UNRANKED</span>
+          </span>
+          <span className="lb-right">
+            <span className="lb-time lb-time-unchecked">{run.t60130}</span>
+          </span>
+        </div>
+      ))}
+
       {/* ── HELD ENTRIES (09) ────────────────────────────────────────────
           Outside the ranking, not outside the list. Dashed, ▲ in place of a
-          rank number, REVIEW where ✓ LOG would be, and one line saying why.
+          rank number, ▲ HELD where the SHEET chip would be, and one line saying why.
           Hiding them would read as censorship to whoever posted them; they
           carry no rank, so they displace nobody. */}
       {board.held.map(({ row: run, verdict }) => (
         <button type="button" key={"held-" + run.driver + run.t60130} className="lb-row lb-row-held">
-          <span className="lb-rank lb-rank-held" aria-hidden="true">▲</span>
+          <span className="lb-rank lb-rank-held" aria-hidden="true"><Glyph kind="triangle" className="glyph-lg" /></span>
           <span className="lb-mid">
             <span className="lb-name">{run.driver}</span>
             <span className="lb-spec">
@@ -6185,13 +6405,35 @@ Fields to extract:
           </span>
           <span className="lb-right">
             <span className="lb-time lb-time-held">{run.t60130}</span>
-            <span className="lb-review">REVIEW</span>
+            <SheetChip held sr={null} />
           </span>
           <span className="sr-only">
             Held, not ranked. {heldReason(verdict)}.
           </span>
         </button>
       ))}
+
+      {/* Your own run, held. Same treatment as anyone else's — the band does
+          not have a polite exception for the person reading the screen. */}
+      {myBoardRuns.proven && myRunVerdict.held && (
+        <button type="button" className="lb-row lb-row-held" onClick={()=>{
+          setTimesView("runs"); setSelectedRunId(myBoardRuns.proven.id);
+        }}>
+          <span className="lb-rank lb-rank-held" aria-hidden="true"><Glyph kind="triangle" className="glyph-lg" /></span>
+          <span className="lb-mid">
+            <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
+            <span className="lb-spec">{currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}</span>
+            <span className="lb-held-why">
+              HELD — {myBoardRuns.proven.time}s IS OUTSIDE THE VERIFIED BAND
+            </span>
+          </span>
+          <span className="lb-right">
+            <span className="lb-time lb-time-held">{myBoardRuns.proven.time}</span>
+            <span className="proof-chip proof-held" aria-hidden="true"><GlyphText text="▲ HELD" /></span>
+          </span>
+          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}. Opens the run.</span>
+        </button>
+      )}
 
       {/* ── ENTRIES WITH NO 60–130 TIME ──────────────────────────────────
           Real cars with a quarter-mile slip but nothing in THIS metric. They
@@ -6223,73 +6465,22 @@ Fields to extract:
         </>
       )}
 
-      {/* #4e pins your row below a "N MORE" divider so the gap to the next
-          tier is readable without scrolling the whole field. */}
-      {lbHidden > 0 && (
-        <div className="lb-divider">
-          <span className="lb-divider-line" />
-          <span className="lb-divider-lbl">{lbHidden} MORE</span>
-          <span className="lb-divider-line" />
-        </div>
-      )}
-
-      {/* Your own placement, gated on evidence — same row shape as the
-          field, outlined in --measure, carrying the real gap to the next
-          tier up rather than to the bottom of the board. */}
-      {myBoardRuns.proven && !myRunVerdict.held ? (() => {
-        const mine  = parseFloat(myBoardRuns.proven.time);
-        // Placement is measured against VERIFIED entries only, exactly like
-        // every other rank on this board.
-        const aheadIdx = board.ranked.filter(x => Number(x.row.t60130) < mine);
-        const ahead = aheadIdx.length ? aheadIdx[aheadIdx.length - 1] : null;
-        const gap   = ahead ? +(mine - Number(ahead.row.t60130)).toFixed(2) : null;
-        const place = aheadIdx.length + 1;
-        return (
-          <button type="button" className="lb-row lb-row-you">
-            <span className="lb-rank">{String(place).padStart(2, "0")}</span>
-            <span className="lb-mid">
-              <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
-              <span className="lb-spec">
-                {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}
-                {gap != null ? ` · ${gap}s TO #${ahead.rank}` : " · FASTEST ON THE BOARD"}
-              </span>
-            </span>
-            <span className="lb-right">
-              <span className="lb-time">{myBoardRuns.proven.time}</span>
-              {myBoardRuns.proven.da && <span className="lb-da">✓ DA {myBoardRuns.proven.da}</span>}
-            </span>
-          </button>
-        );
-      })() : null}
-
-      {/* Your own run, held. Same treatment as anyone else's — the band does
-          not have a polite exception for the person reading the screen. */}
-      {myBoardRuns.proven && myRunVerdict.held && (
-        <button type="button" className="lb-row lb-row-held" onClick={()=>{
-          setTimesView("runs"); setSelectedRunId(myBoardRuns.proven.id);
-        }}>
-          <span className="lb-rank lb-rank-held" aria-hidden="true">▲</span>
-          <span className="lb-mid">
-            <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
-            <span className="lb-spec">{currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}</span>
-            <span className="lb-held-why">
-              HELD — {myBoardRuns.proven.time}s IS OUTSIDE THE VERIFIED BAND
-            </span>
-          </span>
-          <span className="lb-right">
-            <span className="lb-time lb-time-held">{myBoardRuns.proven.time}</span>
-            <span className="lb-review">REVIEW</span>
-          </span>
-          <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}. Opens the run.</span>
-        </button>
-      )}
-
       {/* The consequence, stated plainly (#4e). */}
       {myBoardRuns.claimCount > 0 && (
         <div className="lb-hidden">
-          <span aria-hidden="true">▲</span> {myBoardRuns.claimCount} CLAIMED TIME{myBoardRuns.claimCount!==1?"S":""} HIDDEN — NO DATALOG, NO RANK
+          <Glyph kind="triangle" />{myBoardRuns.claimCount} CLAIMED TIME{myBoardRuns.claimCount!==1?"S":""} HIDDEN — NO DATALOG, NO RANK
         </div>
       )}
+
+      {/* D4-A attribution (evidence-labels §4): where the SHEET rows come
+          from. "Remove my name" waits for the P1-03 route; no dead link. */}
+      <p className="lb-source">
+        SHEET TIMES:{" "}
+        <a href={SHEET_SOURCE.url} target="_blank" rel="noopener noreferrer"
+          aria-label={`${SHEET_SOURCE.name}, Google Sheet, opens in a new tab`}>
+          {SHEET_SOURCE.name.toUpperCase()}<span aria-hidden="true"> ↗</span>
+        </a>
+      </p>
 
       <button className="lb-cta" onClick={()=>{ setTimesView("runs"); setRunFormOpen(true); }}>
         Log a run — attach datalog
@@ -6304,7 +6495,8 @@ Fields to extract:
   // nobody has published a build yet it draws the SAME population the board
   // does rather than dead-ending.
   const publishedDrivers = new Set(filteredCommunity.map(b => (b.name || "").toLowerCase()));
-  const lbAsBuilds = liveLeaderboard.filter(r => !publishedDrivers.has((r.driver || "").toLowerCase()));
+  // BUG-022: board order and board verdicts (boardAll), not the stored rank.
+  const lbAsBuilds = boardAll.all.filter(j => !publishedDrivers.has((j.row.driver || "").toLowerCase()));
   function renderBuilds() { return (
     <div className="lb-area">
       <div className="cmt-filters">
@@ -6365,7 +6557,7 @@ Fields to extract:
         {lbAsBuilds.length > 0 && (
           <>
             <h2 className="cmt-sect">From the leaderboard · {lbAsBuilds.length}</h2>
-            {lbAsBuilds.map(r => (
+            {lbAsBuilds.map(({ row: r, rank, held, verdict }) => (
               /* Keyed on the driver, not the rank: a quarter-mile-only car has
                  no rank, and `lb-null` would collide across all of them. */
               <button type="button" key={`lb-${r.driver}`} className="cmt-card"
@@ -6384,8 +6576,11 @@ Fields to extract:
                   {r.t60130 != null ? (
                     <>
                       <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
-                      <span className="cmt-proven">✓ PROVEN</span>
-                      {r.rank != null && <span className="cmt-mods">#{r.rank} on the board</span>}
+                      {/* BUG-008: the same chip as the board. A sheet row is
+                          never "proven": we hold no log for it (v4 §9.1). */}
+                      <SheetChip held={held} checked={verdict.checked}
+                        sr={held ? "Held, not ranked: outside the verified band" : undefined} />
+                      {rank != null && <span className="cmt-mods">#{rank} on the board</span>}
                     </>
                   ) : (
                     <>
@@ -6457,30 +6652,8 @@ Fields to extract:
     return i < 0 ? 99 : i;
   };
 
-  // The sub-line carries id · % run · option count, or the prerequisite where
-  // one exists. It must not wrap, so it degrades rather than overflows.
-  function subLineFor(slot, { variantId, installed, enabler, missing, runPct, fuelInert }) {
-    if (installed) return `${variantId || slot.id} · installed`;
-    if (enabler) {
-      const verb = enabler.kind === "gates" ? "gates" : "supports";
-      const target = getSlotById(enabler.targetId);
-      return `${variantId || slot.id} · ${verb} ${shortSlotName(target)} +${toWhpGain(enabler.targetGain)}`;
-    }
-    const pct = runPct != null ? `${runPct}% run this` : null;
-    if (missing.length) {
-      const needs = `needs ${missing.map(m => shortSlotName(getSlotById(m))).join(" + ")}`;
-      return [pct, needs].filter(Boolean).join(" · ");
-    }
-    // Fuel hardware makes nothing until a tune can command it — the estimator
-    // credits it with zero, so the row says so rather than implying the gain
-    // is available today.
-    if (fuelInert) return [variantId, "needs tune"].filter(Boolean).join(" · ");
-    const opts = slot.variants.length > 1 ? `${slot.variants.length} options` : null;
-    const full = [variantId, pct, opts].filter(Boolean).join(" · ");
-    if (full.length <= 34) return full;
-    const trimmed = [variantId, pct].filter(Boolean).join(" · ");
-    return trimmed.length <= 34 ? trimmed : (pct || variantId || "");
-  }
+  // The sub-line under each row: lib/partsRow.js (pure, unit-tested).
+  const subLineFor = (slot, state) => partsSubLine(slot, state, { getSlotById, getVariantById, toWhpGain });
 
   function partsRowFor(slot) {
     if (partsCat !== "all" && slot.cat !== partsCat) return null;
@@ -6703,7 +6876,7 @@ Fields to extract:
         <PublicPageSheet
           profile={profile}
           installedMap={installedMap}
-          bestRun60130={bestRun60130}
+          bestRun60130={verifiedBest}
           runs={runs}
           board={liveLeaderboard}
           onClose={()=>setShowPublicPage(false)}

@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { LEADERBOARD, MODELS, timeForTrap } from "./boardData.js";
 import { buildCrankTotal } from "./catalog.js";
-import { trapOffset, judgeTime, rankBoard, modelTolerance, heldReason } from "./integrity.js";
+import { trapOffset, judgeTime, rankBoard, rankedView, modelTolerance, heldReason } from "./integrity.js";
 import { likelyTimes } from "./timeModel.js";
 
 const OFFSET = trapOffset(LEADERBOARD, timeForTrap).offset;
@@ -67,6 +67,57 @@ test("R12: the model-basis held reason quotes the displayed range, never a 2-dp 
 test("R9: every sheet row keeps its status (Skip Hickey is the only held row)", () => {
   const b = rankBoard(LEADERBOARD, r => judgeTime({ t60130: r.t60130, mph: r.mph, offset: OFFSET, timeForTrap }));
   assert.deepEqual(b.held.map(j => j.row.driver), ["Skip Hickey"]);
-  assert.equal(b.ranked.length, 12);
+  assert.equal(b.ranked.length, 7);      // BUG-007: 5 no-trap rows are unchecked, not ranked
+  assert.equal(b.unchecked.length, 5);
   assert.equal(b.noTime.length, 4);
+});
+
+// ── BUG-007: an unchecked time never ranks ──────────────────────────────────
+const judgeSeed = r => judgeTime({ t60130: r.t60130, mph: r.mph, offset: OFFSET, timeForTrap });
+
+test("BUG-007: an unchecked row is not ranked and carries no rank number", () => {
+  const rows = [
+    { driver: "A", t60130: 4.03, mph: 156.60 },   // checked, plausible
+    { driver: "B", t60130: 4.20, mph: null },     // nothing to check it with
+    { driver: "C", t60130: 4.33, mph: 153.33 },   // checked, plausible
+  ];
+  const b = rankBoard(rows, judgeSeed);
+  assert.deepEqual(b.ranked.map(j => [j.row.driver, j.rank]), [["A", 1], ["C", 2]], "ranks close up over B");
+  assert.deepEqual(b.unchecked.map(j => [j.row.driver, j.rank, j.held]), [["B", null, false]]);
+  assert.deepEqual(b.all.map(j => j.row.driver), ["A", "C", "B"], "unchecked listed after the ranked rows");
+});
+
+test("BUG-007: ranks close up on the seed (Level 1, Romero 2, FE 3, then the next checked row)", () => {
+  const b = rankBoard(LEADERBOARD, judgeSeed);
+  assert.deepEqual(b.ranked.slice(0, 4).map(j => [j.row.driver, j.rank]),
+    [["Level Performance", 1], ["Miguel Romero", 2], ["FE Performance", 3], ["Neil Otis", 4]]);
+  assert.deepEqual(b.ranked.map(j => j.rank), b.ranked.map((_, i) => i + 1));
+  assert.ok(b.ranked.every(j => j.verdict.checked && !j.verdict.held));
+  assert.ok(b.unchecked.every(j => !j.verdict.checked && j.rank === null));
+});
+
+test("BUG-007: ranked, unchecked, held and noTime are disjoint and cover every row", () => {
+  const b = rankBoard(LEADERBOARD, judgeSeed);
+  const groups = [b.ranked, b.unchecked, b.held, b.noTime].map(g => g.map(j => j.row));
+  const seen = new Set();
+  for (const g of groups) for (const r of g) { assert.ok(!seen.has(r), `${r.driver} in two groups`); seen.add(r); }
+  assert.equal(seen.size, LEADERBOARD.length);
+  assert.equal(b.all.length, LEADERBOARD.length);
+  // Only ranked rows carry a number.
+  assert.ok([...b.unchecked, ...b.held, ...b.noTime].every(j => j.rank === null));
+});
+
+// ── BUG-027: "N MORE" folds ranked rows only, and expands in place ──────────
+test("BUG-027: rankedView shows the top 3, counts only ranked rows behind N MORE, and expands to all", () => {
+  const b = rankBoard(LEADERBOARD, judgeSeed);
+  const closed = rankedView(b.ranked, { top: 3, expanded: false });
+  assert.deepEqual(closed.shown.map(j => j.rank), [1, 2, 3]);
+  assert.equal(closed.more, b.ranked.length - 3);           // 4 on the seed: #4–#7
+  assert.equal(closed.more, 4, "unchecked/held/noTime rows are not counted");
+  const open = rankedView(b.ranked, { top: 3, expanded: true });
+  assert.deepEqual(open.shown.map(j => j.rank), [1, 2, 3, 4, 5, 6, 7], "revealed in rank order, in place");
+  assert.equal(open.more, 4, "the control stays (as SHOW LESS)");
+  // A short board has no control.
+  assert.equal(rankedView(b.ranked.slice(0, 2), { top: 3 }).more, 0);
+  assert.equal(rankedView([], {}).shown.length, 0);
 });
