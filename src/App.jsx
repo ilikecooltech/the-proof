@@ -13,7 +13,8 @@ import { trapOffset, judgeTime, rankBoard, rankedView, heldReason } from "./lib/
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
-import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap, SHEET_SOURCE } from "./lib/boardData.js";
+import { trapForTime, timeForTrap } from "./lib/boardData.js";
+import { getPlatform } from "./platforms/index.js";
 import { SheetChip } from "./components/SheetChip.jsx";
 import {
   TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
@@ -21,6 +22,16 @@ import {
 } from "./lib/catalog.js";
 import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+
+// ── PLATFORM ─────────────────────────────────────────────────────────────────
+// The one board this app shows, from the platform registry (src/platforms).
+// Its facts (models, board rows, trap curve, classes, setup options, ceilings)
+// are read from here; there is no switcher and no routing yet.
+const PLATFORM     = getPlatform();
+const MODELS       = PLATFORM.models;
+const LEADERBOARD  = PLATFORM.board.rows;
+const SHEET_SOURCE = PLATFORM.board.seed;
+const TRAP_TABLE   = PLATFORM.trapTable;
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -294,8 +305,8 @@ const rankOfStage = s => Math.max(0, REC_STAGE_ORDER.indexOf(s));
 
 // Turbo classes, taken from each turbo's own catalog entry (stock-frame hybrid vs
 // single-turbo conversion). Drives stage inference AND orphan detection.
-const REC_HYBRID_TURBOS     = new Set(["ts1", "ts2plus", "pp_rs_plus"]);
-const REC_BIG_SINGLE_TURBOS = new Set(["xona_5357", "xona_5657", "xona_6564", "g40_1150", "g45_1500"]);
+const REC_HYBRID_TURBOS     = new Set(PLATFORM.turboClasses.hybrid);
+const REC_BIG_SINGLE_TURBOS = new Set(PLATFORM.turboClasses.bigSingle);
 
 // Slots you buy ONCE and live with: judge fit against where the build is HEADED,
 // so we don't sell someone a hybrid turbo they're about to throw away. Every other
@@ -308,15 +319,10 @@ const REC_BUY_ONCE_SLOTS = new Set([
 
 // The 4.0T models the community data actually comes from. Recommendations for the
 // 2.0T / 3.0T cars still work, but the popularity signal is flagged as directional.
-const REC_4OT_MODELS = new Set(["s6", "s7", "a8", "s8", "rs6", "rs7"]);
+const REC_4OT_MODELS = new Set(PLATFORM.boardModels);
 
 // Optional user-set power goal (crank HP) → the stage that goal implies.
-const REC_GOAL_BANDS = [
-  { maxHp:550,      stage:"s1" },
-  { maxHp:700,      stage:"s2" },
-  { maxHp:900,      stage:"s3_hybrid" },
-  { maxHp:Infinity, stage:"big_single" },
-];
+const REC_GOAL_BANDS = PLATFORM.goalBands;
 function stageForGoalHp(hp) {
   const n = Number(hp);
   if (!Number.isFinite(n) || n <= 0) return null;
@@ -510,7 +516,7 @@ function recommendProduct(slotId, build = {}, vehicle = {}) {
 
   const installed = pruneMap(build.installed);
   const wishlist  = pruneMap(build.wishlist);
-  const modelId   = vehicle.modelId || "s7";
+  const modelId   = vehicle.modelId || PLATFORM.defaultModelId;
   const goalHp    = vehicle.goalHp ?? null;
 
   // Current stage from what's actually installed; end state from the furthest of
@@ -756,7 +762,7 @@ function surfaceLabel(s) {
 // Raised from 1040 because the top of this platform moved: the big singles in
 // the catalog are quoted past what a 1040 scale could show without pinning the
 // fill to 100% and losing the difference between a 1,050 hp car and a 1,350 one.
-const HP_SCALE_TOP = 1400;
+const HP_SCALE_TOP = PLATFORM.hpScaleTop;
 
 // "1400+ TOP END" is a near-ceiling, not a hard max — the `+` is load-bearing.
 // Never relabel it MAX.
@@ -764,13 +770,12 @@ const HP_SCALE_TOP = 1400;
 // These stay in CRANK, because that is how the community quotes them and how
 // the recommendation bands and stageForGoalHp() read them. whpCeiling() is
 // what puts them on the bar, so a 750 crank daily ceiling renders as 638 whp.
-const CEILINGS = {
-  daily:  { hp: 750,  label: "DAILY"     },  // reliable, stock turbos
-  // Stage 3 is BIG TURBOS. A big single is one option inside it — a bigger
-  // ceiling and a different set of trade-offs, not a different tier.
-  hybrid: { hp: 850,  label: "BIG TURBO" },  // upgraded / hybrid, keeps the fuel system
-  single: { hp: 1040, label: "BIG SINGLE"},  // one big turbo, orphans OEM-turbo parts
-};
+//
+// daily = reliable, stock turbos; hybrid = upgraded / hybrid, keeps the fuel
+// system; single = one big turbo, orphans OEM-turbo parts. Stage 3 is BIG
+// TURBOS. A big single is one option inside it — a bigger ceiling and a
+// different set of trade-offs, not a different tier.
+const CEILINGS = PLATFORM.ceilings;
 
 // Bound to the app's one scale so no caller passes it by hand.
 const pctOfScale = v => pctOf(v, HP_SCALE_TOP);
@@ -3289,18 +3294,9 @@ function PartSheet({
 // Full C7/D4 4.0T production span — deliberately NOT narrowed to the mockup's
 // three chips, which would strip valid years off existing profiles. The row
 // scrolls horizontally; each pill keeps #5a's exact geometry.
-const SETUP_YEARS  = [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019];
-const SETUP_STAGES = [
-  { id: "stock",  label: "Stock",  hp: 0,   slot: null },
-  { id: "s1",     label: "STG 1",  hp: 100, slot: "ecu_s1" },
-  { id: "s2",     label: "STG 2",  hp: 118, slot: "ecu_s2" },
-  { id: "custom", label: "Custom", hp: 170, slot: "ecu_custom" },
-];
-const SETUP_FUELS = [
-  { id: "p91", label: "91/93", hp: 0 },
-  { id: "e30", label: "E30",   hp: 36 },
-  { id: "e85", label: "E85",   hp: 70 },
-];
+const SETUP_YEARS  = PLATFORM.setup.years;
+const SETUP_STAGES = PLATFORM.setup.stages;
+const SETUP_FUELS  = PLATFORM.setup.fuels;
 // The notes quote their OWN ceiling, converted — a hand-typed "750 hp" here
 // would sit next to a bar reading 638 whp and mean something different.
 const SETUP_ENDS = [
@@ -3695,7 +3691,7 @@ function plannerRows(goalHp, installedMap, wishlistMap) {
 
 // Representative goal for each band in REC_GOAL_BANDS — the number a builder
 // actually names, mapped onto the stage that goal implies.
-const GOAL_CHOICES = [550, 700, 900, 1040];
+const GOAL_CHOICES = PLATFORM.goalPresets;
 
 function PlannerScreen({
   goalHp, onSetGoal, model, currentHp, installedMap, wishlistMap, leaderboard,
@@ -3839,7 +3835,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
   const [pubTab, setPubTab] = useState("build");
   const dialogRef = useDialog(onClose);
   const uid = useId();
-  const model = MODELS.find(m => m.id === (profile.car || "s7")) || MODELS.find(m=>m.id==="s7");
+  const model = MODELS.find(m => m.id === (profile.car || PLATFORM.defaultModelId)) || MODELS.find(m=>m.id===PLATFORM.defaultModelId);
   const handle = profile.name
     ? `@${profile.name.toLowerCase().replace(/\s+/g, "_")}`
     : "@yourname";
@@ -3936,27 +3932,15 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
 
 // ── LEADERBOARD CLASSES (04-screens.md #4e) ─────────────────────────────────
 // A car lands in a class because of the turbo it actually runs, not a label
-// somebody typed. "Full weight" is the whole field — the default view.
-const LB_CLASSES = [
-  { id: "all",    label: "Full weight" },
-  { id: "oem",    label: "OEM turbo"   },
-  { id: "single", label: "Big single"  },
-];
-
-// Single-turbo upgrades name a frame (G30, G42, XR/Xona, G45, EFR…) or a bare
-// inducer size ("71mm"). A hybrid is still an OEM-location turbo, which is what
-// the "OEM turbo" class is actually asking, so stock-frame rebuilds stay there.
-function lbClassOf(run) {
-  const t = String(run.turbo || "").toLowerCase().trim();
-  if (!t) return "oem";
-  if (/stock|oem|hybrid|^ts\d|k04|is38/.test(t)) return "oem";
-  if (/^g\d|garrett|xona|^xrc?\d|efr|precision|borg|^\d{2,3}\s?mm|single/.test(t)) return "single";
-  return "oem";
-}
+// somebody typed. "Full weight" is the whole field — the default view. The
+// classes and the turbo-name classifier are the platform's
+// (src/platforms/audi-40t/classes.js).
+const LB_CLASSES = PLATFORM.boardClasses;
+const lbClassOf  = PLATFORM.classifyRun;
 
 // ── COMMUNITY BUILD CARD ────────────────────────────────────────────────────
 function CommunityBuildCard({ build, onView, userCar, nextRec }) {
-  const model = MODELS.find(m => m.id === build.car) || MODELS.find(m=>m.id==="s7");
+  const model = MODELS.find(m => m.id === build.car) || MODELS.find(m=>m.id===PLATFORM.defaultModelId);
   const slotNames = Object.entries(build.installed_map || {})
     .filter(([, vid]) => !!vid)
     .map(([sid]) => canonicalSlotName(getSlotById(sid)) || sid)
@@ -4092,7 +4076,7 @@ export default function TheProof() {
   const [wishlistMap,  setWishlistMap]  = useState({});
   const [buildMode, setBuildMode]   = useState("installed");
   const [profile, setProfile]       = useState({
-    name: "", car: "s7", year: "2016", color: "", nickname: "", tuner: "", note: "", public: false
+    name: "", car: PLATFORM.defaultModelId, year: "2016", color: "", nickname: "", tuner: "", note: "", public: false
   });
   const [profileSaved, setProfileSaved] = useState(false);
   // #7f visibility switch. Off means the user's own row is withheld from the
@@ -4386,7 +4370,7 @@ export default function TheProof() {
           // #4d leads each card with an hp figure. Computed with the same
           // estimator the Garage uses, so a build never shows one number here
           // and another on its own page.
-          const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === "s7");
+          const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === PLATFORM.defaultModelId);
           // BUG-033: only a 60-130 something can check counts as their best.
           // BUG-038: a build's best (and its ✓ PROVEN) is verified only.
           const buildCtx = { modelId: car.id, installedMap: installed, board: LEADERBOARD };
@@ -4416,7 +4400,7 @@ export default function TheProof() {
       try {
         // Profile
         const { data: prof } = await sb.from("profiles").select("*").eq("user_id", uid).single();
-        if (prof) setProfile({ name:prof.name||"", car:prof.car||"s7", year:prof.year||"2016",
+        if (prof) setProfile({ name:prof.name||"", car:prof.car||PLATFORM.defaultModelId, year:prof.year||"2016",
           color:prof.color||"", nickname:prof.nickname||"", tuner:prof.tuner||"", note:prof.note||"" });
 
         // Build (installed + wishlist)
@@ -4427,7 +4411,7 @@ export default function TheProof() {
         // Community leaderboard (falls back to hardcoded LEADERBOARD if empty).
         // `board` is the sheet tab the row came from (P0-06). A table that
         // predates the column reads it as null rather than dropping it.
-        const { data: lb } = await sb.from("leaderboard").select("*").order("rank");
+        const { data: lb } = await sb.from(PLATFORM.board.table).select("*").order("rank");
         if (lb?.length) setLiveLeaderboard(lb.map(r => ({
           rank:r.rank, driver:r.driver, car:r.car, tuner:r.tuner,
           t60130:r.t60130, et:r.et, mph:r.mph, turbo:r.turbo, fuel:r.fuel,
@@ -4442,7 +4426,7 @@ export default function TheProof() {
     loadLikes();        // community like counts + this user's own likes
   }, []);
 
-  const currentModel = MODELS.find(m => m.id === profile.car) || MODELS.find(m=>m.id==="s7");
+  const currentModel = MODELS.find(m => m.id === profile.car) || MODELS.find(m=>m.id===PLATFORM.defaultModelId);
   const modelId = currentModel.id;
 
   // Stats for installed
