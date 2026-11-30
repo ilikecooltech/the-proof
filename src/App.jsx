@@ -4289,13 +4289,15 @@ export default function TheProof() {
         if (build?.installed_map) setInstalledMap(build.installed_map);
         if (build?.wishlist_map)  setWishlistMap(build.wishlist_map);
 
-        // Community leaderboard (falls back to hardcoded LEADERBOARD if empty)
+        // Community leaderboard (falls back to hardcoded LEADERBOARD if empty).
+        // `board` is the sheet tab the row came from (P0-06). A table that
+        // predates the column reads it as null rather than dropping it.
         const { data: lb } = await sb.from("leaderboard").select("*").order("rank");
         if (lb?.length) setLiveLeaderboard(lb.map(r => ({
           rank:r.rank, driver:r.driver, car:r.car, tuner:r.tuner,
           t60130:r.t60130, et:r.et, mph:r.mph, turbo:r.turbo, fuel:r.fuel,
           trans:r.trans, manifolds:r.manifolds, supFuel:r.sup_fuel,
-          ic:r.ic, dp:r.dp, da:r.da
+          ic:r.ic, dp:r.dp, da:r.da, board:r.board ?? null,
         })));
       } catch(e) { console.warn("Supabase load error:", e); }
     }
