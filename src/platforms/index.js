@@ -38,18 +38,26 @@ export const livePlatforms = () => PLATFORMS.filter(p => p.status === "live");
 // sends the id. Data only: nothing renders this yet. The list is Priya's enum;
 // it starts from the plan's watch and cut lists. The B58 and the Audi 2.5T stay
 // in it until each goes beta, because their counts are the demand trigger
-// (plan §1.1). A family whose platform is `beta` or `live` is not offered.
+// (plan §1.1). A family whose platform is `beta` or `live` is not offered, so
+// `bmw-s58` leaves this list when the S58 board goes beta.
+//
+// Ids follow the registry-id scheme (D-1/D-2, plan §4.5): `{make}-{engine}`,
+// make = the engine's maker, lower case, hyphens. They are `platform_requested
+// {family}` values, so they are frozen from the first event. `porsche-992-turbo`
+// is the noted exception (a model name; Porsche has no engine-code convention
+// owners use). `other` is reserved and always last.
 export const REQUESTABLE = [
-  { id: "amg-m177-m178",  label: "Mercedes-AMG M177/M178" },
+  { id: "mercedes-m177-m178", label: "Mercedes-AMG M177/M178" },
   { id: "nissan-vr38",    label: "Nissan VR38 (GT-R)" },
   { id: "porsche-992-turbo", label: "Porsche 992 Turbo" },
-  { id: "kia-genesis-33t", label: "Kia/Genesis 3.3T" },
-  { id: "vw-audi-ea888",  label: "VW/Audi EA888" },
+  { id: "hyundai-33t",    label: "Kia/Genesis 3.3T" },
+  { id: "vw-ea888",       label: "VW/Audi EA888" },
   { id: "ford-coyote",    label: "Ford Coyote" },
   { id: "gm-lt",          label: "GM LT" },
   { id: "nissan-vr30",    label: "Nissan VR30" },
   { id: "subaru-fa24",    label: "Subaru FA24" },
-  { id: "b58",            label: "BMW/Toyota B58", trigger: true },
+  { id: "bmw-s58",        label: "BMW S58" },
+  { id: "bmw-b58",        label: "BMW/Toyota B58", trigger: true },
   { id: "audi-25t",       label: "Audi 2.5T",      trigger: true },
   { id: "other",          label: "Something else" },
 ];

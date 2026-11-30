@@ -66,11 +66,24 @@ test("registry: every entry has the fields the app reads", () => {
 test("registry: requestable[] keeps the B58 and the Audi 2.5T as demand triggers, and no live board", () => {
   const ids = REQUESTABLE.map(r => r.id);
   assert.equal(new Set(ids).size, ids.length, "ids unique");
-  assert.ok(ids.includes("b58") && ids.includes("audi-25t"));
-  assert.deepEqual(REQUESTABLE.filter(r => r.trigger).map(r => r.id), ["b58", "audi-25t"]);
+  assert.ok(ids.includes("bmw-b58") && ids.includes("audi-25t"));
+  assert.deepEqual(REQUESTABLE.filter(r => r.trigger).map(r => r.id), ["bmw-b58", "audi-25t"]);
   assert.equal(ids[ids.length - 1], "other", "Something else is last");
   for (const x of PLATFORMS) assert.ok(!ids.includes(x.id), `${x.id} is a board, not a request`);
-  REQUESTABLE.forEach(r => assert.match(r.id, /^[a-z0-9-]+$/));
+});
+
+test("requestable[]: ids are Priya's D-2 list, in the registry-id format, unique, `other` last", () => {
+  const ids = REQUESTABLE.map(r => r.id);
+  for (const id of ids) assert.match(id, /^[a-z0-9]+(-[a-z0-9]+)*$/, id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(ids, [
+    "mercedes-m177-m178", "nissan-vr38", "porsche-992-turbo", "hyundai-33t", "vw-ea888",
+    "ford-coyote", "gm-lt", "nissan-vr30", "subaru-fa24", "bmw-s58", "bmw-b58", "audi-25t", "other",
+  ]);
+  // Frozen from the first event (D-2): the old ids never come back.
+  for (const old of ["b58", "amg-m177-m178", "kia-genesis-33t", "vw-audi-ea888"]) assert.ok(!ids.includes(old), old);
+  // Platform ids use the same format (D-1).
+  for (const x of PLATFORMS) assert.match(x.id, /^[a-z0-9]+(-[a-z0-9]+)*$/, x.id);
 });
 
 test("4.0T: names (MP-1) and the copy tokens equal today's strings", () => {
