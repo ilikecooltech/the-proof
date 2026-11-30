@@ -779,3 +779,43 @@ The read-only count query for Darrell is `eng/r-mr1-milltek-count.sql`.
 **Tests:** launch 78/78, platform 113/113. Build OK on both. Lint: the same 6 problems.
 
 **Not done this round:** no page-text diff. My tab-walk script in the session scratchpad was overwritten by Sofia's P1-19 walk. Coverage is the unit tests. A new tab walk is worth running before launch.
+
+### BUG-051 and BUG-052 (2026-11-30, `fix/garage-map-sublines` from `origin/main` @ `e92b358`, local)
+
+**`b239b95` BUG-051:** the Garage build map uses `buildMapSubLine()` (lib/partsRow.js), the P1-19 naming rule:
+- installed: `{name} · installed`, or "Installed" with no catalog variant;
+- next: `{name} · clears {chip}`, where the chip outranks the name;
+- open: `{name} · {pct}% of builds`.
+
+Before → after (stock build):
+- "ie_cai · Carbon Fiber Intake" → "IE Carbon Fiber Intake"
+- "ds1_srm · 43% of builds" → "DS1 · 43% of builds"
+- "ts1 · 49% of builds" → "Turbosmart TS1 · 49% of builds"
+- "tgk_wg · 29% of builds" → "TGK 60mm · 29% of builds"
+- "apr_dsg · 16% of builds" → "APR DSG Tune · 16% of builds"
+
+`buildMap.test.js` walks every MOD_PATH slot × every variant / none / stale id × installed / next (each chip) / open (4 percentages): no id tokens, nothing over 34.
+
+**`188d00d` BUG-052:**
+- The Parts tag chip moves into the row body, on the name line; it wraps under the name when both don't fit.
+- Parts and build-map sub-lines wrap only after a "·" (`breakAfterDots`). No ellipsis.
+- Measured, stock build, Parts → All with every group expanded:
+
+| Width | Before (e92b358) | After |
+|---|---|---|
+| 375 | 12/32 clipped | **0/32** clipped, all on one line |
+| 320 | 25/32 clipped | **0/32** clipped, 7 on two lines |
+
+  The Garage map has 0/18 clipped at both widths (3 lines wrap at 320). No horizontal scroll. No row under 44px.
+
+**Page text vs `e92b358`, all five tabs:**
+- Garage: the 18 map lines change (above).
+- Parts: the same lines, but a tag chip's text now comes before its sub-line in reading order.
+- Times, Builds, Profile: identical.
+
+**Tests:** 119/119 (113 + 3 BUG-051 + 3 BUG-052). Build OK. Lint: the same 6 problems.
+
+**Found, not fixed (outside this ticket):**
+- The Planner screen's map still prints ids: `{r.varId} · {r.reason}` and `{nextRec.variant?.id || nextRec.slot} · buy once, at the goal` in App.jsx. It's the same fix with `buildMapSubLine`; it needs its own ticket.
+- Tag chips still clip at their own `max-width:96px` ("LEADERBOARD…", "CONTACT PAT…"). This is pre-existing. Now that the chip has its own line, it could drop the cap.
+- The Garage map's price floats right after the text rather than right-aligned. Pre-existing, and more visible now that the names are longer.
