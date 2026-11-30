@@ -117,3 +117,12 @@ export function buildMapSubLine(slot, { kind, variantId, pct, clears }, { getVar
   if (!tail) return pick(names, []) ?? "";
   return named(names, tail);
 }
+
+// ── WHERE A SUB-LINE MAY WRAP (BUG-052) ─────────────────────────────────────
+// A narrow row (a tag chip, a long metric, a 320px screen) can't always fit
+// 34 characters on one line. Rather than ellipsis the end, which is the part
+// that matters ("needs HPFP", "+243", "installed"), the line may wrap, but
+// only after a "·": every other space in it becomes a no-break space.
+export function breakAfterDots(line) {
+  return String(line ?? "").split(" · ").map(part => part.replace(/ /g, "\u00a0")).join("\u00a0· ");
+}
