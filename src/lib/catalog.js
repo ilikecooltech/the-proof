@@ -228,7 +228,7 @@ export const SLOTS = [
     desc:"Stock wastegates can't hold boost at high EMAP on turbo builds. Upgraded actuators enable 30+ PSI cleanly without a MAC valve.",
     tag:"TURBO MUST", requires:["turbo_upgrade"], recommends:["ecu_custom"], conflicts:[],
     variants:[
-      { id:"tgk_wg", buyUrl:"https://tgkmotorsport.com/products/tgk-motorsport-audi-4-0t-vacuum-wastegate-actuators",   brand:"TGK Motorsport", label:"60mm Vacuum Wastegate Kit",  price:700, rating:5.0,
+      { id:"tgk_wg", buyUrl:"https://tgkmotorsport.com/products/tgk-motorsport-audi-4-0t-vacuum-wastegate-actuators",   brand:"TGK Motorsport", label:"60mm Vacuum Wastegate Kit", short:"TGK 60mm",  price:700, rating:5.0,
         hp:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
         torque:{a6_20t:0,a6_30t:0,a7_20t:0,a7_30t:0,s6:0,s7:0,a8:0,s8:0,rs6:0,rs7:0},
         notes:"60mm diaphragm — 150% larger than stock. Billet T6061 aluminum, Nomex diaphragm. Maintains factory vacuum-style gate: no MAC valve needed, simplifies tuning. Requires DS1 tune recalibration before WOT (TGK offers wastegate tuning calibration service). CRITICAL: NOT recommended for stock-sized S6/S7 turbos — 60mm cannot dial down enough, risks overspin.", difficulty:"Professional",
