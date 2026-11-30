@@ -909,11 +909,6 @@ const CSS = `
   --model-bg:      rgba(92,200,255,.08);  --model-bd:   rgba(92,200,255,.45);
   --danger-bg:     rgba(255,59,92,.05);   --danger-bd:  rgba(255,59,92,.30);
 
-  /* v4 temporary aliases (§3.3 step 1): removed once nothing reads them. */
-  --measure:       var(--caution);
-  --measure-bg:    var(--caution-bg);     --measure-bd: var(--caution-bd);
-  --relevant:      var(--model);
-  --relevant-bg:   var(--model-bg);       --relevant-bd:var(--model-bd);
 
   /* ── type ── */
   --font-ui:   'Titillium Web', system-ui, sans-serif;
@@ -937,10 +932,7 @@ const CSS = `
   --on-accent: var(--on-action);
   --dim:       var(--text-3);
   --muted:     var(--text-2);
-  --green:     var(--verify);
   --red:       var(--danger);
-  --yellow:    var(--measure);
-  --blue:      var(--relevant);
 
   /* Dark-only (v4 §4): native pickers, selects and scrollbars render dark even
      when the OS is light. */
@@ -1249,8 +1241,8 @@ button.hdr-slug{cursor:pointer}
 .garage-hero::before{content:none}
 /* ── GARAGE IDENTITY + STAT TILES (04-screens.md #4a) ──
    Identity is a quiet mono kicker over the car name; the three tiles are
-   separate bordered cards, not one segmented strip, and every value is
-   --measure because all three are hero metrics. */
+   separate bordered cards, not one segmented strip. v4: a measured value is
+   --readout, an estimate --model (.gh-model), a claim --text-2 (.gh-claim). */
 .gh-id{font-family:var(--font-mono);font-size:10px;font-weight:400;line-height:normal;letter-spacing:.16em;
   text-transform:uppercase;color:var(--text-3)}
 .gh-car{font-family:var(--font-ui);font-weight:700;font-size:22px;letter-spacing:-.01em;
@@ -1887,7 +1879,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   font-size:13.5px;letter-spacing:.09em;text-transform:uppercase;cursor:pointer}
 
 /* ── FIELD BANDS (#4c) ──
-   Four counts, your band highlighted, your true position a --measure line. */
+   Four counts, your band highlighted, your true position a --model line. */
 .tm-h2-field{margin-bottom:9px}
 .fb{display:flex;flex-direction:column;gap:7px;margin-bottom:14px}
 .fb-row{display:flex;align-items:center;gap:9px}
@@ -2913,7 +2905,7 @@ function HealthChips({ installedMap }) {
 
 // ── FIELD BANDS (04-screens.md #4c) ─────────────────────────────────────────
 // "You vs the field" as four count bands, not a chart. Your position is a
-// --measure line inside your band, at its TRUE position within that band —
+// --model line inside your band, at its TRUE position within that band —
 // the trap chart moves to the run detail view.
 //
 // The mockup's 8.5 / 9.5 / 11.0 edges belong to its sample field. Hard-coding
@@ -5180,8 +5172,8 @@ Fields to extract:
         </div>
 
         {/* Three tiles: hp / 60–130 / quarter mile. All three are the numbers
-            you came here for, so all three are --measure — not a mix of
-            yellow, green and blue (02-color-rules.md). */}
+            you came here for. v4: white when measured, blue when estimated,
+            --text-2 when claimed; green only on the ✓ suffix. */}
         <div className="gh-stats">
           <div className="gh-stat gh-stat-wide">
             <div className="gh-stat-lbl">Est. WHP</div>
@@ -6295,7 +6287,7 @@ Fields to extract:
       )}
 
       {/* Your own placement, gated on evidence — same row shape as the
-          field, outlined in --measure, carrying the real gap to the next
+          field, outlined in --model-bd, carrying the real gap to the next
           tier up rather than to the bottom of the board. */}
       {myBoardRuns.proven && !myRunVerdict.held ? (() => {
         const mine  = parseFloat(myBoardRuns.proven.time);
