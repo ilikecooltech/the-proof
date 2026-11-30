@@ -1,0 +1,146 @@
+// node --test — the platform registry (L-12 slice 1): its shape, getPlatform, and
+// the 4.0T entry equal to the constants it replaced. The expected values below
+// are copied from App.jsx / src/lib as they stood at d35411e, before the move,
+// so a later edit to the registry can't pass by changing both sides at once.
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { PLATFORMS, CURRENT_PLATFORM_ID, getPlatform, livePlatforms, REQUESTABLE } from "./index.js";
+
+const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex").slice(0, 16);
+const p = getPlatform("audi-40t");
+
+test("registry: one live platform, the 4.0T, and it is the current one", () => {
+  assert.equal(PLATFORMS.length, 1);
+  assert.equal(CURRENT_PLATFORM_ID, "audi-40t");
+  assert.equal(getPlatform(), p);
+  assert.deepEqual(livePlatforms().map(x => x.id), ["audi-40t"]);
+});
+
+test("registry: getPlatform throws on an unknown id instead of falling back", () => {
+  assert.throws(() => getPlatform("bmw-s58"), /Unknown platform: bmw-s58/);
+  assert.throws(() => getPlatform(""), /Unknown platform/);
+});
+
+test("registry: every entry has the fields the app reads", () => {
+  const STATUSES = new Set(["live", "beta", "hidden"]);
+  const ids = new Set(), slugs = new Set();
+  for (const x of PLATFORMS) {
+    for (const k of ["id", "slug", "label", "boardName", "short", "engine", "make", "modelsLine"]) {
+      assert.equal(typeof x[k], "string", `${x.id}.${k}`);
+      assert.ok(x[k].length, `${x.id}.${k} empty`);
+    }
+    assert.ok(STATUSES.has(x.status), `${x.id}.status`);
+    assert.ok(!ids.has(x.id) && !slugs.has(x.slug), "ids and slugs are unique");
+    ids.add(x.id); slugs.add(x.slug);
+    assert.match(x.slug, /^[a-z0-9]+$/, "slug is a bare path segment");
+    assert.equal(x.boardName, `${x.label} board`, "MP-1: {Make} {engine} board");
+    assert.ok(Array.isArray(x.makes) && x.makes.length);
+    assert.equal(x.metric.primary, "60-130mph");
+    assert.ok(x.drivetrains.length >= 1);
+    for (const d of x.drivetrains) {
+      const l = x.loss[d.id];
+      assert.ok(l, `${x.id}: a loss entry per drivetrain (${d.id})`);
+      assert.ok(l.pct > 0 && l.pct < 1 && l.fixedHp >= 0 && typeof l.basis === "string");
+    }
+    assert.ok(x.boardClasses.length && x.boardClasses[0].id === "all", "class 'all' first");
+    assert.equal(typeof x.classifyRun, "function");
+    assert.ok(Array.isArray(x.filters));
+    assert.ok(x.models.length && x.models.some(m => m.id === x.defaultModelId));
+    const modelIds = new Set(x.models.map(m => m.id));
+    for (const id of [...x.boardModels, ...x.normalisation.models, ...Object.values(x.carTokens)]) {
+      assert.ok(modelIds.has(id), `${x.id}: ${id} is a model`);
+    }
+    assert.ok(x.board.rows.length && typeof x.board.table === "string" && x.board.seed.url.startsWith("https://"));
+    assert.ok(x.trapTable.length > 1);
+    assert.ok(["b", "sigma", "C"].every(k => Number.isFinite(x.calibration[k])));
+  }
+});
+
+test("registry: requestable[] keeps the B58 and the Audi 2.5T as demand triggers, and no live board", () => {
+  const ids = REQUESTABLE.map(r => r.id);
+  assert.equal(new Set(ids).size, ids.length, "ids unique");
+  assert.ok(ids.includes("b58") && ids.includes("audi-25t"));
+  assert.deepEqual(REQUESTABLE.filter(r => r.trigger).map(r => r.id), ["b58", "audi-25t"]);
+  assert.equal(ids[ids.length - 1], "other", "Something else is last");
+  for (const x of PLATFORMS) assert.ok(!ids.includes(x.id), `${x.id} is a board, not a request`);
+  REQUESTABLE.forEach(r => assert.match(r.id, /^[a-z0-9-]+$/));
+});
+
+test("4.0T: names (MP-1) and the copy tokens equal today's strings", () => {
+  assert.equal(p.id, "audi-40t");
+  assert.equal(p.slug, "40t");
+  assert.equal(p.status, "live");
+  assert.equal(p.label, "Audi 4.0T");
+  assert.equal(p.boardName, "Audi 4.0T board");
+  assert.equal(p.short, "AUDI 4.0T");
+  assert.equal(p.engine, "4.0T");
+  assert.equal(p.modelsLine, "S6 · S7 · RS6 · RS7 · A8 · S8");
+});
+
+test("4.0T: moved data is byte-for-byte what boardData.js shipped", () => {
+  assert.equal(hash(p.board.rows), "3192ce31094de28d");
+  assert.equal(p.board.rows.length, 17);
+  assert.equal(hash(p.models), "9c82044817760bb8");
+  assert.equal(hash(p.trapTable), "223634cb2ae449e4");
+  assert.equal(p.trapTable.length, 101);
+  assert.equal(hash(p.board.seed), "88e289546d825b50");
+  assert.equal(p.board.table, "leaderboard");
+});
+
+test("4.0T: loss, normalisation and time-model refs equal the old constants", () => {
+  assert.deepEqual(p.drivetrains, [{ id: "awd", label: "AWD" }]);
+  assert.deepEqual(p.loss, { awd: { pct: 0.10, fixedHp: 30, basis: "Mustang-dyno basis" } });
+  assert.deepEqual(p.normalisation, { models: ["s6", "s7", "a8", "s8"], baseHp: 450 });
+  assert.deepEqual(p.boardModels, ["s6", "s7", "a8", "s8", "rs6", "rs7"]);
+  assert.deepEqual(p.carTokens, { RS6: "rs6", RS7: "rs7", S6: "s6", S7: "s7", S8: "s8", A8: "a8" });
+  assert.equal(p.defaultModelId, "s7");
+  assert.deepEqual({ b: p.calibration.b, sigma: p.calibration.sigma, C: p.calibration.C }, { b: 1.012, sigma: 0.1, C: 1401.5 });
+});
+
+test("4.0T: setup options, scale, ceilings and goals equal the old App.jsx constants", () => {
+  assert.deepEqual(p.setup.years, [2012, 2013, 2014, 2015, 2016, 2017, 2018, 2019]);
+  assert.deepEqual(p.setup.stages, [
+    { id: "stock",  label: "Stock",  hp: 0,   slot: null },
+    { id: "s1",     label: "STG 1",  hp: 100, slot: "ecu_s1" },
+    { id: "s2",     label: "STG 2",  hp: 118, slot: "ecu_s2" },
+    { id: "custom", label: "Custom", hp: 170, slot: "ecu_custom" },
+  ]);
+  assert.deepEqual(p.setup.fuels, [
+    { id: "p91", label: "91/93", hp: 0 },
+    { id: "e30", label: "E30",   hp: 36 },
+    { id: "e85", label: "E85",   hp: 70 },
+  ]);
+  assert.equal(p.hpScaleTop, 1400);
+  assert.deepEqual(p.ceilings, {
+    daily:  { hp: 750,  label: "DAILY" },
+    hybrid: { hp: 850,  label: "BIG TURBO" },
+    single: { hp: 1040, label: "BIG SINGLE" },
+  });
+  assert.deepEqual(p.goalBands, [
+    { maxHp: 550, stage: "s1" }, { maxHp: 700, stage: "s2" },
+    { maxHp: 900, stage: "s3_hybrid" }, { maxHp: Infinity, stage: "big_single" },
+  ]);
+  assert.deepEqual(p.goalPresets, [550, 700, 900, 1040]);
+  assert.deepEqual(p.turboClasses, {
+    hybrid:    ["ts1", "ts2plus", "pp_rs_plus"],
+    bigSingle: ["xona_5357", "xona_5657", "xona_6564", "g40_1150", "g45_1500"],
+  });
+});
+
+test("4.0T: board classes and the classifier behave as lbClassOf did", () => {
+  assert.deepEqual(p.boardClasses, [
+    { id: "all", label: "Full weight" }, { id: "oem", label: "OEM turbo" }, { id: "single", label: "Big single" },
+  ]);
+  assert.deepEqual(p.filters, [], "class is the only filter the 4.0T shows");
+  const cases = {
+    "": "oem", "Stock": "oem", "TS1": "oem", "IS38 hybrid": "oem", "K04": "oem",
+    "G30-990a": "single", "XR5756": "single", "XRC5357S": "single", "Xona 6564": "single",
+    "71mm": "single", "G45-1500": "single", "FE Stg 2": "oem", "CTS Stg 1": "oem",
+  };
+  for (const [turbo, cls] of Object.entries(cases)) assert.equal(p.classifyRun({ turbo }), cls, turbo);
+  // Board order by class over the shipped rows, so a regex change shows up here.
+  assert.deepEqual(p.board.rows.map(r => p.classifyRun(r)).join(""),
+    ["single","single","single","single","single","single","single","single","single","oem",
+     "oem","oem","oem","single","single","oem","oem"].join(""));
+});
