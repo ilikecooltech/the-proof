@@ -20,7 +20,8 @@ import { SheetChip } from "./components/SheetChip.jsx";
 import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
 import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
-import { partsSubLine, buildMapSubLine, breakAfterDots } from "./lib/partsRow.js";
+import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
+import { SubLine } from "./components/SubLine.jsx";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
 // The one board this app shows, from the platform registry (src/platforms).
@@ -1882,7 +1883,7 @@ ul.bmap-plan{gap:5px}
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bmap-inst .bmap-name{color:var(--text-hi)}
 /* BUG-051/052: named parts make some lines longer; wrap after a "·" rather
-   than clip (breakAfterDots), as the Parts rows do. */
+   than clip (components/SubLine), as the Parts rows do. */
 .bmap-sub{font-family:var(--font-mono);font-size:10.5px;letter-spacing:normal;color:var(--text-3);
   overflow:hidden;white-space:normal;line-height:1.35}
 .bmap-rm{flex-shrink:0;min-width:44px;min-height:44px;display:inline-flex;align-items:center;
@@ -2018,7 +2019,11 @@ ul.bmap-plan{gap:5px}
 .sp-row-inst .sp-name,.sp-row-next .sp-name{color:var(--text-hi)}
 .sp-row-next .sp-name{font-weight:700;font-size:14.5px}
 /* BUG-052: the sub-line wraps rather than clip (break points are only after
-   a "·", see breakAfterDots), so a tag chip or a 320px screen never cuts its end. */
+   a "·", see components/SubLine), so a tag chip or a 320px screen never cuts its end.
+   Segments are nowrap; a segment too wide even with the shortest name may
+   break anywhere rather than be clipped (BUG-053). */
+.seg{white-space:nowrap}
+.seg-break{white-space:normal;overflow-wrap:anywhere}
 .sp-sub{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:1px;
   overflow:hidden;white-space:normal;line-height:1.35}
 .sp-metric{text-align:right;flex:none}
@@ -2712,7 +2717,7 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
     const name = canonicalSlotName(slot);
     if (isInst) {
       state = "inst"; marker = "[✓]";
-      sub = buildMapSubLine(slot, { kind: "inst", variantId: varId }, { getVariantById });
+      sub = buildMapSubLines(slot, { kind: "inst", variantId: varId }, { getVariantById });
       price = variant?.price ?? null;
     } else if (isNext) {
       // #4a/#3a still put the PRODUCT and its price on this row — agreeing at
@@ -2720,10 +2725,10 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
       // same price as the recommendation does.
       state = "next"; marker = "[→]";
       const tie = clearsChip(installed, nextRec.slot, nextRec.variant?.id);
-      sub   = buildMapSubLine(slot, { kind: "next", variantId: nextRec.variant?.id, clears: tie }, { getVariantById });
+      sub   = buildMapSubLines(slot, { kind: "next", variantId: nextRec.variant?.id, clears: tie }, { getVariantById });
       price = nextRec.variant?.price ?? null;
     } else {
-      sub = buildMapSubLine(slot, { kind: "open", variantId: m.pick, pct }, { getVariantById });
+      sub = buildMapSubLines(slot, { kind: "open", variantId: m.pick, pct }, { getVariantById });
       price = getVariantById(m.slot, m.pick)?.price ?? null;
     }
 
@@ -2742,7 +2747,7 @@ function BuildMap({ installedMap, nextRec, onOpenSlot, onRemove, dense = false }
             <span className={`bmap-marker bmap-marker-${r.state}`} aria-hidden="true">{r.marker}</span>
             <span className="bmap-text">
               <span className="bmap-name">{r.name}</span>
-              <span className="bmap-sub">{breakAfterDots(r.sub)}</span>
+              <SubLine className="bmap-sub" lines={r.sub} />
             </span>
             {r.price != null && (
               <span className="bmap-price">${r.price.toLocaleString()}</span>
@@ -3634,9 +3639,8 @@ function PlannerScreen({
                   aria-hidden="true">{r.orphaned ? "[✗] ORPH" : "[✓] KEEPS"}</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{r.name}</span>
-                  <span className="bmap-sub">
-                    {breakAfterDots(buildMapSubLine(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }, { getVariantById }))}
-                  </span>
+                  <SubLine className="bmap-sub"
+                    lines={buildMapSubLines(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }, { getVariantById })} />
                 </span>
                 {/* Orphaned money reads red; kept money is just money. */}
                 <span className={`bmap-price${r.orphaned ? " bmap-price-orph" : ""}`}>
@@ -3659,10 +3663,8 @@ function PlannerScreen({
                 <span className="bmap-marker bmap-marker-wide bmap-marker-next" aria-hidden="true">[→] NEXT</span>
                 <span className="bmap-text">
                   <span className="bmap-name">{nextRec.variant?.label || nextRec.name}</span>
-                  <span className="bmap-sub">
-                    {breakAfterDots(buildMapSubLine(getSlotById(nextRec.slot),
-                      { kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }, { getVariantById }))}
-                  </span>
+                  <SubLine className="bmap-sub" lines={buildMapSubLines(getSlotById(nextRec.slot),
+                    { kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }, { getVariantById })} />
                 </span>
                 {nextRec.variant?.price != null && (
                   <span className="bmap-price">${nextRec.variant.price.toLocaleString()}</span>
@@ -6506,7 +6508,8 @@ Fields to extract:
   };
 
   // The sub-line under each row: lib/partsRow.js (pure, unit-tested).
-  const subLineFor = (slot, state) => partsSubLine(slot, state, { getSlotById, getVariantById, toWhpGain });
+  // Every alternative, shortest names last; SubLine shows the first that fits.
+  const subLinesFor = (slot, state) => partsSubLines(slot, state, { getSlotById, getVariantById, toWhpGain });
 
   function partsRowFor(slot) {
     if (partsCat !== "all" && slot.cat !== partsCat) return null;
@@ -6537,7 +6540,7 @@ Fields to extract:
       isNext: !installed && nextRec?.slot === slot.id,
       enabler,
       fuelInert,
-      sub: subLineFor(slot, { variantId, installed, enabler, missing: installed ? [] : missing, runPct, fuelInert }),
+      subLines: subLinesFor(slot, { variantId, installed, enabler, missing: installed ? [] : missing, runPct, fuelInert }),
     };
   }
 

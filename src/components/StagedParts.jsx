@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { SORT_KEYS } from "../lib/stages.js";
-import { breakAfterDots } from "../lib/partsRow.js";
+import { SubLine } from "./SubLine.jsx";
 
 // ── STAGED PARTS LIST (10-parts-picker-staged.md · #8a) ─────────────────────
 // Every slot on one screen, grouped by stage and ranked WITHIN each stage by
@@ -60,7 +60,7 @@ function Row({ row, onOpen }) {
           </span>
           {/* BUG-052: may wrap, but only after a "·", so the end of the line
               (the gain, the prerequisite, "installed") is never cut. */}
-          <span className="sp-sub">{breakAfterDots(row.sub)}</span>
+          <SubLine className="sp-sub" lines={row.subLines} />
         </span>
         <Metric row={row} />
         <span className="sr-only">

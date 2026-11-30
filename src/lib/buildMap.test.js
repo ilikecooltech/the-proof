@@ -66,7 +66,7 @@ test("BUG-051: the reported rows read as names", () => {
 test("BUG-051: App's build map reads every sub-line from buildMapSubLine", () => {
   const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
   const bm = app.slice(app.indexOf("function BuildMap("), app.indexOf("function healthFor("));
-  for (const kind of ["inst", "next", "open"]) assert.ok(bm.includes(`buildMapSubLine(slot, { kind: "${kind}"`), kind);
+  for (const kind of ["inst", "next", "open"]) assert.ok(bm.includes(`buildMapSubLines(slot, { kind: "${kind}"`), kind);
   assert.ok(!/\$\{varId\} ·|\$\{m\.pick\} ·|variant\.id\} ·/.test(bm), "no raw id template left");
 });
 
@@ -98,7 +98,7 @@ test("BUG-051: every Planner map line, for any slot of the catalog, names its pa
 test("BUG-051: the Planner screen reads its map lines from buildMapSubLine", () => {
   const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
   const pl = app.slice(app.indexOf("function PlannerScreen("), app.indexOf("function getInitials("));
-  assert.ok(pl.includes('buildMapSubLine(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }'));
+  assert.ok(pl.includes('buildMapSubLines(getSlotById(r.slotId), { kind: "plan", variantId: r.varId, tail: r.reason }'));
   assert.ok(pl.includes('{ kind: "plan", variantId: nextRec.variant?.id, tail: "buy once, at the goal" }'));
   assert.ok(!/\{r\.varId\} ·|variant\?\.id \|\| nextRec\.slot\} ·/.test(pl), "no raw id left in the Planner map");
 });
