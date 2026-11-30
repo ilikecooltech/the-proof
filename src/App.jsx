@@ -134,18 +134,54 @@ function useDialog(onClose) {
 
 
 // ── REAL LEADERBOARD DATA (from Audi 4.0T Drag Racing Leaderboard) ────────
-// Last synced: July 2026 · source: docs.google.com/spreadsheets/d/1TDiEgneJfZaGbl3e6lSyOnUFGZA8ljMi
+// Last synced: 10 Aug 2026 · source: "Audi 4.0T Drag Racing Leaderboard.xlsx"
+// (docs.google.com/spreadsheets/d/1TDiEgneJfZaGbl3e6lSyOnUFGZA8ljMi)
+//
+// THE SHEET'S SHAPE, AND HOW IT LANDS HERE
+// Three tabs — Fastest Overall, Fastest Stock Turbo (High Comp), Fastest Stock
+// Turbo (Low Comp) — and each tab carries TWO boards: a 1/4-mile board and a
+// 60–130 board. They are different runs by the same people, on different days,
+// at different DAs. One row per driver here, built as:
+//   t60130 · da   ← the 60–130 board (this app's primary metric)
+//   et · mph      ← that driver's 1/4-mile row, where they have one
+//   spec fields   ← the board that supplied t60130, so the spec matches the time
+// A driver who appears on only one of the two boards keeps the other half null.
+// `board` records which tab the row came from; the class filter is still derived
+// from `turbo` (lbClassOf), never from a stored label.
+//
+// `rank` is the sheet's placement, kept only for the Builds cross-link and the
+// Trap Chart tooltip. The leaderboard itself derives rank by ascending sort over
+// verified times (09-data-integrity) and never reads this column. It is stored
+// in agreement with the times so the two can never be seen to disagree; rows
+// with no 60–130 time carry rank:null rather than a placeholder number.
 const LEADERBOARD = [
-  { rank:1,  driver:"Level Performance",  car:"C7.5 RS6",   tuner:"Level Performance",    t60130:4.03, et:"9.168",mph:156.60, turbo:"G30-990a",  fuel:"VP Race",   trans:"ZF8HP90",  manifolds:"Billet",  supFuel:"Port/Meth", ic:"W2A",       dp:"Catless", da:"-90ft" },
-  { rank:2,  driver:"FE Performance",     car:"D4 S8",      tuner:"C4 / Slavov",          t60130:4.33, et:"9.22", mph:153.33, turbo:"G42",        fuel:"Pump E85",  trans:"Built",    manifolds:"Unknown", supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-141ft" },
-  { rank:3,  driver:"Miguel Romero",      car:"B8.5 S5",    tuner:"Load Logic / ET Spec", t60130:4.10, et:"9.26", mph:153.57, turbo:"XR5756",     fuel:"E75",       trans:"Built",    manifolds:"SRM",     supFuel:"Port/NOS",  ic:"SRM",       dp:"Catless", da:"7932ft" },
-  { rank:4,  driver:"Chris Clayton",      car:"C7 RS7",     tuner:"C4 / ET Spec",         t60130:4.49, et:null,   mph:null,   turbo:"Xona 6564",  fuel:"E65",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-65ft" },
-  { rank:5,  driver:"Skip Hickey",        car:"D4.5 S8",    tuner:"Load Logic / ET Spec", t60130:4.71, et:"9.66", mph:140.57, turbo:"71mm",       fuel:"E45",       trans:"Stock",    manifolds:"Klassen", supFuel:"Meth",      ic:"Unknown",   dp:"Catless", da:"192ft" },
-  { rank:6,  driver:"Adam Emm",           car:"D4 A8L",     tuner:"C4 / ET Spec",         t60130:4.80, et:null,   mph:null,   turbo:"G45-1500",   fuel:"Pump E85",  trans:"Stock",    manifolds:"Unknown", supFuel:"Port",      ic:"Unknown",   dp:"Catless", da:"1990ft" },
-  { rank:7,  driver:"Daniel Trombley",    car:"C7.5 RS7P",  tuner:"C4 / Slavov",          t60130:4.91, et:null,   mph:null,   turbo:"XR5756",     fuel:"Pump E85",  trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-514ft" },
-  { rank:8,  driver:"Neil Otis",          car:"D4.5 A8L",   tuner:"Self Tuned",           t60130:4.96, et:"9.73", mph:145.34, turbo:"XRC5357S",   fuel:"E78",       trans:"Stock",    manifolds:"FRA",     supFuel:"Port",      ic:"Sean East", dp:"Catless", da:"-95ft" },
-  { rank:9,  driver:"Matt Jones",         car:"C7.5 RS7",   tuner:"C4",                   t60130:4.97, et:"10.06",mph:145.16, turbo:"XR5756",     fuel:"E77",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"567ft" },
-  { rank:10, driver:"Marcus J. Maroney",  car:"C7.5 RS7",   tuner:"Kyle / Unknown",       t60130:5.04, et:"9.67", mph:143.90, turbo:"TS1",        fuel:"E38",       trans:"Stock",    manifolds:"SRM",     supFuel:"Meth",      ic:"SRM",       dp:"Catless", da:"-2539ft" },
+  // ── Fastest Overall 4.0T ──────────────────────────────────────────────────
+  { rank:1,  driver:"Level Performance",  car:"C7.5 RS6",   tuner:"Level Performance",    t60130:4.03, et:"9.168",mph:156.60, turbo:"G30-990a",  fuel:"VP Race",   trans:"ZF8HP90",  manifolds:"Billet",  supFuel:"Port/Meth", ic:"W2A",       dp:"Catless", da:"-90ft",   board:"overall" },
+  { rank:2,  driver:"Miguel Romero",      car:"B8.5 S5",    tuner:"Unknown / ET Spec",    t60130:4.10, et:"9.26", mph:153.57, turbo:"XR5756",     fuel:"E75",       trans:"Built",    manifolds:"SRM",     supFuel:"Port/NOS",  ic:"SRM",       dp:"Catless", da:"7932ft",  board:"overall" },
+  { rank:3,  driver:"FE Performance",     car:"D4 S8",      tuner:"C4 / Slavov",          t60130:4.33, et:"9.22", mph:153.33, turbo:"G42",        fuel:"Pump E85",  trans:"Built",    manifolds:"Unknown", supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-141ft",  board:"overall" },
+  { rank:4,  driver:"Chris Clayton",      car:"C7 RS7",     tuner:"C4 / ET Spec",         t60130:4.49, et:null,   mph:null,   turbo:"Xona 6564",  fuel:"E65",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-65ft",   board:"overall" },
+  { rank:5,  driver:"Skip Hickey",        car:"D4.5 S8",    tuner:"Load Logic / ET Spec", t60130:4.71, et:"9.66", mph:140.57, turbo:"71mm",       fuel:"E45",       trans:"Stock",    manifolds:"Klassen", supFuel:"Meth",      ic:"Unknown",   dp:"Catless", da:"192ft",   board:"overall" },
+  { rank:6,  driver:"Adam Emm",           car:"D4 A8L",     tuner:"C4 / ET Spec",         t60130:4.80, et:null,   mph:null,   turbo:"G45-1500",   fuel:"Pump E85",  trans:"Stock",    manifolds:"Unknown", supFuel:"Port",      ic:"Unknown",   dp:"Catless", da:"1990ft",  board:"overall" },
+  { rank:7,  driver:"Daniel Trombley",    car:"C7.5 RS7P",  tuner:"C4 / Slavov",          t60130:4.91, et:null,   mph:null,   turbo:"XR5756",     fuel:"Pump E85",  trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"-514ft",  board:"overall" },
+  { rank:8,  driver:"Neil Otis",          car:"D4.5 A8L",   tuner:"Self Tuned",           t60130:4.96, et:"9.73", mph:145.34, turbo:"XRC5357S",   fuel:"E78",       trans:"Stock",    manifolds:"FRA",     supFuel:"Port",      ic:"Sean East", dp:"Catless", da:"-95ft",   board:"overall" },
+  { rank:9,  driver:"Matt Jones",         car:"C7.5 RS7",   tuner:"C4",                   t60130:4.97, et:null,   mph:null,   turbo:"XR5756",     fuel:"E77",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"567ft",   board:"overall" },
+  { rank:10, driver:"Marcus J. Maroney",  car:"C7.5 RS7",   tuner:"Kyle / Unknown",       t60130:5.04, et:"9.67", mph:143.90, turbo:"TS1",        fuel:"E38",       trans:"Stock",    manifolds:"SRM",     supFuel:"Meth",      ic:"SRM",       dp:"Catless", da:"-2539ft", board:"overall" },
+
+  // ── Fastest Stock Turbo 4.0T (Low Comp) ───────────────────────────────────
+  { rank:11, driver:"Nisse Jarnet",       car:"B8 S5",      tuner:"DS1 Stg 2 / Self",     t60130:6.38, et:"10.16",mph:137.45, turbo:"Stock",      fuel:"E30",       trans:"Stock",    manifolds:"Stock",   supFuel:"DI",        ic:"W2A",       dp:"Catless", da:"-829ft",  board:"stock-low" },
+
+  // ── Fastest Stock Turbo 4.0T (High Comp) ──────────────────────────────────
+  { rank:12, driver:"Michael Calin",      car:"D4.5 A8",    tuner:"DS1 Stg 4X / Leistune",t60130:8.02, et:null,   mph:null,   turbo:"Stock",      fuel:"Pump E85",  trans:"Stock",    manifolds:"Stock",   supFuel:"DI",        ic:"Stock",     dp:"Stock",   da:"-473ft",  board:"stock-high" },
+  { rank:13, driver:"Fdot",               car:"D4 A8",      tuner:"DS1 Stg 2 / Jackal",   t60130:8.22, et:"10.81",mph:126.45, turbo:"Stock",      fuel:"E25",       trans:"Stock",    manifolds:"Stock",   supFuel:"DI",        ic:"Stock",     dp:"Stock",   da:"579ft",   board:"stock-high" },
+
+  // ── 1/4-MILE ONLY ─────────────────────────────────────────────────────────
+  // On the sheet's quarter-mile board but not its 60–130 board. They have made
+  // no 60–130 claim, so they carry no time, no rank, and are neither ranked nor
+  // held — rankBoard() keeps them as their own bucket and the board says so.
+  { rank:null, driver:"Rohin Menon",       car:"C7 RS7",    tuner:"C4 / ET Spec",         t60130:null, et:"9.54", mph:147.52, turbo:"G40-1150",   fuel:"Pump E85",  trans:"Built",    manifolds:"Unknown", supFuel:"Port",      ic:"Sean East", dp:"Catless", da:"1683ft",  board:"overall" },
+  { rank:null, driver:"Sreeram Kasaraneni",car:"C7.5 RS7",  tuner:"C4 / Slavov",          t60130:null, et:"9.67", mph:146.52, turbo:"XR5757S",    fuel:"E76",       trans:"Stock",    manifolds:"SRM",     supFuel:"Port",      ic:"SRM",       dp:"Catless", da:"1158ft",  board:"overall" },
+  { rank:null, driver:"Andres Cao",        car:"B8.5 A5",   tuner:"Slavov",               t60130:null, et:"9.76", mph:142.38, turbo:"FE Stg 2",   fuel:"Pump E85",  trans:"Stock",    manifolds:"Unknown", supFuel:"Port",      ic:"W2A",       dp:"Catless", da:"1218ft",  board:"overall" },
+  { rank:null, driver:"David Arendt",      car:"C7.5 RS7",  tuner:"Kyle",                 t60130:null, et:"9.86", mph:142.52, turbo:"CTS Stg 1",  fuel:"E40",       trans:"Stock",    manifolds:"Stock",   supFuel:"Meth",      ic:"W2A",       dp:"Catless", da:"-37ft",   board:"overall" },
 ];
 
 // ── MODELS ─────────────────────────────────────────────────────────────────
@@ -6621,8 +6657,11 @@ Fields to extract:
     const fuel = (runs.find(r => r.fuel) || {}).fuel || "—";
     const initials = getInitials(profile.name);
     // Rank is a real placement or nothing — never a placeholder number.
+    // NULL IS NOT ZERO (09): quarter-mile-only entries have no 60–130 time, and
+    // Number(null) is 0, which would count every one of them as faster than you.
     const myRank = myBoardRuns.proven
-      ? liveLeaderboard.filter(r => Number(r.t60130) < parseFloat(myBoardRuns.proven.time)).length + 1
+      ? liveLeaderboard.filter(r => Number.isFinite(Number(r.t60130)) && r.t60130 != null
+          && Number(r.t60130) < parseFloat(myBoardRuns.proven.time)).length + 1
       : null;
     const handle = `${(profile.name || "yourname").toLowerCase().replace(/\s+/g, "_")}/${currentModel.label.toLowerCase().replace(/\s+/g, "-")}`;
 
@@ -7241,7 +7280,9 @@ Fields to extract:
           <>
             <h2 className="cmt-sect">From the leaderboard · {lbAsBuilds.length}</h2>
             {lbAsBuilds.map(r => (
-              <button type="button" key={`lb-${r.rank}`} className="cmt-card"
+              /* Keyed on the driver, not the rank: a quarter-mile-only car has
+                 no rank, and `lb-null` would collide across all of them. */
+              <button type="button" key={`lb-${r.driver}`} className="cmt-card"
                 onClick={()=>{ setActiveTab("times"); setTimesView("board"); track("tab_viewed",{tab:"board"}); }}>
                 <span className="cmt-top">
                   <span className="cmt-name">{r.driver} <span className="cmt-car">{r.car}</span></span>
@@ -7250,10 +7291,22 @@ Fields to extract:
                   {[r.turbo, r.fuel, r.supFuel, r.manifolds, r.dp]
                     .filter(v => v && v !== "Unknown" && v !== "None").join(" · ").toUpperCase()}
                 </span>
+                {/* A car with only a quarter-mile slip shows the run it actually
+                    made. It is not labelled PROVEN on a metric it never ran, and
+                    it is not given a board placement it does not hold. */}
                 <span className="cmt-stats">
-                  <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
-                  <span className="cmt-proven">✓ PROVEN</span>
-                  <span className="cmt-mods">#{r.rank} on the board</span>
+                  {r.t60130 != null ? (
+                    <>
+                      <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
+                      <span className="cmt-proven">✓ PROVEN</span>
+                      {r.rank != null && <span className="cmt-mods">#{r.rank} on the board</span>}
+                    </>
+                  ) : (
+                    <>
+                      <span className="cmt-stat">{r.et}<span className="cmt-unit"> 1/4</span></span>
+                      {r.mph != null && <span className="cmt-mods">{r.mph} MPH TRAP</span>}
+                    </>
+                  )}
                 </span>
               </button>
             ))}
