@@ -18,28 +18,15 @@
 // data problem, not physics, and must not ship.
 export const GATE = { minRows: 5, bMin: 0.75, bMax: 1.25 };
 
-import { getPlatform } from "../platforms/index.js";
+import { modelIdForCar } from "./boardRows.js";
+
+export { modelIdForCar };
 
 const num = v => {
   if (v === null || v === undefined || v === "") return null;
   const n = Number(v);
   return Number.isFinite(n) && n > 0 ? n : null;
 };
-
-// Board `car` strings are chassis-code + model ("C7.5 RS7P", "D4.5 A8L").
-// Only the 4.0T models map: an A6/A7 badge alone doesn't say 2.0T or 3.0T,
-// and S5/A5 rows are engine swaps with no MODELS entry.
-// The token map is the platform's carTokens (src/platforms/audi-40t).
-const CAR_TOKEN_TO_MODEL = getPlatform().carTokens;
-export function modelIdForCar(car) {
-  if (typeof car !== "string") return null;
-  const tokens = car.toUpperCase().split(/\s+/);
-  for (const raw of tokens) {
-    const t = raw.replace(/(L|P)$/, "");
-    if (CAR_TOKEN_TO_MODEL[t]) return CAR_TOKEN_TO_MODEL[t];
-  }
-  return null;
-}
 
 /** C = mean(ET × trap) over every row carrying both, and its relative σ. */
 export function etTrapConstant(board) {
@@ -57,13 +44,14 @@ export function etTrapConstant(board) {
  * Fit b and σ. Returns the fit plus a per-row residual table; `ok` is false
  * (with `reason`) when the gate fails.
  */
-export function fitCalibration(board, models) {
+export function fitCalibration(board, models, platform) {
+  if (!platform) throw new Error("fitCalibration needs the platform (car tokens, drivetrains)");
   const byId = new Map(models.map(m => [m.id, m]));
   const { C, sigmaC, n: nC } = etTrapConstant(board);
   const rows = [];
   (board || []).forEach(r => {
     const t = num(r.t60130), mph = num(r.mph);
-    const id = modelIdForCar(r.car);
+    const id = modelIdForCar(r.car, platform);
     const m = id && byId.get(id);
     // A model with no sourced anchor (t60130 null, P1-11 S2) can't calibrate.
     if (t === null || mph === null || !m || !C || num(m.t60130) === null || num(m.et) === null) return;

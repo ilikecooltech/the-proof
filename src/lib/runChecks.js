@@ -11,15 +11,25 @@
 // Other run types (1/4 mile, 0-60, …) are never checked by judgeTime, so they
 // are always claims too (Darrell, 2026-11-30): shown, labelled, never a best.
 
-import { MODELS, timeForTrap } from "./boardData.js";
-import { buildCrankTotal } from "./catalog.js";
-import { trapOffset, judgeTime } from "./integrity.js";
-import { likelyTimes } from "./timeModel.js";
+import { catalogFor } from "./catalog.js";
+import { judgeTime, trapOffset } from "./integrity.js";
+import { timeModelFor } from "./timeModel.js";
+import { curveFor } from "./trapCurve.js";
+import { rowsForPlatform } from "./boardRows.js";
 
-/** The same judgeTime call the Garage makes for this car and build. */
-export function judgeRunFor(run, { modelId, installedMap = {}, board = [], offset } = {}) {
-  const model = MODELS.find(m => m.id === modelId);
-  const off = offset ?? trapOffset(board, timeForTrap).offset;
+/**
+ * The same judgeTime call the Garage makes for this car and build, on the
+ * car's platform (`ctx.platform`, required: L-13, never a default board).
+ * The offset is `ctx.offset` when the caller fixes one, else the board's
+ * offset over that platform's own rows.
+ */
+export function judgeRunFor(run, { platform, modelId, installedMap = {}, board = [], offset } = {}) {
+  if (!platform) throw new Error("judgeRunFor needs ctx.platform");
+  const { timeForTrap } = curveFor(platform.trapTable);
+  const { likelyTimes } = timeModelFor(platform);
+  const { buildCrankTotal } = catalogFor(platform);
+  const model = platform.models.find(m => m.id === modelId);
+  const off = typeof offset === "number" ? offset : trapOffset(rowsForPlatform(board, platform), timeForTrap).offset;
   const p = model ? likelyTimes({ modelId, crankTotal: buildCrankTotal(installedMap, modelId, model.hp), offset: off, board }) : null;
   return judgeTime({
     t60130: run?.time,

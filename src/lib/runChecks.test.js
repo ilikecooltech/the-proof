@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { LEADERBOARD, timeForTrap } from "./boardData.js";
+import { curveFor } from "./trapCurve.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+const LEADERBOARD = P.board.rows;
+const { timeForTrap } = curveFor(P.trapTable);
 import { trapOffset, judgeTime, rankBoard } from "./integrity.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE, latestQuarterMileClaim } from "./runChecks.js";
 
@@ -12,7 +16,7 @@ const board = LEADERBOARD;
 const withLog = (time, extra = {}) => ({ id: `r${time}`, type: "60-130", time, splits: { "60-100": 1.1 }, datalog: { name: "x.csv" }, ...extra });
 
 test("a 0.50 s run with a datalog on an A6 2.0T is a claim and never the best run", () => {
-  const ctx = { modelId: "a6_20t", installedMap: {}, board };
+  const ctx = { platform: P, modelId: "a6_20t", installedMap: {}, board };
   const fake = withLog(0.50);
   assert.equal(judgeRunFor(fake, ctx).checked, false);
   assert.equal(judgeRunFor(fake, ctx).held, false, "not held either: nothing judged it");
@@ -24,12 +28,12 @@ test("a 0.50 s run with a datalog on an A6 2.0T is a claim and never the best ru
   assert.equal(isUncheckedRun(trapped, ctx), false);
   assert.equal(bestCountableRun([fake, trapped], ctx), trapped);
   for (const id of ["a6_30t", "a7_20t", "a7_30t"]) {
-    assert.equal(isUncheckedRun(withLog(2.0), { modelId: id, board }), true, id);
+    assert.equal(isUncheckedRun(withLog(2.0), { platform: P, modelId: id, board }), true, id);
   }
 });
 
 test("a checkable run on an RS7 is unchanged", () => {
-  const ctx = { modelId: "rs7", installedMap: {}, board };
+  const ctx = { platform: P, modelId: "rs7", installedMap: {}, board };
   const run = withLog(8.5);
   const offset = trapOffset(board, timeForTrap).offset;
   const v = judgeRunFor(run, ctx);
@@ -47,7 +51,7 @@ test("a checkable run on an RS7 is unchanged", () => {
 
 test("quarter-mile, 0-60 and any other run type are claims, on every car (Darrell, 2026-11-30)", () => {
   for (const modelId of ["rs7", "s8", "a6_20t"]) {
-    const ctx = { modelId, board };
+    const ctx = { platform: P, modelId, board };
     // Evidence attached or not, a run judgeTime doesn't check is a claim.
     assert.equal(isUncheckedRun({ type: "1/4", et: 11.6, trap: 124, videoUrl: "https://x" }, ctx), true, modelId);
     assert.equal(isUncheckedRun({ type: "0-60", time: 3.61, splits: { a: 1 } }, ctx), true, modelId);
@@ -57,7 +61,7 @@ test("quarter-mile, 0-60 and any other run type are claims, on every car (Darrel
     // ...and none of them is ever a best.
     assert.equal(bestCountableRun([{ type: "0-60", time: 1.0 }, { type: "1/4", et: 9.0, time: 9.0 }], ctx), null);
   }
-  assert.equal(isUncheckedRun(null, { modelId: "rs7", board }), false);
+  assert.equal(isUncheckedRun(null, { platform: P, modelId: "rs7", board }), false);
 });
 
 test("the pre-save line for a quarter-mile or 0-60 run says it saves as a claim", () => {
@@ -122,15 +126,15 @@ test("board rows are unchanged (sheet rows are judged by the board, not here)", 
 
 test("BUG-036: the pre-save line for an unchecked run says claim, not WILL RANK", () => {
   // The exact form case: an A6 2.0T, 0.50 s, datalog attached, no trap.
-  const unchecked = judgeRunFor(withLog(0.50), { modelId: "a6_20t", board });
+  const unchecked = judgeRunFor(withLog(0.50), { platform: P, modelId: "a6_20t", board });
   const c = presaveVerdictConsequence(unchecked, "held text");
   assert.equal(c, UNCHECKED_CONSEQUENCE);
   assert.equal(`${c.label} · ${c.text}`, "▲ SAVES AS A CLAIM · We can't check this time for this car yet, so it won't be placed.");
   assert.ok(!/RANK|#\d/.test(c.label + c.text));
   // Held still wins, and a run that checks out falls through to the placement line.
-  const held = judgeRunFor(withLog(4.3), { modelId: "rs7", board });
+  const held = judgeRunFor(withLog(4.3), { platform: P, modelId: "rs7", board });
   assert.equal(presaveVerdictConsequence(held, "held text").label, "▲ WILL BE HELD");
-  assert.equal(presaveVerdictConsequence(judgeRunFor(withLog(8.5), { modelId: "rs7", board }), "x"), null);
+  assert.equal(presaveVerdictConsequence(judgeRunFor(withLog(8.5), { platform: P, modelId: "rs7", board }), "x"), null);
   // App's pre-save line routes the 60-130 verdict through this helper.
   const here = dirname(fileURLToPath(import.meta.url));
   const app = readFileSync(join(here, "../App.jsx"), "utf8");
@@ -149,7 +153,7 @@ test("every own-run proof label in App.jsx goes through the unchecked check", ()
 });
 
 test("BUG-038: a held run is never picked as the best, however fast", () => {
-  const ctx = { modelId: "rs7", installedMap: {}, board };
+  const ctx = { platform: P, modelId: "rs7", installedMap: {}, board };
   const isProven = r => !!r.datalog || !!r.videoUrl;
   const held = withLog(4.3);                                  // datalog attached, outside the band
   const slipHeld = { id: "slip", type: "60-130", time: 0.5, videoUrl: "https://x" };
@@ -165,7 +169,7 @@ test("BUG-038: a held run is never picked as the best, however fast", () => {
   // A quicker claim never headlines either.
   assert.equal(bestVerifiedRun([claim, verified], ctx, { isProven }), verified);
   // An unchecked run (A6 2.0T, no trap) is never verified.
-  assert.equal(bestVerifiedRun([withLog(0.5)], { modelId: "a6_20t", board }, { isProven }), null);
+  assert.equal(bestVerifiedRun([withLog(0.5)], { platform: P, modelId: "a6_20t", board }, { isProven }), null);
   // The caller's own held verdict is honoured (App passes judgeMyRun).
   assert.equal(bestVerifiedRun([verified], ctx, { isProven, judge: () => ({ checked: true, held: true }) }), null);
   // bestCountableRun is unchanged: it still returns the checked run, held or not.

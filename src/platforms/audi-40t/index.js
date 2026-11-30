@@ -7,7 +7,7 @@
 // Field names follow plan §4.2 and Theo's multi-platform-design.md §2.1 / §5.1 /
 // §6.4. Fields a later slice will need but nothing reads yet are marked so.
 
-import calibration from "../../lib/timeModel.calibration.json" with { type: "json" };
+import calibration from "./timeModel.calibration.json" with { type: "json" };
 import { SHEET_SOURCE, LEADERBOARD } from "./board.js";
 import { MODELS } from "./models.js";
 import { TRAP_TABLE } from "./trapTable.js";
@@ -38,7 +38,9 @@ export const AUDI_40T = {
   // One drivetrain on this board, so the drivetrain word is never shown.
   drivetrains: [{ id: "awd", label: "AWD" }],
   loss: {
-    awd: { pct: 0.10, fixedHp: 30, basis: "Mustang-dyno basis" },
+    awd: { pct: 0.10, fixedHp: 30, basis: "Mustang-dyno basis",
+           // The one independent crank/wheel pair (npm run calibrate prints it).
+           reference: { label: "stock RS7", crank: 560, whp: 476 } },
   },
 
   // ── Board filters (design §5.1) ───────────────────────────────────────────
@@ -121,8 +123,14 @@ export const AUDI_40T = {
   // Rows come from the Supabase `leaderboard` table, falling back to the seed
   // rows compiled in here. The table has no platform column yet (plan §4.2).
   board: { table: "leaderboard", rows: LEADERBOARD, seed: SHEET_SOURCE },
+  // D-1: a stored row with no `platform` value (everything written before the
+  // column exists) is a 4.0T row. Exactly one platform may say so.
+  legacyRows: true,
 
   // ── Time model and plausibility references ──────────────────────────────
   trapTable: TRAP_TABLE,
-  calibration,                       // lib/timeModel.calibration.json, one fit for this board
+  calibration,                       // ./timeModel.calibration.json, this board's fit (npm run calibrate)
+  // Compiled-in fallback if the JSON is unusable (spec edge case 5): the
+  // committed values. A new platform states its own until its fit passes.
+  calibrationFallback: { b: 1.012, sigma: 0.1, C: 1401.5 },
 };

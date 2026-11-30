@@ -1,8 +1,11 @@
 // node --test — catalog data that must agree with the board.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LEADERBOARD } from "./boardData.js";
-import { getVariantById, listsModel, usesBlockBase, buildCrankTotal, calcTotals } from "./catalog.js";
+import { catalogFor } from "./catalog.js";
+import { getPlatform } from "../platforms/index.js";
+const P = getPlatform("audi-40t");
+const LEADERBOARD = P.board.rows;
+const { getVariantById, listsModel, usesBlockBase, buildCrankTotal, calcTotals } = catalogFor(P);
 import { VARIANT_FIT } from "../platforms/audi-40t/fit.js";
 
 const norm = s => String(s || "").toUpperCase().replace(/\s+/g, "");

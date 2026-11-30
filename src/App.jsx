@@ -12,15 +12,12 @@ import {
 import { trapOffset, judgeTime, rankBoard, rankedView, heldReason } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
-import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
-import { trapForTime, timeForTrap } from "./lib/boardData.js";
+import { lossModel, soleLoss } from "./lib/units.js";
+import { curveFor } from "./lib/trapCurve.js";
 import { getPlatform, aboutPlatformLine } from "./platforms/index.js";
 import { SheetChip } from "./components/SheetChip.jsx";
-import {
-  TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
-  getSlotById, getVariantById, calcTotals, usesBlockBase,
-} from "./lib/catalog.js";
-import { likelyTimes, rangeText, inShownRange, partGain, gainText, swapGain, swapText } from "./lib/timeModel.js";
+import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
+import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
@@ -32,6 +29,15 @@ const MODELS       = PLATFORM.models;
 const LEADERBOARD  = PLATFORM.board.rows;
 const SHEET_SOURCE = PLATFORM.board.seed;
 const TRAP_TABLE   = PLATFORM.trapTable;
+// The libs take a platform (L-13); these bind them to this one, under the
+// names the app has always used.
+const { trapForTime, timeForTrap } = curveFor(TRAP_TABLE);
+const { SLOTS, NORMALIZED_BASE, getSlotById, getVariantById, calcTotals, usesBlockBase } = catalogFor(PLATFORM);
+const { likelyTimes, partGain, swapGain } = timeModelFor(PLATFORM);
+// One loss for the whole app: right while the board has one drivetrain.
+// soleLoss() throws on a mixed board, where whp must use each car's own
+// drivetrain (lossFor); that change comes with the first such board.
+const { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } = lossModel(soleLoss(PLATFORM));
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -3228,7 +3234,7 @@ function VehicleSetup({ profile, modelId, installedMap, powerGoal, onSave, onDra
     return next;
   })();
   const modelHp = (MODELS.find(m => m.id === model) || MODELS[0]).hp;
-  const base    = usesBlockBase(prospective, model) ? NORMALIZED_4OT_BASE : modelHp;
+  const base    = usesBlockBase(prospective, model) ? NORMALIZED_BASE : modelHp;
   // Fuel blend is the one thing the build estimate does not model, so it comes
   // from the doc's table rather than being invented per part.
   // Floored at stock: no part list makes a car slower than the factory did
@@ -3694,7 +3700,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
     .filter(Boolean);
   const modCount = installedSlots.length;
   // BUG-033/038: the page's best is verified only: never a claim, never held.
-  const pageCtx = { modelId: profile.car, installedMap, board };
+  const pageCtx = { platform: PLATFORM, modelId: profile.car, installedMap, board };
   const best60130 = bestVerifiedRun(runs, pageCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, pageCtx) }).proven });
   const bestTime  = best60130 ? `${best60130.time}s` : (bestRun60130 ? `${bestRun60130.time}s` : "—");
   const fuelGuess = (runs.find(r => r.fuel) || {}).fuel || "—";
@@ -4217,13 +4223,13 @@ export default function TheProof() {
           const car = MODELS.find(m => m.id === p.car) || MODELS.find(m => m.id === PLATFORM.defaultModelId);
           // BUG-033: only a 60-130 something can check counts as their best.
           // BUG-038: a build's best (and its ✓ PROVEN) is verified only.
-          const buildCtx = { modelId: car.id, installedMap: installed, board: LEADERBOARD };
+          const buildCtx = { platform: PLATFORM, modelId: car.id, installedMap: installed, board: LEADERBOARD };
           const best60 = bestVerifiedRun(userRuns, buildCtx, { isProven: r => runProof(r, { unchecked: isUncheckedRun(r, buildCtx) }).proven });
           // A trap counts as a best only on a 60-130 run something checked.
           const bestTrapRun = userRuns
-            .filter(r => r.trap != null && !isUncheckedRun(r, { modelId: car.id, installedMap: installed, board: LEADERBOARD }))
+            .filter(r => r.trap != null && !isUncheckedRun(r, { platform: PLATFORM, modelId: car.id, installedMap: installed, board: LEADERBOARD }))
             .sort((a, b) => b.trap - a.trap)[0];
-          const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_4OT_BASE : car.hp;
+          const carBase = usesBlockBase(installed, p.car) ? NORMALIZED_BASE : car.hp;
           return {
             ...p, installed_map: installed, modCount, runs: userRuns,
             estHp: modCount ? Math.max(car.hp, carBase + calcTotals(installed, p.car).hp) : car.hp,
@@ -4306,8 +4312,8 @@ export default function TheProof() {
   // Normalize base HP for non-RS 4.0T when aftermarket tuning mods are present
   // (S6/S7/A8/S8 are the same block — stock differences are OEM turbo/tune only)
   // Only a tune or turbo with a stated gain moves the base (R6a, usesBlockBase).
-  const baseHp        = usesBlockBase(installedMap, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
-  const baseHpCombined= usesBlockBase({ ...installedMap, ...wishlistMap }, modelId) ? NORMALIZED_4OT_BASE : currentModel.hp;
+  const baseHp        = usesBlockBase(installedMap, modelId) ? NORMALIZED_BASE : currentModel.hp;
+  const baseHpCombined= usesBlockBase({ ...installedMap, ...wishlistMap }, modelId) ? NORMALIZED_BASE : currentModel.hp;
 
   // Floored at the model's own stock (spec §1): normalising an S8 to the 450
   // block baseline must never show it slower than it left the factory.
@@ -4365,7 +4371,7 @@ export default function TheProof() {
   const nextRec = recs[0] || null;
 
   // BUG-033: the same car, build and board the held check uses.
-  const myCheckCtx = { modelId, installedMap, board: liveLeaderboard, offset: myBandOffset };
+  const myCheckCtx = { platform: PLATFORM, modelId, installedMap, board: liveLeaderboard, offset: myBandOffset };
   const myProof = run => runProof(run, { unchecked: isUncheckedRun(run, myCheckCtx) });
   // Leaderboard placement is gated on evidence: only datalog/slip-backed runs
   // can place, and the number of runs that could NOT place is counted so the

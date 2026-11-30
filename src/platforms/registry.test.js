@@ -14,10 +14,8 @@ const hash = x => createHash("sha256").update(JSON.stringify(x)).digest("hex").s
 const p = getPlatform("audi-40t");
 
 test("registry: one live platform, the 4.0T, and it is the current one", () => {
-  // Guard: units.js, catalog.js, timeModel.js, calibration.js and App.jsx read
-  // getPlatform() once at import. That is only right with one platform; the
-  // slice that passes the platform in (sizing slice 3) must land before a second.
-  assert.equal(PLATFORMS.length, 1, "module-level platform reads remain: parameterise them before adding a platform");
+  assert.equal(PLATFORMS.length, 1, "one platform until the fixture-platform test lands (slice 3, next commit)");
+  assert.equal(PLATFORMS.filter(x => x.legacyRows === true).length, 1, "D-1: exactly one platform owns rows with no platform value");
   assert.equal(CURRENT_PLATFORM_ID, "audi-40t");
   assert.equal(getPlatform(), p);
   assert.deepEqual(livePlatforms().map(x => x.id), ["audi-40t"]);
@@ -109,7 +107,10 @@ test("4.0T: moved data is byte-for-byte what boardData.js shipped", () => {
 
 test("4.0T: loss, normalisation and time-model refs equal the old constants", () => {
   assert.deepEqual(p.drivetrains, [{ id: "awd", label: "AWD" }]);
-  assert.deepEqual(p.loss, { awd: { pct: 0.10, fixedHp: 30, basis: "Mustang-dyno basis" } });
+  assert.deepEqual(p.loss, { awd: { pct: 0.10, fixedHp: 30, basis: "Mustang-dyno basis",
+    reference: { label: "stock RS7", crank: 560, whp: 476 } } });
+  assert.deepEqual(p.calibrationFallback, { b: 1.012, sigma: 0.1, C: 1401.5 });
+  assert.equal(p.legacyRows, true);
   assert.deepEqual(p.normalisation, { models: ["s6", "s7", "a8", "s8"], baseHp: 450, refModel: "s6" });
   assert.deepEqual(p.boardModels, ["s6", "s7", "a8", "s8", "rs6", "rs7"]);
   assert.deepEqual(p.carTokens, { RS6: "rs6", RS7: "rs7", S6: "s6", S7: "s7", S8: "s8", A8: "a8" });

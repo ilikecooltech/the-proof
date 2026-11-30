@@ -1,11 +1,13 @@
 #!/usr/bin/env node
-// ── npm run calibrate [-- path/to/leaderboard.json] [--out path] ────────────
-// Fits the 60–130 time model (specs/whp-and-likely-times-model.md §2) and
-// writes src/lib/timeModel.calibration.json. No dependencies.
+// ── npm run calibrate [-- --platform <id>] [path/to/leaderboard.json] [--out path]
+// Fits one platform's 60–130 time model (specs/whp-and-likely-times-model.md
+// §2) and writes src/platforms/<id>/timeModel.calibration.json. No
+// dependencies. --platform defaults to the app's current platform.
 //
-// Input: the board compiled into the app (src/lib/boardData.js), or a JSON
-// export of the Supabase `leaderboard` table (an array of rows; only `driver`,
-// `car`, `t60130`, `et` and `mph` are read). Nothing here talks to Supabase.
+// Input: that platform's board compiled into the app (its registry entry), or
+// a JSON export of the Supabase `leaderboard` table (an array of rows; only
+// `driver`, `car`, `t60130`, `et`, `mph` and `platform` are read, and only the
+// platform's own rows are fitted, L-13). Nothing here talks to Supabase.
 //
 // Gate: n < 5, or b outside [0.75, 1.25] → exit 1 and leave the JSON alone.
 
@@ -13,27 +15,32 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { dirname, resolve } from "node:path";
-import { LEADERBOARD, MODELS } from "../src/lib/boardData.js";
+import { getPlatform, CURRENT_PLATFORM_ID } from "../src/platforms/index.js";
 import { fitCalibration, errorAtExponent, GATE } from "../src/lib/calibration.js";
-import { toWhp, LOSS_LABEL } from "../src/lib/units.js";
+import { lossModel } from "../src/lib/units.js";
+import { rowsForPlatform } from "../src/lib/boardRows.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
-let outPath = resolve(here, "../src/lib/timeModel.calibration.json");
+let platformId = CURRENT_PLATFORM_ID;
+let outPath = null;
 let inPath = null;
 for (let i = 0; i < args.length; i++) {
   if (args[i] === "--out") outPath = resolve(args[++i]);
+  else if (args[i] === "--platform") platformId = args[++i];
   else inPath = resolve(args[i]);
 }
+const platform = getPlatform(platformId);
+outPath ??= resolve(here, `../src/platforms/${platform.id}/timeModel.calibration.json`);
 
-let board = LEADERBOARD, source = "src/lib/boardData.js LEADERBOARD";
+let board = platform.board.rows, source = `${platform.id} registry board`;
 if (inPath) {
   const raw = JSON.parse(readFileSync(inPath, "utf8"));
-  board = Array.isArray(raw) ? raw : raw.rows || raw.data || [];
+  board = rowsForPlatform(Array.isArray(raw) ? raw : raw.rows || raw.data || [], platform);
   source = inPath;
 }
 
-const fit = fitCalibration(board, MODELS);
+const fit = fitCalibration(board, platform.models, platform);
 const r4 = x => +x.toFixed(4);
 const f2 = x => x.toFixed(2).padStart(6);
 
@@ -49,7 +56,11 @@ console.log(`today  b 0.650  RMS ${today.rms.toFixed(3)} s  bias ${today.bias.to
 console.log(`fitted b ${fit.b.toFixed(3)}  RMS ${fit.rmsS.toFixed(3)} s  bias ${fit.bias.toFixed(3)} s  log σ ${fit.sigma.toFixed(4)} (n−1; /n RMS ${fit.sigmaRms.toFixed(4)})  n ${fit.n}`);
 // The loss model is NOT fitted: the board has no dyno figures, and the trap
 // ratio cancels it. This line is the one independent reference check.
-console.log(`loss   ${LOSS_LABEL}: stock RS7 560 crank → ${toWhp(560)} whp (reference 476)`);
+for (const { id: dt } of platform.drivetrains) {
+  const { LOSS_LABEL, toWhp } = lossModel(platform.loss[dt]);
+  const ref = platform.loss[dt].reference;
+  console.log(`loss   ${dt} ${LOSS_LABEL}` + (ref ? `: ${ref.label} ${ref.crank} crank → ${toWhp(ref.crank)} whp (reference ${ref.whp})` : ": no crank/wheel reference pair yet"));
+}
 
 if (!fit.ok) {
   console.error(`\nGATE FAILED: ${fit.reason} (needs n ≥ ${GATE.minRows}, b in [${GATE.bMin}, ${GATE.bMax}]). ${outPath} left unchanged.`);
