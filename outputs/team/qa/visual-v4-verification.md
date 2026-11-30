@@ -421,3 +421,39 @@ New shots:
 - `61-bug052-parts-wrap-after-dot-tag-below-320`
 - `62-bug053-garage-cutback-dot-clipped-320`
 - `63-bug053-planner-name-clipped-and-end-state-split-320`
+
+
+---
+
+# RE-GATE: `fix/garage-map-sublines` @ `881d787` (2026-11-30, Sofia)
+
+One commit on `5b3a5f3`: `components/SubLine.jsx` renders each sub-line as non-wrapping "·" segments. It measures the element and shows the first candidate (full name → shorter → no name) whose every segment fits. If none fits, it breaks mid-word. Worktree clean at `881d787`. Tests **121/121**, build OK, lint 6 (baseline).
+
+## Verdict: **PASS.** BUG-051, 052, 053 and 054 are fixed. One new P3 (BUG-056) doesn't gate.
+
+| Check | Result | Evidence |
+|---|---|---|
+| No line clips or ends cut | **PASS** | Per sub-line: `scrollWidth ≤ clientWidth`, and every `.seg` client rect inside the sub-line box. Garage 18, Planner 13 (12 with the retired part), Parts 32 installed + 32 wishlist. Demo, `seedStale`, R-MR1 A and B, each at 375 and 320: **0 clipped, 0 segments past the column**. |
+| No split at a hyphen; wraps only after "·" | **PASS** | Visual lines measured per character: every non-final line ends in "·". 0 hyphen splits ("survives end-state", "Motul X-cess" whole). No segment wraps inside itself; the mid-word fallback (`.seg-break`) was never needed. Shot 67. |
+| No catalog id, any state | **PASS** | On screen: installed, next + chip ("Walbro · clears fuel sys ▲"), not fitted, retired part ("Installed"), R-MR1 A ("Milltek Resonated · installed"), R-MR1 B (the duplicate dropped), Planner keeps. Walk over every candidate: `buildMapSubLines` 3,502 lines, `partsSubLines` 11,734. Result: 0 ids, 0 over 34, 0 "NOS"; the first Parts candidate always = `partsSubLine`. Shots 64–70. |
+| 320 fallbacks | **PASS** | Planner downpipe "ARM Motorsports" (Jun's figure). Garage Cat-back "AWE · installed" (demo) / "AWE Touring Edition · / installed" (R-MR1 B). Parts rows wrap after "·", with the tag beside or below the name. |
+| Re-measure on resize / rotation | **PASS when narrowing; P3 when widening** | Live 375 → 320 re-measures (Garage "AWE AirGate Intake · installed" → "AWE · installed"; Planner → "ARM Motorsports"), still 0 clipped. Rotation 375×812 → 812×375 → back: Parts 0 clipped at every step, page height = viewport. **Widening back doesn't restore the longer names** on Garage/Planner (BUG-056: the content-sized `.bmap-text` column). Text is never cut. |
+| Font timing | **PASS** | `document.fonts` loaded, IBM Plex Mono confirmed. A ±1px resize re-measure changed **0** lines on Garage, Planner and Parts, so the initial measurement wasn't taken on a fallback font. |
+| Page height, horizontal scroll, rows | **PASS** | `scrollHeight` 812 (portrait) / 375 and 320 (landscape) everywhere, nav fixed. `scrollWidth` = viewport. All rows ≥ 44px (48–81). BUG-048 sweep: 28 states at 812. |
+| axe / console | **PASS** | axe 4.12.1: 0 on Garage, Planner, Parts, board and Builds at 375 and 320, every seed. 0 console errors or warnings in every run. |
+| Page text | **PASS** | vs `5b3a5f3` at 375: identical in all 15 views, including the Planner. So vs `e92b358` still only the Garage map (18), the Planner map (13) and the Parts chip/sub-line order. |
+| Regression on live features | **PASS** | Board: SHEET / UNCHECKED / HELD, 0 green, NOT RANKED. Filter ranks 05/06/07 (seed17), 06 (demo). "N MORE RANKED" 4/1 and 3/2. Result line one line at 375, breaks only after "·" at 320. Profile #8 / #7. About "Platform: 4.0T (C7, D4) · …". R-MR1 A/B. BUG-038/045/047. |
+
+**Open, not gating:**
+- BUG-055 (P3): the Planner drops the reason for a long full name; "Milltek res".
+- BUG-056 (P3): a shorter name sticks after widening until reload; fix `.bmap-text{flex:1}`.
+- Info: a single-option slot with no run % has "" as its last Parts candidate. It's unreachable at ≥ 320.
+
+New shots:
+- `64-regate-881d787-garage-map-375`
+- `65-regate-881d787-garage-map-320`
+- `66-regate-881d787-planner-375`
+- `67-regate-881d787-planner-arm-motorsports-no-hyphen-split-320`
+- `68-regate-881d787-parts-320`
+- `69-regate-881d787-retired-part-installed-375`
+- `70-regate-881d787-milltek-resonated-375`

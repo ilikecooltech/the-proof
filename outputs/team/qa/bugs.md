@@ -58,11 +58,12 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-048 | P2 | Layout 375px | The Builds held chip `sr-only` escapes the scroll container: the document grows to 2768px, and the bottom nav can scroll up mid-screen (Garage has the same pre-existing pattern, 1508px) | **Fixed** @ `9f02ab7` (verified 2026-11-30; Garage and planner fixed too) |
 | BUG-049 | P3 | Layout 375px | Builds leaderboard cards with `SHEET · UNCHECKED`: the wider chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge | **Fixed** @ `6ccb7fb` (as a side effect: unchecked cards lost "#N"; verified 2026-11-30) |
 | BUG-050 | P3 | Evidence labels (visual v4) | Builds "From the leaderboard": unchecked and held cards keep the time in white `--text-hi`, while the board greys the same times (`--text-2` unchecked, `--text-3` held) | Open (`6ccb7fb`) |
-| BUG-051 | P2 | Copy / launch polish | Garage build map prints raw variant ids under every row ("awe_cai · installed", "ds1_srm · 43% of builds", "walbro_flex · E85 Injector Kit · …"): the P1-19 defect on the first screen, which P1-19's ACs (Parts rows only) don't cover | **Fixed on `fix/garage-map-sublines` @ `5b3a5f3`** (verified 2026-11-30: no catalog id in any Garage or Planner state). Not merged: the branch fails the gate on BUG-053 |
-| BUG-052 | P2 | Layout 375px | Parts sub-lines fit the 34-char budget but still clip at 375 when the row has a tag chip: 10 of 32 rows end in "…", losing the gain or the prerequisite ("TGK 60mm · supports tur…", "44% run this · needs HPF…"); 23 of 32 at 320 | **Parts fixed @ `5b3a5f3`** (0 of 32 clipped at 375 and 320). The build maps' residual is BUG-053 |
-| BUG-053 | P2 | Layout 320px | `5b3a5f3`: a sub-line segment wider than the build-map column is now cut off silently (no ellipsis). Garage: the "·" after "AWE Touring Edition" (6px). Planner: "ARM Motorsports Catless R" (38px: "ace DP" lost) | Open (blocks `fix/garage-map-sublines`) |
-| BUG-054 | P3 | Layout 375/320px | `5b3a5f3`: Planner sub-lines still wrap at a hyphen: "survives end-" / "state" (1 row at 375, 4 at 320). `breakAfterDots` only protects spaces; "X-cess", "Slip-On" can split the same way | Open (same fix as BUG-053) |
+| BUG-051 | P2 | Copy / launch polish | Garage build map prints raw variant ids under every row ("awe_cai · installed", "ds1_srm · 43% of builds", "walbro_flex · E85 Injector Kit · …"): the P1-19 defect on the first screen, which P1-19's ACs (Parts rows only) don't cover | **Fixed** @ `881d787` on `fix/garage-map-sublines` (verified 2026-11-30, gate PASS; in production once merged) |
+| BUG-052 | P2 | Layout 375px | Parts sub-lines fit the 34-char budget but still clip at 375 when the row has a tag chip: 10 of 32 rows end in "…", losing the gain or the prerequisite ("TGK 60mm · supports tur…", "44% run this · needs HPF…"); 23 of 32 at 320 | **Fixed** @ `881d787` (Parts and build maps: 0 clipped at 375/320, verified 2026-11-30) |
+| BUG-053 | P2 | Layout 320px | `5b3a5f3`: a sub-line segment wider than the build-map column is now cut off silently (no ellipsis). Garage: the "·" after "AWE Touring Edition" (6px). Planner: "ARM Motorsports Catless R" (38px: "ace DP" lost) | **Fixed** @ `881d787` (verified 2026-11-30: 0 clipped and 0 segments past the column, on every seed, at 375 and 320) |
+| BUG-054 | P3 | Layout 375/320px | `5b3a5f3`: Planner sub-lines still wrap at a hyphen: "survives end-" / "state" (1 row at 375, 4 at 320). `breakAfterDots` only protects spaces; "X-cess", "Slip-On" can split the same way | **Fixed** @ `881d787` (verified 2026-11-30: segments are nowrap; 0 hyphen splits) |
 | BUG-055 | P3 | Copy | `5b3a5f3` Planner map: when name + reason > 34 chars, the reason is dropped for the full name ("ARM Motorsports Catless Race DP", "034 Motorsport", "Turbosmart TS1 Hybrid": 3 of 13 demo rows). A shorter name would keep the reason. The R-MR1 build reads "Milltek res · survives end-state" (catalog `short` "Milltek res" reads like a typo) | Open (Theo/Jun) |
+| BUG-056 | P3 | Layout (resize) | `881d787`: after a live resize the build-map sub-line can stay on a shorter name until reload. The Garage/Planner text column (`.bmap-text`, `flex:0 1 auto`) sizes to its content, so once SubLine picks a short name, the column shrinks and the long name never measures as fitting again | Open (not a gate; fix is `.bmap-text{flex:1}`) |
 
 ---
 
@@ -422,3 +423,38 @@ In the Planner, "survives end-state" breaks as "end-" / "state": 1 row at 375 (M
   - R-MR1 both cases.
   - BUG-038/045/047/048 (28 states at 812).
   - axe 0, 0 console errors. Tests 121/121, build OK, lint 6 (baseline).
+
+### BUG-056 · P3 · Build-map sub-lines don't grow back after a resize
+**Steps (repro, `fix/garage-map-sublines` @ `881d787`, demo seed):**
+- **A:** load at 375 → Garage. "AWE AirGate Intake · installed". Resize the viewport to 320 without reloading: "AWE · installed". Back to 375: still "AWE · installed".
+- **B:** Planner: load at 320 → "ARM Motorsports". Resize to 375: still "ARM Motorsports". A fresh load at 375 shows "ARM Motorsports Catless Race DP".
+
+**Cause:** `.bmap-text` is `flex:0 1 auto`, so it is as wide as its content (measured: sub 133px, column 133px, row body 284px). SubLine measures `clientWidth` of an element whose width is its own current text. A shorter choice shrinks the column, so the longer candidate never measures as fitting again. Shrinking live can also pick a shorter name than a fresh load at the same width ("AWE · installed" vs "AWE AirGate Intake · / installed" at 320).
+
+**Not affected:** Parts rows (`.sp-body` is `flex:1`; fresh, live-resized and rotated loads all match).
+
+**Impact:** text is never cut; a narrower-than-needed name stays until reload. On phones it mostly shows after a landscape → portrait rotation.
+
+**Fix:** `.bmap-text{flex:1}` (or measure the row's available width rather than the sub-line's own).
+
+## Re-gate: `fix/garage-map-sublines` @ `881d787` (2026-11-30, Sofia) · **PASS**
+- **BUG-051/052/053/054 fixed.** Garage (18), Planner (13 / 12 with the retired part) and Parts (32, installed and wishlist) at 375 and 320 had 0 sub-lines with any of these: hidden overflow, a segment past the column, a segment wrapping inside itself, a wrap anywhere but after "·", a split at a hyphen, a catalog id, a row under 44px, a tag chip overlapping its sub-line, or a mid-word fallback ("broken" never needed). Seeds:
+  - demo build
+  - `seedStale` (retired intake → "Installed")
+  - R-MR1 A ("Milltek Resonated · installed")
+  - R-MR1 B ("AWE Touring Edition · installed", or "AWE · installed" at 320)
+- **At 320:** the Planner downpipe reads "ARM Motorsports", and "survives end-state" wraps only after its "·".
+- **Walks:** every candidate line `buildMapSubLines` (3,502) and `partsSubLines` (11,734) produces: 0 ids, 0 over 34, 0 "NOS". The first Parts candidate always equals `partsSubLine`.
+- **Font timing:** fonts loaded (Plex Mono confirmed). A ±1px resize re-measure changed 0 lines on any screen, so the first measurement wasn't taken on a fallback font.
+- **Resize / rotation:** live re-measures work when narrowing (375 → 320) and on rotation (812×375 landscape and back: Parts 0 clipped). Widening doesn't restore longer names on the build maps → BUG-056 (P3, not a gate item).
+- **Page text** vs the previous gate SHA `5b3a5f3` at 375: identical in every view (Garage, Planner, Parts, sheets, Times, board, Builds, Profile, Setup). So vs `e92b358` it's still only the Garage map (18), the Planner map (13) and the Parts chip/sub-line order.
+- **Regression:**
+  - board labels, NOT RANKED, filter ranks 05/06/07 (seed) and 06 (demo), result line (one line at 375, breaks after "·" at 320)
+  - About "Platform: 4.0T (C7, D4) …"
+  - R-MR1 both cases
+  - BUG-038/045/047, BUG-048 (28 states, 812)
+- **Checks:** axe 0 everywhere (375 and 320). 0 console errors. No horizontal scroll. Page height = viewport (812, and 375/320 in landscape). Tests **121/121**, build OK, lint 6 (baseline).
+- **Open, not gating:**
+  - BUG-055 (P3, Planner reason dropped for a long name; "Milltek res")
+  - BUG-056 (P3, sticky short name after widening)
+  - Info: for single-option slots with no run %, the last Parts candidate is an empty string. It's never reached at ≥ 320 ("034 Motorsport" fits), but a narrower column would show a blank sub-line rather than a broken word.
