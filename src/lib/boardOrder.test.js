@@ -68,9 +68,16 @@ test("P1-20 (2, 4, 5, 7): App ranks once, filters the ranked board, and says the
   assert.ok(/const board = lbClass === "all"\s*\n\s*\? boardAll\s*\n\s*: filterBoard\(boardAll, r => lbClassOf\(r\) === lbClass\);/.test(app));
   assert.ok(/<div className="lb-result" aria-live="polite">/.test(lb));
   // Theo: singular at N = 1 (evidence-labels §4), and the only break is after
-  // the "·" (a no-break space before it), so N ≥ 10 never strands "·".
-  assert.ok(lb.includes('`${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUN${boardAll.ranked.length === 1 ? "" : "S"}\\u00a0· RANKS ARE FOR THE WHOLE BOARD`'));
-  assert.ok(/lbClass !== "all"\s*\n?\s*\?/.test(lb), "hidden on All");
+  // the "·": each half's spaces are no-break, so N ≥ 10 never strands "·".
+  assert.ok(lb.includes("`${board.ranked.length} OF ${boardAll.ranked.length} RANKED RUN${boardAll.ranked.length === 1 ? \"\" : \"S\"}`"));
+  assert.ok(lb.includes("\"RANKS ARE FOR THE WHOLE BOARD\"].map(h => h.replace(/ /g, \"\\u00a0\")).join(\"\\u00a0· \")"));
+  assert.ok(/lbClass !== "all"[\s\S]{0,240}?\? \[`/.test(lb) && /: ""\}\s*\n\s*<\/div>/.test(lb), "hidden on All");
+  // What the line renders, built the same way.
+  const render = (n, N) => [`${n} OF ${N} RANKED RUN${N === 1 ? "" : "S"}`, "RANKS ARE FOR THE WHOLE BOARD"]
+    .map(h => h.replace(/ /g, "\u00a0")).join("\u00a0· ");
+  assert.equal(render(1, 1).replace(/\u00a0/g, " "), "1 OF 1 RANKED RUN · RANKS ARE FOR THE WHOLE BOARD");
+  assert.equal(render(3, 12).replace(/\u00a0/g, " "), "3 OF 12 RANKED RUNS · RANKS ARE FOR THE WHOLE BOARD");
+  assert.deepEqual([...render(10, 12).matchAll(/ /g)].map(m => render(10, 12)[m.index - 1]), ["·"], "one break, after the dot");
   // The YOU row's number is the whole-board place, the same formula Profile uses.
   assert.ok(/const place = boardAll\.ranked\.filter\(x => Number\(x\.row\.t60130\) < mine\)\.length \+ 1;/.test(lb));
   assert.ok(/boardAll\.ranked\.filter\(j => Number\(j\.row\.t60130\) < parseFloat\(myBoardRuns\.proven\.time\)\)\.length \+ 1/.test(app), "Profile rank");
