@@ -880,3 +880,33 @@ Measured on the demo seed:
 The Garage map is unchanged at both widths. The Milltek shorts don't show on the demo seed.
 
 **Tests:** 124/124. Build OK. Lint: the same 6.
+
+**Theo's ruling on BUG-055, built (`4ac01e6`, `36b7178`, same branch):**
+- **Planner candidates:**
+  - one line within 34 first: `{full} · {reason}`, then `{short} · {reason}`, then `{brand} · {reason}` (brand only when the slot doesn't share it);
+  - last resort: the shortest name (short, else full, else brand when the full name is over 34) · reason, wrapped after the "·";
+  - a known part never loses its name or its reason; the reason alone is only for a row with no part.
+- SubLine has a new `preferOneLine` option, used by the Planner only.
+- "survives end-state" → "kept at end-state".
+- New shorts: "AWE AirGate", "ARM Catless DP", "TGK BOV Kit". Catalog pin → `e8a6a4028acfd363`.
+- **Price / narrow screens:** the price is mono, right-aligned and nowrap. At 359px and below, map rows use gap 7px and padding 6px 8px, and the Planner marker stacks. At 320 the name column keeps 61.7% of a Garage row and 64.6% of a Planner row (Theo asked for ≥ 60%).
+
+**Measured:**
+
+| | 375 | 320 |
+|---|---|---|
+| Demo Planner, rows on one line | 13 of 13 | 10 of 13 (3 wrap after the "·") |
+| Catalog lines on one line (of 357) | 330 | 260 |
+| Catalog lines that wrap | 27 | 97 |
+| Reason kept | 357 of 357 | 357 of 357 |
+| Mid-word breaks | 0 | 0 |
+
+- 67 of the 357 lines have no one-line option within 34 at any width: 34 "buy once, at the goal", 28 "replaced at the goal", 5 "kept at end-state".
+- Clipped: Garage 0 of 18, Parts 0 of 32 at both widths.
+
+**Page text vs `6a0f45e`:**
+- All 13 Planner lines change (the reason wording, plus names).
+- The new shorts also change 2 Garage and 2 Parts lines: "ARM Motorsports · installed" → "ARM Catless DP · installed", and "TGK Motorsport · 21% …" → "TGK BOV Kit · 21% …".
+- Times, Builds, Profile: identical.
+
+**Tests:** 125/125. Build OK. Lint: the same 6. The intermediate commit `4ac01e6` also passes on its own (124/124).
