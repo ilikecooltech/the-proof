@@ -13,7 +13,8 @@ import { trapOffset, judgeTime, rankBoard, heldReason } from "./lib/integrity.js
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
-import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap } from "./lib/boardData.js";
+import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap, SHEET_SOURCE } from "./lib/boardData.js";
+import { SheetChip } from "./components/SheetChip.jsx";
 import {
   TUNING_SLOTS, FUEL_SLOTS, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
   getSlotById, getVariantById, calcTotals, usesBlockBase,
@@ -942,12 +943,12 @@ const CSS = `
    hairlines become control-weight. */
 @media (prefers-contrast: more){
   :root{--text-3:#B4B4CC;--line:var(--line-control)}
-  .proof-chip,.lb-log,.lb-review,.cmt-proven{border-width:1.5px}
+  .proof-chip,.cmt-proven{border-width:1.5px}
 }
 /* Forced colours: chips keep a border in CanvasText; the SVG glyphs are
    currentColor, so the word and the glyph carry the meaning. */
 @media (forced-colors: active){
-  .proof-chip,.lb-log,.lb-review,.cmt-proven{border:1px solid CanvasText}
+  .proof-chip,.cmt-proven{border:1px solid CanvasText}
 }
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{height:100%;overscroll-behavior:none}
@@ -983,7 +984,6 @@ body{background:var(--bg);color:var(--text-body);font-family:var(--font-ui);-web
 button.hdr-slug{cursor:pointer}
 .hdr-slug-upper{text-transform:uppercase;letter-spacing:.08em}
 .hdr-slug-lg{font-size:11px}
-.hdr-slug-verify{color:var(--text-2)}
 /* The chip keeps its 2px/7px box; the 10/11 that makes the button 40px tall
    is applied as margin so the visible chip is unchanged. */
 .hdr-slug-chip{font-size:10px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;
@@ -1730,6 +1730,8 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .run-card.run-held{border-color:var(--caution-bd);background:var(--caution-bg)}
 .run-card.run-held .run-time-big{color:var(--text-3)}
 .proof-held{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
+/* v4 §9.1 Sheet: someone else's record. Solid (we checked it), never green. */
+.proof-sheet{color:var(--text-2);background:transparent;border:1px solid var(--line-dashed)}
 
 /* ── VEHICLE SETUP (#5a) ──
    Chip on-state is SEL from the mockup's own logic class:
@@ -2270,19 +2272,15 @@ ul.bmap-plan{gap:5px}
   font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
 
 /* ── LEADERBOARD · HELD ENTRIES (09) ── */
-/* In the list, outside the ranking. ▲ for a rank, REVIEW for ✓ LOG. v4: a
+/* In the list, outside the ranking. ▲ for a rank, ▲ HELD for the SHEET chip. v4: a
    SOLID caution border (solid = we checked it), never dashed, never red. */
 .lb-row-held{border:1px solid var(--caution-bd);background:var(--caution-bg)}
 .lb-rank-held{font-family:var(--font-mono);font-size:13px;color:var(--caution)}
 .lb-row-held .lb-name{color:var(--text-2)}
 .lb-held-why{display:block;font-family:var(--font-mono);font-size:10px;color:var(--caution);margin-top:3px}
 .lb-time-held{color:var(--text-3)}
-/* Board marks as v4 §9.1 chips: solid borders, because both were checked. */
-.lb-review,.lb-log{display:inline-flex;align-items:center;gap:4px;margin-top:4px;
-  font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.08em;
-  padding:2px 6px;border-radius:var(--r-chip);white-space:nowrap}
-.lb-review{color:var(--caution);background:var(--caution-bg);border:1px solid var(--caution-bd)}
-.lb-log{color:var(--verify);border:1px solid var(--verify-bd)}
+/* Board marks are the v4 §9.1 chips (SheetChip): SHEET, SHEET · UNCHECKED, ▲ HELD. */
+.lb-right .proof-chip{margin-top:4px}
 .lb-cond{display:block;font-family:var(--font-mono);font-size:10px;color:var(--text-3);margin-top:3px}
 /* No time in THIS metric — neutral, because there is nothing to doubt. */
 .lb-row-notime{border:1px solid var(--line);background:transparent;cursor:default}
@@ -2354,7 +2352,13 @@ ul.bmap-plan{gap:5px}
 
 /* ── LEADERBOARD, now inside Times ── */
 .lb-req-line{font-family:var(--font-mono);font-size:10px;letter-spacing:.06em;color:var(--text-3);
-  padding:10px 0 0}
+  padding:10px 18px 0}
+.lb-req-line-2{padding-top:2px}
+/* D4-A attribution under the board: 10px mono --text-3, 44px link target. */
+.lb-source{margin:0;padding:0 1px;font-family:var(--font-mono);font-size:10px;letter-spacing:.04em;
+  color:var(--text-3)}
+.lb-source a{display:inline-flex;align-items:center;min-height:44px;color:var(--text-2);
+  text-decoration:underline;text-underline-offset:2px}
 
 /* ── BUILDS · COMMUNITY DISCOVERY (#7e) ── */
 /* The user's own build is the first row and the way back into their Garage. */
@@ -6136,7 +6140,7 @@ Fields to extract:
   // The mockup gives every screen the same header and varies only this: a
   // bordered chip where it states build state, plain mono text elsewhere.
   // Verbatim per screen — #4a "Stage 2", #4b "Stock", #4c "60–130 MPH",
-  // #4d "103 BUILDS", #4e "✓ DATALOG REQUIRED", #4f "End-state plan",
+  // #4d "103 BUILDS", #4e (a datalog-gate claim, dropped by BUG-008), #4f "End-state plan",
   // #5b "2016 S6 · STAGE 2".
   // ── WHAT THIS CAR IS, DERIVED FROM THE BUILD ────────────────────────────
   // The header chip states the tune stage and, once a turbo is fitted, WHICH
@@ -6177,10 +6181,10 @@ Fields to extract:
       // tune step; the turbo class would push this past the header's width.
       return { text: `${profile.year || ""} ${currentModel.label} · ${tuneStageName.toUpperCase()}`.trim(),
                action: openSetup, describe: buildStateLabel };
-    // Times owns the board now, so the header states the gate on the segment
-    // that has one and the metric everywhere else (#7d).
-    if (activeTab === "times" && timesView === "board")
-      return { text: "✓ DATALOG GATED", tone: "verify" };
+    // Times owns the board now. BUG-008: the board segment used to read
+    // a ✓ datalog-gate claim, but its rows come from the community sheet and we
+    // hold no log for any of them, so the slug states the metric, as the
+    // other Times segments do. The board's own header line says what ranks.
     if (activeTab === "times")   return { text: "60–130 MPH", lg: true };
     if (activeTab === "builds")
       return { text: `${communityCount} BUILDS`, lg: true };
@@ -6219,7 +6223,11 @@ Fields to extract:
   // Moved out of Builds. One competitive surface, one population, one count.
   function renderLeaderboard() { return (
     <div className="lb-area">
-      <div className="lb-req-line">60–130 · AUDI 4.0T · CATLESS DOWNPIPES · DATALOG REQUIRED</div>
+      {/* BUG-008 / evidence-labels §4: true for sheet rows and user runs
+          alike. No datalog requirement (we hold no log for a sheet row) and
+          no catless-downpipe claim (not confirmed for every row). */}
+      <div className="lb-req-line">60–130 · AUDI 4.0T</div>
+      <div className="lb-req-line lb-req-line-2">SHEET TIMES AND VERIFIED RUNS · HELD TIMES DON'T RANK</div>
 
       {/* Class filters (#4e). Derived from each run's own turbo string, so
           a car lands in a class because of what it runs, not a label. */}
@@ -6232,7 +6240,7 @@ Fields to extract:
 
       <div className="lb-list">
 
-      {lbShown.map(({ row: run, rank }) => (
+      {lbShown.map(({ row: run, rank, verdict }) => (
         <button type="button" key={run.driver + run.t60130}
           className={`lb-row${rank === 1 ? " lb-row-top" : ""}`}>
           <span className={`lb-rank${rank === 1 ? " lb-rank-top" : ""}`}>
@@ -6255,14 +6263,15 @@ Fields to extract:
           </span>
           <span className="lb-right">
             <span className="lb-time">{run.t60130}</span>
-            <span className="lb-log"><GlyphText text="✓ LOG" /></span>
+            {/* BUG-008: a sheet row never gets the verified log chip; we hold no log for it. */}
+            <SheetChip held={false} checked={verdict.checked} />
           </span>
         </button>
       ))}
 
       {/* ── HELD ENTRIES (09) ────────────────────────────────────────────
           Outside the ranking, not outside the list. Dashed, ▲ in place of a
-          rank number, REVIEW where ✓ LOG would be, and one line saying why.
+          rank number, ▲ HELD where the SHEET chip would be, and one line saying why.
           Hiding them would read as censorship to whoever posted them; they
           carry no rank, so they displace nobody. */}
       {board.held.map(({ row: run, verdict }) => (
@@ -6281,7 +6290,7 @@ Fields to extract:
           </span>
           <span className="lb-right">
             <span className="lb-time lb-time-held">{run.t60130}</span>
-            <span className="lb-review">REVIEW</span>
+            <SheetChip held sr={null} />
           </span>
           <span className="sr-only">
             Held, not ranked. {heldReason(verdict)}.
@@ -6374,7 +6383,7 @@ Fields to extract:
           </span>
           <span className="lb-right">
             <span className="lb-time lb-time-held">{myBoardRuns.proven.time}</span>
-            <span className="lb-review">REVIEW</span>
+            <span className="proof-chip proof-held" aria-hidden="true"><GlyphText text="▲ HELD" /></span>
           </span>
           <span className="sr-only">Held, not ranked. {heldReason(myRunVerdict, { hp: toWhp(totalHp), range: likelyRange })}. Opens the run.</span>
         </button>
@@ -6386,6 +6395,16 @@ Fields to extract:
           <Glyph kind="triangle" />{myBoardRuns.claimCount} CLAIMED TIME{myBoardRuns.claimCount!==1?"S":""} HIDDEN — NO DATALOG, NO RANK
         </div>
       )}
+
+      {/* D4-A attribution (evidence-labels §4): where the SHEET rows come
+          from. "Remove my name" waits for the P1-03 route; no dead link. */}
+      <p className="lb-source">
+        SHEET TIMES:{" "}
+        <a href={SHEET_SOURCE.url} target="_blank" rel="noopener noreferrer"
+          aria-label={`${SHEET_SOURCE.name}, Google Sheet, opens in a new tab`}>
+          {SHEET_SOURCE.name.toUpperCase()}<span aria-hidden="true"> ↗</span>
+        </a>
+      </p>
 
       <button className="lb-cta" onClick={()=>{ setTimesView("runs"); setRunFormOpen(true); }}>
         Log a run — attach datalog
@@ -6481,17 +6500,10 @@ Fields to extract:
                   {r.t60130 != null ? (
                     <>
                       <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
-                      {held ? (
-                        <span className="proof-chip proof-held">
-                          <span aria-hidden="true"><GlyphText text="▲ HELD" /></span>
-                          <span className="sr-only">Held, not ranked: outside the verified band</span>
-                        </span>
-                      ) : verdict.checked ? (
-                        <span className="cmt-proven"><GlyphText text="✓ PROVEN" /></span>
-                      ) : (
-                        /* v4 §9.1: a sheet row nothing can check. */
-                        <span className="proof-chip proof-claim">SHEET · UNCHECKED</span>
-                      )}
+                      {/* BUG-008: the same chip as the board. A sheet row is
+                          never "proven": we hold no log for it (v4 §9.1). */}
+                      <SheetChip held={held} checked={verdict.checked}
+                        sr={held ? "Held, not ranked: outside the verified band" : undefined} />
                       {rank != null && <span className="cmt-mods">#{rank} on the board</span>}
                     </>
                   ) : (

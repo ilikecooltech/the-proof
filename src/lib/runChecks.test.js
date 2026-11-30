@@ -205,7 +205,9 @@ test("BUG-022: Builds leaderboard cards and trap tooltips use the board's derive
   assert.ok(/lbAsBuilds\.map\(\(\{ row: r, rank, held, verdict \}\)/.test(app));
   // No rendered surface reads the stored column.
   assert.ok(!/\{r\.rank\}|#\$\{d\.rank\} \$\{d\.driver\}/.test(app), "stored rank rendered");
-  // Held → ▲ HELD, no ✓ PROVEN; unchecked sheet rows never ✓ PROVEN.
+  // Held → ▲ HELD, checked → SHEET, unchecked → SHEET · UNCHECKED: the board's
+  // own chip (BUG-008), never ✓ PROVEN on a sheet row.
   const cards = app.slice(app.indexOf("const lbAsBuilds"), app.indexOf("More builds"));
-  assert.ok(/held \? \([\s\S]*?▲ HELD[\s\S]*?\) : verdict\.checked \? \([\s\S]*?✓ PROVEN[\s\S]*?\) : \([\s\S]*?SHEET · UNCHECKED/.test(cards));
+  assert.ok(/<SheetChip held=\{held\} checked=\{verdict\.checked\}/.test(cards));
+  assert.ok(!/✓ PROVEN/.test(cards));
 });
