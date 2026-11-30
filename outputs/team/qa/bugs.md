@@ -14,8 +14,8 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-004 | **P0** | Integrity | Any attached datalog, even one that failed to parse, verifies the run | Open |
 | BUG-005 | P1 | Integrity | Time edited after OCR or datalog keeps "proven"; no OCR-vs-split check | Open (P0-04 scope) |
 | BUG-006 | P1 | Integrity | OCR with null time keeps the stale typed time and attaches splits | Open |
-| BUG-007 | P1 | Integrity | Unchecked board rows (no trap) rank | Open (P0-04 scope) |
-| BUG-008 | P1 | Integrity/copy | Sheet rows show "✓ LOG", header says "DATALOG REQUIRED" / "✓ DATALOG GATED" | Open (P0-04 scope) |
+| BUG-007 | P1 | Integrity | Unchecked board rows (no trap) rank | **Fixed** @ `6ccb7fb` on `feat/visual-v4` (verified 2026-11-30, demo board and the 17-row live seed) |
+| BUG-008 | P1 | Integrity/copy | Sheet rows show "✓ LOG", header says "DATALOG REQUIRED" / "✓ DATALOG GATED" | **Fixed** @ `4c1eaa2` on `feat/visual-v4` (verified 2026-11-30). "HOW WE VERIFY ›" and "REMOVE MY NAME" deliberately deferred (no dead links) |
 | BUG-009 | P2 | Integrity | Board times with a suffix ("5.03s") or extra decimals aren't normalised; malformed time is shown as "1/4 ONLY" | Open |
 | BUG-010 | P1 | Integrity | No duplicate-run detection | Open (P0-04 scope) |
 | BUG-011 | P1 | Integrity | Own runs re-judged against the current car (no car snapshot) | Open (P0-04 scope) |
@@ -34,7 +34,7 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-024 | P1 | Integrity | A hand-typed **claim** becomes "BEST RUN" on the share card, public sheet and Profile header | Open (session 2) |
 | BUG-025 | P1 | Integrity | Evidence can be forged through the `note` column (`__splits__:` / `__datalog__:` markers) on a direct insert | Open (session 2; P0-04/P0-07 scope) |
 | BUG-026 | P2 | Integrity | Splits survive a run-type change after import, so a 1/4-mile claim saves as "proven" | Open (session 2) |
-| BUG-027 | P2 | Integrity/UX | "N MORE" hides ranked rows 4–N with no way to view them | Open (session 2, question for Theo/Priya) |
+| BUG-027 | P2 | Integrity/UX | "N MORE" hides ranked rows 4–N with no way to view them | Open (session 2, question for Theo/Priya). Worse since `6ccb7fb`: the divider now sits under 5 unchecked + held + 4 no-time rows |
 | BUG-028 | P3 | Share | Public-sheet "Copy link" writes `theproof.build/@…` with no `https://` and gives no confirmation | Open (session 2; P0-02 scope) |
 | BUG-029 | **P1** | Integrity | A real big-turbo 60-130 (4.3 s, no trap) is held when the parts aren't entered (GP-1) | Open: predates P1-10; P0-12 covers it (R13/R19). Re-run @ `2709772`: S6 with only a G40 at 4.30 is now held too |
 | BUG-030 | **P1** | Integrity | P1-10's fitted model basis changes who is held: the demo user's datalog-proven 8.92 s S6 run goes from ranked to held | **Fixed** @ `7836800` (R9, fast side only); verified @ `2709772` |
@@ -49,14 +49,15 @@ Owner: Sofia · Opened 2026-11-29 (session 1)
 | BUG-039 | P3 | Copy | Leaderboard footer counts unchecked claims as "no datalog"; save toast "LOGGED ✓" uses the verify glyph for "saved" | Open (Theo) |
 | BUG-040 | P3 | Copy (visual v4) | Field-band caption says "YELLOW LINE = YOUR 8.92"; the marker is now `--model` blue, and isn't drawn in the open-ended top band | Open (`feat/visual-v4` @ `09589a9`) |
 | BUG-041 | P3 | A11y (visual v4) | `prefers-contrast: more` 1.5px chip border never applies: later `border:` shorthands win on source order | Open (`feat/visual-v4` @ `09589a9`) |
-| BUG-042 | P3 | A11y (visual v4) | Text ✓/▲ still read aloud: `▲ MAXED`, `clears fuel sys ▲`, YOU row `✓ DA`, `✓ DATALOG GATED` (§12.7) | Open (Jun/Theo) |
+| BUG-042 | P3 | A11y (visual v4) | Text ✓/▲ still read aloud: `▲ MAXED`, `clears fuel sys ▲`, YOU row `✓ DA`, `✓ DATALOG GATED` (§12.7) | Open (Jun/Theo). `✓ DATALOG GATED` gone @ `4c1eaa2`; the other three remain |
 | BUG-043 | P3 | Evidence labels (visual v4) | Parts gains are blue but carry no "est" (`+74` in the list, `+WHP +74` on the card) (§12.3) | Open (Theo copy / EST chip) |
 | BUG-044 | P3 | Polish (visual v4) | Draggy import button is dashed orange (dashed = claims) with a 📷 emoji (§8); measured times shown at 1 dp ("8.5s") | Open |
 | BUG-045 | P2 | Integrity (BUG-038 residual) | Trap chart tab and the run-detail chart call a held run "Your best 60–130 (4.3s)" and plot it as YOU, while the hero shows the verified 8.92 | **Fixed** @ `ff027db` (verified 2026-11-30) |
 | BUG-046 | P2 | Integrity / ruling | A held fastest run removes your verified placement: the board YOU row becomes the held 4.3 and Profile rank goes to "—", although a verified 8.92 exists and the hero shows it | Open (needs a Priya ruling; pre-existing board logic) |
 | BUG-047 | P3 | Copy | Community build cards with no verified run render "—s" (unit after the dash), the same defect the hero just lost | **Fixed** @ `ff027db` (verified 2026-11-30) |
 | BUG-048 | P2 | Layout 375px | The Builds held chip `sr-only` escapes the scroll container: the document grows to 2768px, and the bottom nav can scroll up mid-screen (Garage has the same pre-existing pattern, 1508px) | **Fixed** @ `9f02ab7` (verified 2026-11-30; Garage and planner fixed too) |
-| BUG-049 | P3 | Layout 375px | Builds leaderboard cards with `SHEET · UNCHECKED`: the wider chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge | Open (`46fe5e2`+) |
+| BUG-049 | P3 | Layout 375px | Builds leaderboard cards with `SHEET · UNCHECKED`: the wider chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge | **Fixed** @ `6ccb7fb` (as a side effect: unchecked cards lost "#N"; verified 2026-11-30) |
+| BUG-050 | P3 | Evidence labels (visual v4) | Builds "From the leaderboard": unchecked and held cards keep the time in white `--text-hi`, while the board greys the same times (`--text-2` unchecked, `--text-3` held) | Open (`6ccb7fb`) |
 
 ---
 
@@ -314,3 +315,14 @@ Builds tab: every community user build with no verified run shows "—s" (`{prov
 
 ### BUG-049 · P3 · `SHEET · UNCHECKED` chip crowds the Builds leaderboard card at 375
 Builds → "From the leaderboard": on Clayton / Adam Emm / Trombley the 130px chip pushes the "s" unit under the time ("4.8 / s") and "#6 on the board" to the right edge of the card (shot 28). Polish only: let the stat row wrap the chip under the time, or put the rank on its own line.
+
+### BUG-050 · P3 · Builds leaderboard cards show unchecked and held times in the verified white
+**Steps (repro, 375 and 1280, demo board and 17-row seed):** Builds → "From the leaderboard" → Chris Clayton (4.49, `SHEET · UNCHECKED`) and Skip Hickey (4.71, `▲ HELD`).
+**Actual:** the time is `.cmt-stat` `--text-hi` white, the same weight and colour as the checked `SHEET` cards (shot `35-b007-builds-unchecked-held-cards-seed17-375`). On Times → Leaderboard the same rows render the time in `--text-2` (unchecked, `.lb-time-unchecked`) and `--text-3` (held, `.lb-time-held`).
+**Expected (v4 §3.1/§9.1):** an unchecked sheet row wears claim styling, so its time is `--text-2`; a held time is greyed as on the board. The chip and the missing "#N" already carry the meaning, so this is polish, not a trust failure.
+**Fix:** a `cmt-stat-unchecked` / `cmt-stat-held` modifier using the board's colours.
+
+## BUG-007 / BUG-008 re-test (2026-11-30, Sofia, `feat/visual-v4` @ `6ccb7fb`)
+**BUG-008: Fixed.** No sheet row anywhere shows `✓ LOG` or `✓ PROVEN`. Checked rows: `SHEET` (solid `--line-dashed` #34344A, `--text-2`, no glyph, no fill). Unchecked: `SHEET · UNCHECKED` (dashed `--line-control`, `--text-2`). Held: `▲ HELD` (solid caution, SVG ▲). Computed-colour audit: **0 green elements** in `.lb-area` and on every Builds leaderboard card, at 375 and 1280, on both data sets. Requirement lines read "60–130 · AUDI 4.0T" / "RANKED = DRAGY, DATALOG OR SHEET TIME THAT PASSES THE CHECK"; header slug on the board "60–130 MPH". Source line "SHEET TIMES: AUDI 4.0T DRAG RACING LEADERBOARD ↗" links `docs.google.com/spreadsheets/d/1TDi…`, `target=_blank`, `rel="noopener noreferrer"`, aria-label "…, Google Sheet, opens in a new tab", 44px tall. Builds cards use the same `SheetChip`. Shots 30, 33, 34.
+**BUG-007: Fixed.** 17-row live seed fed through the stub (QA-only `seed17.js` + `vite.qa.v4.seed17.config.mjs`): ranked Level #1 4.03, Romero #2 4.10, FE #3 4.33, Otis #4 4.96, Maroney #5 5.04, Jarnet #6 6.38, Fdot #7 8.22; unchecked Clayton, Emm, Trombley, Jones, Calin (rank "—", aria-hidden, dashed, "NOT ENOUGH DATA TO CHECK · UNRANKED"); held Hickey 4.71; no-time Menon, Kasaraneni, Cao, Arendt. Exactly the expected order; the four groups are disjoint and cover all 17. Builds cards, trap tooltips (Trap tab and run detail: #1–#7 + "HELD Skip Hickey"; unchecked rows have no trap so aren't plotted), YOU row (08, "0.7s TO #7") and Profile (#8) all agree; no unchecked row has a number anywhere. Demo board: 6 ranked, 3 unchecked (Clayton, Emm, Trombley), Hickey held, YOU 07, Profile #7. Class filters close up too (OEM turbo: Maroney 01, Jarnet 02, Fdot 03, Calin unchecked, YOU 04). Screen reader: unchecked chip reads "From the community sheet. Not enough data to check, so it doesn't rank."; checked "…We hold no log for this time."; held "Held, not ranked. {reason}". Shots 31, 32, 35-37.
+**Checks:** no horizontal scroll and `scrollHeight` = viewport (812 / 900) on Board, Builds, Profile, Garage, top and scrolled-to-end (BUG-048 holds). axe 0 (Board, Builds, Profile, Trap tab, Garage, Times). 0 console errors. Tests 63/63, build OK, lint 6 (baseline). BUG-049 gone. New: BUG-050 (P3).

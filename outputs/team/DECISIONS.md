@@ -42,6 +42,10 @@ These are calls only you can make: launch date, brand, anything public or paid, 
 ## Resolved (Darrell, 2026-11-30: "Go with S58 second")
 - **PX-1 → S58 second.** Platform order after the 4.0T: **BMW S58 → B58 → Audi 2.5T**. Why: the 2.5T needed both §1.1 checks. Marcus passed the parts check (10 of our brands sell 2.5T parts, `bizdev/catalog-25t.md`), but Dani's browser check failed the seed check (the Audizine 60-130 Database's last post was Jan 2023, the starter is unreachable, and the sheet has 1 row; `growth/platform-community-research.md` §6). The unopened "Audizine's Official 60-130 and Standing Mile List" was not checked first; if it turns out to be live, the 2.5T can be re-scored. Platform work still waits on G0/G1 except the research and design Darrell asked for early (Theo's `ux/multi-platform-design.md`, Marcus's catalogs).
 
+## Resolved (Darrell, 2026-11-30: "fix BUG-008", "fix BUG-007 too")
+- **BUG-008 → sheet rows are labelled as sheet rows.** No sheet row shows ✓ or green: checked rows read `SHEET`, uncheckable rows `SHEET · UNCHECKED`, held rows `▲ HELD`. The board header no longer claims datalogs, and the board links the source sheet (D4-A attribution). Jun, `feat/visual-v4` @ `4c1eaa2`.
+- **BUG-007 → unchecked sheet rows don't rank.** A sheet row with a 60-130 time but nothing to check it against (no trap speed) is shown unranked, "not enough data to check", and ranks close up. This settles the P0-04 ruling for sheet rows (evidence-labels §9.1); user-run rules are unchanged. Jun, `feat/visual-v4` @ `6ccb7fb`. Live board after the fix: 7 ranked, 5 unchecked, 1 held, 4 with no 60-130 time.
+
 Still open: D7, D8, D10, D14 (items 1, 2, 4).
 
 ---

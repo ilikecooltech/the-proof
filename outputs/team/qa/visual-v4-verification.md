@@ -178,3 +178,34 @@ Method: the same headless-Chrome harness at 375×812, run against both `9f02ab7`
 **New, P3:** BUG-049. On the Builds leaderboard cards the wider `SHEET · UNCHECKED` chip pushes the "s" unit onto its own line and "#6 on the board" to the card edge (shot 28). Polish only.
 
 New shots: `27-b048-before-46fe5e2-builds-scrolled-to-end-375` · `28-b048-after-9f02ab7-builds-scrolled-to-end-375` · `29-b048-after-9f02ab7-garage-scrolled-to-end-375`. Shots 25-26 were re-captured on `9f02ab7` (same content as at `46fe5e2`, nav now in place).
+
+---
+
+# BUG-007 / BUG-008 RE-TEST at `6ccb7fb` (2026-11-30, Sofia, `4c1eaa2` = BUG-008 + `6ccb7fb` = BUG-007 on `9f02ab7`, worktree tracked files clean, 63 tests)
+
+## Verdict: **PASS for both.** Sheet rows are never green and never ✓; unchecked rows never carry a rank on any surface; ranks close up. No regression in BUG-022/038/045/047/048. BUG-049 is gone as a side effect. One new P3 (BUG-050).
+
+Method: the same headless-Chrome harness (`qa/harness/visual-v4/`, port 5182, demo board). Plus a second instance on port 5183 (`vite.qa.v4.seed17.config.mjs`) that serves the **17-row live seed** (`eng/leaderboard-seed-p0-06-live.sql`, parsed to `seed17.js`) through the stubbed `leaderboard` table, so the app's live-data path renders the real board. Both at 375×812 (DPR 2, mobile) and 1280×900. QA-only files, nothing in `src/` touched, localhost only.
+
+| Check | Result | Evidence |
+|---|---|---|
+| Board chips | **PASS** | Ranked rows `SHEET` (solid `#34344A`, text `#B4B4CC`, no glyph, no fill) as §9.1. Unchecked `SHEET · UNCHECKED` dashed `#60607E`, row dashed, time `--text-2`. Held `▲ HELD` solid caution (was REVIEW). No `.lb-log` / `.lb-review` left. |
+| Green nowhere on sheet rows | **PASS** | Computed-colour audit (text, fill, borders, SVG) of `.lb-area` and every Builds leaderboard card: **0** `--verify` hits, both data sets, both widths. |
+| Header / requirement / source | **PASS** | Slug "60–130 MPH". Lines "60–130 · AUDI 4.0T" / "RANKED = DRAGY, DATALOG OR SHEET TIME THAT PASSES THE CHECK" (wraps after PASSES at 375, no truncation; now 18px inset, which also fixes the flush-left part of BUG-017). Source "SHEET TIMES: AUDI 4.0T DRAG RACING LEADERBOARD ↗": Google Sheet URL, `_blank`, `noopener noreferrer`, aria-label per spec, 219×44 hit area. "HOW WE VERIFY ›" and "REMOVE MY NAME" are deferred (no dead links), as Jun said. |
+| Order on the 17-row seed | **PASS** | 01 Level 4.03 · 02 Romero 4.1 · 03 FE 4.33 · (4 MORE: Otis 4.96, Maroney 5.04, Jarnet 6.38, Fdot 8.22 = #4–#7 per tooltips and Builds) · unchecked Clayton 4.49, Emm 4.8, Trombley 4.91, Jones 4.97, Calin 8.02 · held Hickey 4.71 · no-time Menon, Kasaraneni, Cao, Arendt · YOU 08 "0.7s TO #7". Exactly as expected. Groups disjoint, 17 total. |
+| Demo board | **PASS** | 6 ranked (Level, Romero, FE, Otis, Jones, Maroney), 3 unchecked (Clayton, Emm, Trombley), Hickey held, YOU 07. Jones has a trap in `DEMO_LEADERBOARD` but not in the live seed (BUG-021 drift). |
+| No rank on unchecked rows: Board / Builds / tooltips / Profile | **PASS** | Board "—" (aria-hidden). Builds: `#1`–`#7` only on SHEET cards, none on unchecked/held. Tooltips (Trap tab and 8.92 run detail): "#1…#7" + "HELD Skip Hickey", unchecked not plotted. Profile rank #8 (seed) / #7 (demo) = YOU row. Class filters close up (OEM turbo: 01 Maroney, 02 Jarnet, 03 Fdot, Calin unchecked, YOU 04). |
+| "Faster than N%" | **PASS (code + Node)** | `verifiedField = boardAll.ranked`. The demo user's 8.92 is slower than all 7 ranked, so "faster than 0% of field" on both data sets (same as before: it was slower than all 12 too). |
+| Screen reader | **PASS** | AX: unchecked chip "From the community sheet. Not enough data to check, so it doesn't rank." plus the visible "NOT ENOUGH DATA TO CHECK · UNRANKED"; SHEET "From the community sheet. We hold no log for this time."; held row "Held, not ranked. {reason}" (chip sr suppressed to avoid a double read); Builds held "Held, not ranked: outside the verified band". No glyph read. Note: the chip sr text inherits `text-transform:uppercase`, so Chrome exposes it as caps ("FROM THE COMMUNITY SHEET…"). Same as the BUG-022 build; harmless for NVDA/VoiceOver on these words, not filed. |
+| 375 / 1280 layout, BUG-048 | **PASS** | `scrollWidth` = viewport; `scrollHeight` 812 / 900 on Board, Builds, Profile, Garage, at the top and after scrolling every area to its end; nav fixed at 737–812 / 825–900. Row heights: ranked 73, held 86, YOU 57 (unchanged), unchecked 96 (new, chip moved into the middle column). |
+| BUG-049 (chip vs car/tuner line, unit wrap) | **PASS** | Builds: all cards stat 22px (no "s" wrap), stats row 25px, chips 106–249px, no overlap with name/car/summary, "#N" ends at 342 of 343. Board unchecked: chip under the spec line, no overlap; spec lines ellipsize as on ranked rows (pre-existing). |
+| axe · console | **PASS** | axe 4.12.1 **0** on Board, Builds, Profile (both widths, both data sets), Garage, Times after a held save, Trap tab in both states. 0 console errors/warnings in every run. |
+| Tests · build · lint | **PASS** | 63/63 · build OK (>500 kB chunk warning, as before) · lint 6 problems (baseline). |
+
+**Regression (demo, 375):** BUG-048: 28 state captures (14 views, top + end) all `scrollHeight` 812, `scrollY` 0, nav 737–812. BUG-038/045: hero 8.92 after the held 4.30 save, "No verified run yet" after deleting verified runs; held detail "This held… / You (held)"; Trap tab "Your best (8.92s)", no YOU point with no verified run; 10.41 "This 60–130". BUG-047: build cards "—". BUG-022: Builds and tooltips match the board (above). axe 0, 0 console errors.
+
+**Found:** BUG-050 (P3): on Builds, unchecked and held leaderboard cards show their time in white, while the board greys them. BUG-027 (open, P2) reads worse now: the "4 MORE" divider for hidden ranks #4–#7 sits below 5 unchecked, 1 held and 4 no-time rows, so it looks like it refers to them. Noted on BUG-027.
+
+**Code note:** the worktree has an untracked `outputs/team/` directory (not mine, not in the commits). Tracked files are clean at `6ccb7fb`.
+
+New shots: `30-b008-board-sheet-chips-seed17-375` · `31-b007-board-unchecked-group-seed17-375` · `32-b007-board-held-notime-you-source-seed17-375` · `33-b008-board-seed17-1280` · `34-b008-builds-sheet-cards-seed17-375` · `35-b007-builds-unchecked-held-cards-seed17-375` · `36-b007-board-demo-375` · `37-b007-builds-demo-375`.
