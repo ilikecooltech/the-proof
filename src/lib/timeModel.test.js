@@ -1,8 +1,17 @@
 // node --test — the unit suite units.js refers to (P1-10).
 import test from "node:test";
 import assert from "node:assert/strict";
-import { MODELS } from "./boardData.js";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { MODELS, LEADERBOARD, timeForTrap } from "./boardData.js";
 import { toWhp, toWhpGain, toCrank, LOSS_LABEL, whpCeiling } from "./units.js";
+import { SLOTS, buildCrankTotal } from "./catalog.js";
+import { trapOffset, judgeTime } from "./integrity.js";
+import {
+  likelyTimes, likelyTimesAtWhp, rangeText, resolveCalibration,
+  FALLBACK_CALIBRATION, CALIBRATION, FOUR_LITRE,
+} from "./timeModel.js";
 
 // ── units.js ───────────────────────────────────────────────────────────────
 test("stock whp matches the spec table exactly", () => {
@@ -38,4 +47,159 @@ test("non-numbers stay null", () => {
     assert.equal(f(undefined), null);
     assert.equal(f("x"), null);
   }
+});
+
+// ── timeModel.js ───────────────────────────────────────────────────────────
+const OFFSET = trapOffset(LEADERBOARD, timeForTrap).offset;
+const at = (modelId, crankTotal, board = LEADERBOARD, offset = OFFSET) =>
+  likelyTimes({ modelId, crankTotal, offset, board });
+const variants = SLOTS.flatMap(s => s.variants.map(v => ({ slot: s.id, v })));
+const GRID = Array.from({ length: 1001 }, (_, i) => 300 + i);
+
+test("the calibration in use is the fitted one", () => {
+  assert.equal(CALIBRATION.n, 6);
+  assert.ok(Math.abs(CALIBRATION.b - 0.886) <= 0.05);
+});
+
+test("stock times are unchanged (±0.01 s) for every model", () => {
+  for (const m of MODELS) {
+    const t = at(m.id, m.hp);
+    assert.ok(Math.abs(t.p50 - m.t60130) <= 0.01, `${m.id} ${t.p50}`);
+  }
+});
+
+test("monotonic: p25, p50, p75 never increase as whp rises (300 to 1,300, 1 hp steps)", () => {
+  for (const m of MODELS) {
+    let prev = null;
+    for (const whp of GRID) {
+      const t = likelyTimesAtWhp({ model: m, whp, offset: OFFSET, board: LEADERBOARD });
+      if (prev) {
+        assert.ok(t.p50 <= prev.p50, `${m.id} p50 @${whp}`);
+        assert.ok(t.p25 <= prev.p25 + 1e-12, `${m.id} p25 @${whp}`);
+        assert.ok(t.p75 <= prev.p75 + 1e-12, `${m.id} p75 @${whp}`);
+      }
+      assert.ok(t.p25 <= t.p50 && t.p50 <= t.p75);
+      prev = t;
+    }
+  }
+});
+
+test("adding any single part to a stock car never lowers whp or raises p50", () => {
+  for (const m of MODELS) {
+    const stock = at(m.id, buildCrankTotal({}, m.id, m.hp));
+    for (const { slot, v } of variants) {
+      const crank = buildCrankTotal({ [slot]: v.id }, m.id, m.hp);
+      assert.ok(toWhp(crank) >= toWhp(m.hp), `${m.id} ${slot}/${v.id}`);
+      assert.ok(at(m.id, crank).p50 <= stock.p50 + 1e-12, `${m.id} ${slot}/${v.id}`);
+    }
+  }
+});
+
+test("S8/A8 anchor: time is anchored on the model's own stock, never the 450 baseline", () => {
+  for (const id of ["s8", "a8", "s6", "s7"]) {
+    const m = MODELS.find(x => x.id === id);
+    const crank = buildCrankTotal({ ecu_custom: "c4_tuning" }, id, m.hp);
+    // A 0 hp tune normalises to the 450 block baseline, floored at stock:
+    // S8 stays 520 (it used to drop to 450); A8 rises to 450 (unchanged rule).
+    assert.equal(crank, Math.max(m.hp, 450), id);
+    const want = m.t60130 * Math.pow(toWhp(m.hp) / toWhp(crank), CALIBRATION.b);
+    assert.ok(Math.abs(at(id, crank).p50 - want) <= 1e-9, id);
+  }
+  // The shipped bug: a Stage 1 S8 anchored 9.0 s on 450 and "gained" ~1 s.
+  const s8 = MODELS.find(x => x.id === "s8");
+  const s1 = SLOTS.find(s => s.id === "ecu_s1").variants[0];
+  const t = at("s8", buildCrankTotal({ ecu_s1: s1.id }, "s8", s8.hp));
+  const crankGain = buildCrankTotal({ ecu_s1: s1.id }, "s8", s8.hp) - s8.hp;
+  assert.ok(s8.t60130 - t.p50 < 0.5 + crankGain / 100, `S8 stage 1 p50 ${t.p50} for +${crankGain}`);
+});
+
+test("invariant: toWhp(base) + toWhpGain(d) is within ±1 of toWhp(base + d)", () => {
+  for (const m of MODELS) for (const { v } of variants) {
+    const d = v.hp?.[m.id];
+    if (!Number.isFinite(d)) continue;
+    assert.ok(Math.abs(toWhp(m.hp) + toWhpGain(d) - toWhp(m.hp + d)) <= 1, `${m.id} ${v.id}`);
+  }
+});
+
+test("parts order by gain is unchanged (only rounding ties allowed)", () => {
+  const old = d => Math.round(d * 0.85);   // the shipped flat-15% gain
+  for (const id of FOUR_LITRE) {
+    const gains = variants.map(({ v }) => v.hp?.[id]).filter(Number.isFinite);
+    for (const a of gains) for (const b of gains) {
+      // a reversal = one rule strictly says a < b and the other says a > b
+      assert.ok(!(old(a) < old(b) && toWhpGain(a) > toWhpGain(b)), `${id} ${a} ${b}`);
+      assert.ok(!(old(a) > old(b) && toWhpGain(a) < toWhpGain(b)), `${id} ${a} ${b}`);
+    }
+  }
+});
+
+test("integrity: a projected time is never held by the board's own checks", () => {
+  for (const id of FOUR_LITRE) {
+    const m = MODELS.find(x => x.id === id);
+    for (const whp of GRID) {
+      const t = likelyTimesAtWhp({ model: m, whp, offset: OFFSET, board: LEADERBOARD });
+      for (const p of [t.p25, t.p50, t.p75]) {
+        assert.equal(judgeTime({ t60130: p, modelTime: t.p50, offset: OFFSET }).held, false, `${id} model @${whp}`);
+        if (t.trap != null) {
+          assert.equal(judgeTime({ t60130: p, mph: t.trap, offset: OFFSET, timeForTrap }).held, false, `${id} trap @${whp}`);
+        }
+      }
+      if (t.trap != null) assert.ok(t.p75 - t.p50 < 0.6, `${id} half-width @${whp}`);
+    }
+  }
+});
+
+test("RS7 projections match the spec's table", () => {
+  const rows = [
+    [560, 474, 8.40, "7.8–9.0", true, false],
+    [1000, 870, 4.89, "4.7–5.1", false, true],
+    [1250, 1095, 3.99, "3.8–4.2", false, true],
+  ];
+  for (const [crank, whp, p50, range, wide, hasEt] of rows) {
+    const t = at("rs7", crank);
+    assert.equal(t.whp, whp);
+    assert.ok(Math.abs(t.p50 - p50) <= 0.02, `${crank}: ${t.p50}`);
+    assert.equal(rangeText(t).text, range, String(crank));
+    assert.equal(t.wide, wide, String(crank));
+    assert.equal(t.et != null, hasEt, String(crank));
+  }
+  assert.ok(Math.abs(at("rs7", 1000).et - 9.5) <= 0.1);
+});
+
+test("non-4.0T models are always wide and never show ET", () => {
+  for (const m of MODELS.filter(x => !FOUR_LITRE.has(x.id))) {
+    for (const crank of [m.hp, m.hp + 150, m.hp + 600]) {
+      const t = at(m.id, crank);
+      assert.equal(t.wide, true);
+      assert.equal(t.et, null);
+    }
+  }
+});
+
+test("empty board (Supabase down): wide everywhere, no ET", () => {
+  const t = at("rs7", 1000, [], 0);
+  assert.equal(t.wide, true);
+  assert.equal(t.et, null);
+});
+
+test("ET hidden outside the reference curve", () => {
+  assert.equal(at("rs7", 5000).et, null);
+});
+
+test("bad calibration JSON falls back to the compiled-in constants", () => {
+  assert.deepEqual(resolveCalibration({ b: "x" }), FALLBACK_CALIBRATION);
+  assert.deepEqual(resolveCalibration(null), FALLBACK_CALIBRATION);
+});
+
+test("rangeText never collapses to one number", () => {
+  assert.equal(rangeText({ p25: 5.11, p75: 5.14 }).text, "5.0–5.2");
+  assert.equal(rangeText({ p25: 4.93, p75: 5.27 }).text, "4.9–5.3");
+});
+
+test("single model: no power-to-time maths left in App.jsx", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  assert.ok(!/Math\.pow\(ratio/.test(app));
+  assert.ok(!/\*\s*hp\s*\/\s*\(currentModel\.hp\s*\+\s*hp\)/.test(app));
+  assert.ok(!/calcSpeeds/.test(app));
 });

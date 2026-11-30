@@ -15,8 +15,9 @@ import { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } from "./lib/units.js";
 import { LEADERBOARD, MODELS, TRAP_TABLE, trapForTime, timeForTrap } from "./lib/boardData.js";
 import {
   TUNING_SLOTS, FUEL_SLOTS, NON_RS_4OT, NORMALIZED_4OT_BASE, CATEGORIES, SLOTS,
-  getSlotById, getVariantById, calcTotals,
+  getSlotById, getVariantById, calcTotals, buildCrankTotal,
 } from "./lib/catalog.js";
+import { likelyTimes, rangeText } from "./lib/timeModel.js";
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
@@ -725,16 +726,6 @@ function getDeps(slotId, selectedMap) {
   };
 }
 
-function calcSpeeds(model, hpGain, baseHpOverride) {
-  const base  = baseHpOverride !== undefined ? baseHpOverride : model.hp;
-  const newHp = base + hpGain;
-  const ratio = base / newHp;
-  return {
-    t060:   +(model.t060   * Math.pow(ratio, 0.40)).toFixed(2),
-    t60130: +(model.t60130 * Math.pow(ratio, 0.65)).toFixed(2),
-  };
-}
-
 
 // ── PROGRESSION SCALE (05-data-and-math.md) ─────────────────────────────────
 // One scale everywhere: 0 → 1400 WHEEL hp. The bar is a display surface, so it
@@ -1228,6 +1219,12 @@ button.hdr-slug{cursor:pointer}
 .gh-stat-val{font-family:var(--font-ui);font-weight:700;font-size:30px;line-height:1;letter-spacing:normal;
   color:var(--measure);font-variant-numeric:tabular-nums}
 .gh-stat-sfx{font-family:var(--font-mono);font-size:10px;line-height:normal;letter-spacing:normal;color:var(--text-3);white-space:nowrap}
+/* P1-10: an estimate is a range, set smaller so "10.9–11.3" fits an 83px tile at 375px. */
+.gh-stat-est{font-size:22px}
+.gh-stat-est-long{font-size:19px}
+.gh-stat-sub{font-family:var(--font-mono);font-size:10px;line-height:1.25;color:var(--text-3);margin-top:3px}
+.gh-est-note{font-family:var(--font-mono);font-size:10px;line-height:1.35;letter-spacing:.06em;
+  text-transform:uppercase;color:var(--text-3);margin-top:6px}
 .gh-stat-wide .gh-stat-sfx{font-size:10.5px}
 .gh-gain{color:var(--verify)}
 
@@ -2221,6 +2218,7 @@ ul.bmap-plan{gap:5px}
 .pfx-stat-val{display:block;font-family:var(--font-ui);font-weight:700;font-size:21px;line-height:1;
   color:var(--text-hi)}
 .pfx-measure{color:var(--measure)}
+.pfx-est{font-size:15px;line-height:21px}
 .pfx-none{color:var(--text-3)}
 .pfx-stat-lbl{display:block;font-family:var(--font-mono);font-size:10px;letter-spacing:.1em;
   text-transform:uppercase;color:var(--text-3);margin-top:3px}
@@ -2921,7 +2919,8 @@ function FieldBands({ times, mine }) {
 // closes, focus returns). The scrim is a real button with an accessible name,
 // and the caller marks the app shell inert while this is open.
 function VariantCard({
-  slot, v, isActive, isRecommended, isAdminPick, buildMode, modelId, currentModel,
+  slot, v, isActive, isRecommended, isAdminPick, buildMode, modelId,
+  likelyGainFor = null,
   liked, likeCount, likesLive, onToggleLike, onChoose, onTrackBuy,
   // ── BUTTON COLOUR MEANS *SELECTED*, NOT *RECOMMENDED* ──────────────────
   // A deliberate override of 10-parts-picker-staged.md, which gives the filled
@@ -2948,6 +2947,8 @@ function VariantCard({
   const hasHp = Number.isFinite(v.hp?.[modelId]);
   const hp = hasHp ? v.hp[modelId] : 0;
   const tq = v.torque[modelId] || 0;
+  const gain = hp > 0 && likelyGainFor ? likelyGainFor(slot.id, v.id) : null;
+  const quicker = d => (d < 0.05 ? "under 0.1s" : `${d.toFixed(1)}s quicker`);
   // #5b swaps the label rather than the button: "what is in my build" has to be
   // readable without comparing borders.
   const chooseLabel = isActive
@@ -3012,16 +3013,19 @@ function VariantCard({
             mismatch in a different column. */}
         <div className="vcstat"><div className="vcstat-label">+EST WTQ</div><div className={`vcstat-val${tq===0?" zero":""}`}>{tq>0?`+${toWhpGain(tq)}`:"—"}</div></div>
       </div>
-      {hp > 0 && (
+      {hp > 0 && gain && (
+        // Both deltas are p50 differences from lib/timeModel.js, the same
+        // model the Garage shows, so fitting the part moves the Garage by what
+        // the card promised. 0.1 s, never hundredths: these are estimates.
         <div className="t-est-row">
           <div className="t-est-box">
-            <div className="t-est-label">1/4 Mile Est.</div>
-            <div className="t-est-val">−{(currentModel.et * hp / (currentModel.hp + hp)).toFixed(2)}s</div>
+            <div className="t-est-label">1/4 Mile · est. gain</div>
+            <div className="t-est-val">{gain.et != null ? quicker(gain.et) : "—"}</div>
           </div>
           <div className="t-est-divider"/>
           <div className="t-est-box">
-            <div className="t-est-label">60–130 Est.</div>
-            <div className="t-est-val">−{(currentModel.t60130 * hp / (currentModel.hp + hp)).toFixed(2)}s</div>
+            <div className="t-est-label">60–130 · est. gain</div>
+            <div className="t-est-val">{quicker(gain.t60130)}</div>
           </div>
         </div>
       )}
@@ -3043,7 +3047,7 @@ function VariantCard({
 }
 
 function PartSheet({
-  slot, rec, selVarId, otherVarId, buildMode, modelId, currentModel,
+  slot, rec, selVarId, otherVarId, buildMode, modelId, likelyGainFor,
   likedParts, likeCounts, likesLive, adminPicks, onToggleLike, onChoose,
   onInstallFromWishlist, onTrackBuy, onClose, missing, conflicts, missingRecs,
   fuelInert, extras,
@@ -3132,7 +3136,7 @@ function PartSheet({
                 ? (REC_BIG_SINGLE_TURBOS.has(v.id) ? "Big single"
                   : REC_HYBRID_TURBOS.has(v.id) ? "Big turbo" : null)
                 : null}
-              buildMode={buildMode} modelId={modelId} currentModel={currentModel}
+              buildMode={buildMode} modelId={modelId} likelyGainFor={likelyGainFor}
               liked={!!likedParts[v.id]} likeCount={likeCounts[v.id] || 0} likesLive={likesLive}
               onToggleLike={onToggleLike} onChoose={onChoose} onTrackBuy={onTrackBuy}
             />
@@ -3634,7 +3638,7 @@ function PlannerScreen({
       {rows.length === 0 && !showNext ? (
         <div style={{ color: "var(--text-3)", fontSize: 12, padding: "8px 0 12px" }}>
           Nothing in the build yet. Add parts and this map will show which of them
-          survive to {goalHp.toLocaleString()} hp.
+          survive to {toWhp(goalHp).toLocaleString()} whp.
         </div>
       ) : (
         <ul className="bmap bmap-plan">
@@ -4341,7 +4345,6 @@ export default function TheProof() {
   const baseHp        = (NON_RS_4OT.has(modelId) && hasTuningInst) ? NORMALIZED_4OT_BASE : currentModel.hp;
   const baseHpCombined= (NON_RS_4OT.has(modelId) && hasTuningAny)  ? NORMALIZED_4OT_BASE : currentModel.hp;
 
-  const speeds  = calcSpeeds(currentModel, installedTotals.hp, baseHp);
   // Floored at the model's own stock (spec §1): normalising an S8 to the 450
   // block baseline must never show it slower than it left the factory.
   const totalHp = Math.max(currentModel.hp, baseHp + installedTotals.hp);
@@ -4354,6 +4357,35 @@ export default function TheProof() {
   // ProgressionBar used on Garage, Parts, Activation and the Planner.
   const projectedHp  = Math.max(currentModel.hp, baseHpCombined + installedTotals.hp + wishlistTotals.hp);
   const buildCeiling = ceilingForBuild({ ...installedMap, ...wishlistMap });
+
+  // ── LIKELY TIMES (P1-10) ────────────────────────────────────────────────
+  // One projection, from lib/timeModel.js, read by the Garage, Profile, the
+  // part card, the live region AND the plausibility check. The offset is the
+  // same trapOffset() the board and the held check use, computed once here,
+  // so a projected (time, trap) pair can never be held by the band that
+  // judges the board.
+  const myBandOffset = trapOffset(liveLeaderboard, timeForTrap).offset;
+  const likely = likelyTimes({ modelId, crankTotal: totalHp, offset: myBandOffset, board: liveLeaderboard });
+  const likelyRange = rangeText(likely);
+  // What one part takes off: p50(build before) − p50(build with it). For a
+  // part already fitted, "before" is the build without it, so the card states
+  // what the part is doing rather than reading zero.
+  const cardBaseMap = buildMode === "installed" ? installedMap : { ...installedMap, ...wishlistMap };
+  function likelyGainFor(slotId, variantId) {
+    const before = { ...cardBaseMap };
+    if (before[slotId] === variantId) delete before[slotId];
+    const at = map => likelyTimes({
+      modelId, crankTotal: buildCrankTotal(map, modelId, currentModel.hp),
+      offset: myBandOffset, board: liveLeaderboard,
+    });
+    const a = at(before), b = at({ ...before, [slotId]: variantId });
+    if (!a || !b) return null;
+    return {
+      t60130: a.p50 - b.p50,
+      // Hidden when either end has no ET estimate (spec §2 Output).
+      et: a.et != null && b.et != null ? a.et - b.et : null,
+    };
+  }
 
   // ── SINGLE SOURCE OF TRUTH FOR "NEXT STEP" ──────────────────────────────
   // Computed once here and handed to BOTH the recommendation card and the build
@@ -4387,13 +4419,12 @@ export default function TheProof() {
   // against this build's estimated output where it does not — the same 9.59s
   // figure the Garage already shows for 465 hp. Outside the band it is HELD:
   // surfaced and explained, never silently ranked and never silently dropped.
-  const myBandOffset = trapOffset(liveLeaderboard, timeForTrap).offset;
   function judgeMyRun(run) {
     if (!run || run.time == null) return { checked: false, held: false };
     return judgeTime({
       t60130: run.time,
       mph: run.type === "60-130" ? (run.trap ?? null) : null,
-      modelTime: speeds.t60130,
+      modelTime: likely?.p50 ?? null,
       offset: myBandOffset,
       timeForTrap,
     });
@@ -4615,6 +4646,22 @@ export default function TheProof() {
       has_video:   !!r.videoUrl,
       car_model:   currentModel.id,
     });
+    // P1-10 metric: how often a verified 60-130 lands inside the likely range.
+    // "Verified" is the app's own test today (evidence attached, not held).
+    // Target 40–60% in range; no PII, only the build's bucket.
+    if (r.type === "60-130" && r.time != null && likely
+        && runProof(r).proven && !judgeMyRun(r).held) {
+      const actual = Number(r.time);
+      track("projection_compared", {
+        model_id:   currentModel.id,
+        stage:      inferStage(installedMap),
+        whp_bucket: Math.floor(likely.whp / 50) * 50,
+        p50: +likely.p50.toFixed(2), p25: +likely.p25.toFixed(2), p75: +likely.p75.toFixed(2),
+        actual,
+        in_range:   actual >= likely.p25 && actual <= likely.p75,
+        wide:       likely.wide,
+      });
+    }
 
     // ── 3. SAVE TO DB IN BACKGROUND ──────────────────────────────────
     // Try time_val first; if schema uses "time" column it will error and we retry
@@ -5036,27 +5083,59 @@ Fields to extract:
               run does not become the headline number and displace the model —
               it stays visible in the run card below, with the reason. And a
               CLAIM is never labelled proven: ✓ means a datalog exists. */}
+          {/* A measured run is one number at 2 dp. An estimate is a likely
+              range at 0.1 s with "est" (P1-10): a lone two-decimal estimate
+              read like a timeslip. */}
           <div className="gh-stat">
             <div className="gh-stat-lbl">60–130</div>
-            <div className="gh-stat-row">
-              <span className="gh-stat-val">
-                {bestRun60130 && !bestRunVerdict.held ? bestRun60130.time : speeds.t60130}
-              </span>
-              {!bestRun60130 || bestRunVerdict.held
-                ? <span className="gh-stat-sfx">est</span>
-                : runProof(bestRun60130).proven
-                  ? <span className="gh-stat-sfx gh-gain"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
-                  : <span className="gh-stat-sfx">claim</span>}
-            </div>
+            {bestRun60130 && !bestRunVerdict.held ? (
+              <>
+                <div className="gh-stat-row">
+                  <span className="gh-stat-val">{bestRun60130.time}</span>
+                  {runProof(bestRun60130).proven
+                    ? <span className="gh-stat-sfx gh-gain"><span aria-hidden="true">✓</span><span className="sr-only">proven</span></span>
+                    : <span className="gh-stat-sfx">claim</span>}
+                </div>
+                {likelyRange && <div className="gh-stat-sub">likely {likelyRange.text}</div>}
+              </>
+            ) : likelyRange ? (
+              <div className="gh-stat-row">
+                <span className={`gh-stat-val gh-stat-est${likelyRange.text.length > 7 ? " gh-stat-est-long" : ""}`} aria-hidden="true">{likelyRange.text}</span>
+                <span className="gh-stat-sfx" aria-hidden="true">est</span>
+                <span className="sr-only">Likely 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds. Estimate.</span>
+              </div>
+            ) : (
+              <div className="gh-stat-row"><span className="gh-stat-val gh-stat-est">—</span></div>
+            )}
           </div>
           <div className="gh-stat">
             <div className="gh-stat-lbl">1/4 mile</div>
-            <div className="gh-stat-row">
-              <span className="gh-stat-val">{bestRun14 ? bestRun14.et : "—"}</span>
-              {bestRun14?.trap ? <span className="gh-stat-sfx">@{bestRun14.trap}</span> : null}
-            </div>
+            {bestRun14 ? (
+              <div className="gh-stat-row">
+                <span className="gh-stat-val">{bestRun14.et}</span>
+                {bestRun14.trap ? <span className="gh-stat-sfx">@{bestRun14.trap}</span> : null}
+              </div>
+            ) : likely?.et != null ? (
+              <>
+                <div className="gh-stat-row">
+                  <span className="gh-stat-val gh-stat-est" aria-hidden="true">≈{likely.et.toFixed(1)}</span>
+                  <span className="gh-stat-sfx" aria-hidden="true">est</span>
+                  <span className="sr-only">Likely quarter mile about {likely.et.toFixed(1)} seconds at about {Math.round(likely.trap)} miles per hour. Estimate.</span>
+                </div>
+                <div className="gh-stat-sub" aria-hidden="true">≈{Math.round(likely.trap)} mph</div>
+              </>
+            ) : (
+              <div className="gh-stat-row"><span className="gh-stat-val">—</span></div>
+            )}
           </div>
         </div>
+        {(() => {
+          const notes = [
+            likely?.wide && !(bestRun60130 && !bestRunVerdict.held) && "Few real runs at this power yet",
+            !bestRun14 && likely && likely.et == null && "1/4 mile: not enough real runs at this power",
+          ].filter(Boolean);
+          return notes.length ? <div className="gh-est-note">{notes.join(" · ")}</div> : null;
+        })()}
 
         <ProgressionBar hp={toWhp(totalHp)} wishlistHp={toWhp(projectedHp)} ceiling={whpCeiling(buildCeiling)} />
         <HealthChips installedMap={installedMap} />
@@ -5236,7 +5315,7 @@ Fields to extract:
       const verdict = judgeTime({
         t60130: t,
         mph: runForm.trap ? parseFloat(runForm.trap) : null,
-        modelTime: speeds.t60130, offset: myBandOffset, timeForTrap,
+        modelTime: likely?.p50 ?? null, offset: myBandOffset, timeForTrap,
       });
       if (verdict.held) {
         return { tone: "warn", label: "▲ WILL BE HELD",
@@ -5607,8 +5686,15 @@ Fields to extract:
             <span className="pfx-stat-lbl">WHP</span>
           </span>
           <span className="pfx-stat">
-            <span className="pfx-stat-val pfx-measure">{best ? best.time : speeds.t60130}</span>
-            <span className="pfx-stat-lbl">60–130</span>
+            {best || !likelyRange ? (
+              <span className="pfx-stat-val pfx-measure">{best ? best.time : "—"}</span>
+            ) : (
+              <>
+                <span className="pfx-stat-val pfx-measure pfx-est" aria-hidden="true">{likelyRange.text}</span>
+                <span className="sr-only">Likely 60 to 130 between {likelyRange.lo} and {likelyRange.hi} seconds.</span>
+              </>
+            )}
+            <span className="pfx-stat-lbl">{best ? "60–130" : "60–130 est"}</span>
           </span>
           <span className="pfx-stat">
             <span className={`pfx-stat-val${myRank ? "" : " pfx-none"}`}>{myRank ? `#${myRank}` : "—"}</span>
@@ -6475,7 +6561,7 @@ Fields to extract:
           than letting the number change silently for screen-reader users. */}
       <div className="sr-only" aria-live="polite" aria-atomic="true">
         {`Estimated ${toWhp(totalHp)} wheel horsepower. `}
-        {`Estimated 60 to 130 in ${speeds.t60130} seconds.`}
+        {likelyRange ? `Likely 60 to 130 between ${likelyRange.lo} and ${likelyRange.hi} seconds.` : ""}
       </div>
       <div className="sr-only" aria-live="polite" aria-atomic="true">{likeAnnounce}</div>
 
@@ -6506,7 +6592,7 @@ Fields to extract:
             otherVarId={buildMode==="installed" ? wishlistMap[slot.id] : installedMap[slot.id]}
             buildMode={buildMode}
             modelId={activeModelId}
-            currentModel={currentModel}
+            likelyGainFor={likelyGainFor}
             likedParts={likedParts}
             likeCounts={likeCounts}
             likesLive={likesLive}

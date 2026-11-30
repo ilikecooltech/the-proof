@@ -948,3 +948,15 @@ export function calcTotals(selectedMap, modelId) {
   });
   return { hp, torque, cost };
 }
+
+/**
+ * A build's normalised crank TOTAL, the same arithmetic the Garage uses:
+ * S6/S7/A8/S8 with a tune or turbo normalise to the 450 block baseline, and
+ * the result is floored at the model's own stock (P1-10 §1), so no part list
+ * makes a car slower than the factory did.
+ */
+export function buildCrankTotal(selectedMap, modelId, modelHp) {
+  const hasTune = Object.keys(selectedMap || {}).some(k => TUNING_SLOTS.has(k));
+  const base = (NON_RS_4OT.has(modelId) && hasTune) ? NORMALIZED_4OT_BASE : modelHp;
+  return Math.max(modelHp, base + calcTotals(selectedMap || {}, modelId).hp);
+}
