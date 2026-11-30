@@ -233,8 +233,10 @@ test("4.0T: catalog, fitment, tune gains and community stats are byte-for-byte w
   // the one duplicate entry (catback_full's milltek_res): 165cd7c15edec5ea.
   // P1-19 (Theo) then added `short` names to 38 variants on the launch branch;
   // Theo then lengthened three shorts (Garrett G40-1150 / G45-1500, Nitrous
-  // Outlet). This equals feat/visual-v4's catalog minus that duplicate, checked at merge.
-  assert.equal(hash(p.catalog), "42465cdfd031efe9");
+  // Outlet), and Marcus fixed the nitrous brand, the Motul names and the
+  // X-power link (vendor-fixes §E). This equals feat/visual-v4's catalog
+  // minus that duplicate, checked at merge.
+  assert.equal(hash(p.catalog), "b2db749e401efe66");
   assert.equal(p.catalog.length, 32);
   assert.equal(p.catalog.reduce((n, s) => n + s.variants.length, 0), 119);
   assert.equal(hash(p.variantFit), "2db62bc94ca9ed0f");
