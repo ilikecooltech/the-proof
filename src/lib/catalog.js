@@ -258,7 +258,7 @@ export const SLOTS = [
       // id stays "xona_5657" so saved builds keep working; the part is the Xona
       // XR5756 (Darrell, D14 item 3). boardTurbo is the board's own turbo string
       // for it, and a test holds the label and the board count to it.
-      { id:"xona_5657", boardTurbo:"XR5756", buyUrl:"https://xonarotor.com/collections/all", brand:"Xona Rotor", label:"XR5756 (King)",        price:3600, rating:5.0,
+      { id:"xona_5657", boardTurbo:"XR5756", buyUrl:"https://xonarotor.com/collections/all", brand:"Xona Rotor", label:"XR5756",               price:3600, rating:5.0,
         hp:{a6_20t:210,a6_30t:190,a7_20t:210,a7_30t:190,s6:320,s7:320,a8:320,s8:345,rs6:370,rs7:370},
         torque:{a6_20t:260,a6_30t:240,a7_20t:260,a7_30t:240,s6:395,s7:395,a8:395,s8:418,rs6:440,rs7:440},
         notes:"On 3 board cars · quickest ran 4.10s. Most popular performance choice on the list. Billet 7-blade.", difficulty:"Professional",

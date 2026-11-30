@@ -30,7 +30,8 @@ test("S5/D14: xona_5657 is the XR5756, its label says so, and its board count ma
   const v = getVariantById("turbo_upgrade", "xona_5657");
   assert.ok(v, "the id is kept so saved builds don't break");
   assert.equal(v.boardTurbo, "XR5756");
-  assert.ok(norm(v.label).startsWith(norm(v.boardTurbo)), `label "${v.label}"`);
+  // D14 item 3 (Darrell): exactly "XR5756", with no unsourced nickname.
+  assert.equal(v.label, v.boardTurbo, `label "${v.label}"`);
   assert.ok(!/5657/.test(v.label), "the old SKU name is gone from the label");
 
   const rows = LEADERBOARD.filter(r => norm(r.turbo) === norm(v.boardTurbo));
