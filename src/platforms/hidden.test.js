@@ -205,6 +205,30 @@ test("data: a variant with an empty fit list is not shipped (839_034_hpfp)", () 
   }
 });
 
+test("data: BMW fit lists are model ids only, fitNote stays research-only, and the narrowed fits hold (Marcus, 2026-11-30)", () => {
+  const BMW = HIDDEN.filter(p => p.id.startsWith("bmw-"));
+  for (const p of BMW) {
+    const ids = new Set(p.models.map(m => m.id));
+    for (const v of source(p.id).slots.flatMap(s => s.variants)) {
+      for (const m of v.fit?.models || []) assert.ok(ids.has(m), `${p.id}/${v.id}: "${m}" is free text, not a model id`);
+    }
+    for (const f of Object.values(p.variantFit)) assert.ok(!("fitNote" in f) && !("notes" in f), `${p.id}: research notes ship`);
+  }
+  const P = id => HIDDEN.find(x => x.id === id);
+  const slots = id => P(id).catalog.map(s => s.id);
+  // The B58 540i split: the old id is gone, Gen1 and Gen2 are separate models.
+  const b58 = P("bmw-b58").models.map(m => m.id);
+  assert.ok(!b58.includes("bmw_g30_540i") && b58.includes("bmw_g30_540i_17") && b58.includes("bmw_g30_540i_20"));
+  // Still nothing that fits: S58 hpfp, N55 meth, N54 meth. Now shipping: B58/S55 flex, N55 hpfp.
+  assert.ok(!slots("bmw-s58").includes("hpfp") && !slots("bmw-n55").includes("meth") && !slots("bmw-n54").includes("meth"));
+  assert.ok(slots("bmw-b58").includes("flex_fuel") && slots("bmw-s55").includes("flex_fuel") && slots("bmw-n55").includes("hpfp"));
+  // Narrowed fits.
+  assert.ok(!("s55_arm_dp" in P("bmw-s55").variantFit));
+  assert.deepEqual(P("bmw-s55").variantFit.s55_034_hub.models, ["bmw_f80_m3", "bmw_f80_m3_comp"]);
+  assert.deepEqual(P("bmw-n55").variantFit.n55_pure_s2_pwg.models, ["bmw_f25_x3_35i"]);
+  assert.deepEqual(P("bmw-b58").variantFit.b58_pure800_g2_6p.models, ["toyota_a90_supra_21"]);
+});
+
 test("generated: src/platforms/{id}/ is exactly what the import script makes from the JSON (no hand edits)", () => {
   for (const id of HIDDEN_IDS) {
     const { files } = importCatalog(source(id), `${id}.json`, A.loss.awd);
