@@ -1,0 +1,753 @@
+{
+  "schemaVersion": 1,
+  "generated": "2026-11-30",
+  "author": "Marcus Bell (BizDev)",
+  "status": "Hidden registry entry data for Jun (DECISIONS.md 2026-11-30, top 5 BMW platforms). Desk research only: nothing sent, no accounts, no sign-ups.",
+  "readMe": {
+    "check": "Every URL/price carries a check code. F = I fetched the page on 2026-11-30 and it is the product (or the brand's own category page listing it with that name and price). B = checked in a real browser on 2026-11-30 (see catalog-s58.md). S = taken from search-result text of that page on 2026-11-30, page not opened (vendor blocks scripted fetches: Turner, ECS, Vivid, bootmod3, MHD, Burger, Precision Raceworks and Pure Turbos all returned 403/429).",
+    "buyUrlRule": "buyUrl is filled ONLY when check is F or B. Otherwise buyUrl is \"\" and candidateUrl holds the page a human must open in a browser before Jun ships it (vendor-link-qa bar).",
+    "prices": "USD as listed by the named seller on 2026-11-30. priceSeller names who listed it. Several brands were running Black Friday sales today: priceList is the non-sale price where shown. Use priceList if the app should not show sale prices.",
+    "gains": "Vendor or third-party figures, never ours. unit says what the number is (whp, crank hp, or % of stock crank). null = not sourced.",
+    "stages": "Suggested VARIANT_FIT stages: stock, s1, s2, upgraded (upgraded stock-location turbos), big (big twins / singles), per plan §2.3 class ids."
+  },
+
+  "platform": {
+    "id": "bmw-s58",
+    "slug": "s58",
+    "status": "hidden",
+    "make": "BMW",
+    "engine": "S58",
+    "label": "BMW S58",
+    "boardName": "BMW S58 board",
+    "short": "BMW S58",
+    "makes": ["BMW"],
+    "modelsLine": "M3 · M4 · M2 · X3 M · X4 M",
+    "chassis": "G80, G82, G83, G87, F97, F98",
+    "metric": { "primary": "60-130mph", "secondary": [] },
+    "drivetrains": [
+      { "id": "rwd", "label": "RWD" },
+      { "id": "xdrive", "label": "xDrive" }
+    ],
+    "transmissions": [
+      { "id": "6mt", "label": "Manual" },
+      { "id": "8at", "label": "Auto" }
+    ],
+    "transNote": "No DCT on any S58 car (catalog-s58.md §0). G80/G82 base = 6MT RWD only; Competition = ZF 8-speed (RWD or xDrive); G87 M2 = 6MT or 8AT; F97/F98 = 8AT xDrive.",
+    "loss": {
+      "xdrive": {
+        "pct": 0.107, "fixedHp": 0, "basis": "Mustang-dyno basis (same basis as the 4.0T)",
+        "reference": { "label": "stock 2022 G82 M4 Competition xDrive, 93 octane, single pull", "crank": 503, "whp": 449 },
+        "source": "https://armmotorsports.com/blogs/news/s58-stock-dyno-results",
+        "check": "F",
+        "confidence": "low-medium (one car, one pull, vendor blog; crank figure is BMW's rating, and the S58 is widely reported to make more than rated, so the true loss is likely higher than 10.7%)"
+      },
+      "rwd": {
+        "pct": null, "fixedHp": null, "basis": null,
+        "source": null,
+        "note": "No stock RWD S58 crank/wheel pair on a named dyno found. CarAdvice and Carscoops say RWD loses less than xDrive but give no number (https://www.caradvice.com.au/news/2022-bmw-m3-competition-rear-drive-and-xdrive-go-head-to-head/). Jun: do not invent one; Priya to rule whether RWD borrows the xDrive 0.107 as a labelled placeholder until a beta car is dynoed.",
+        "confidence": "none"
+      }
+    },
+    "ratingNote": "BMW S58 ratings look conservative: AutoTopNL measured a 6MT G80 M3 (473 hp rated) at ~496 hp (https://www.bmwblog.com/2021/08/02/g80-bmw-m3-race-chip, S). Any loss % derived from rated crank hp will read low.",
+    "setup": {
+      "years": [2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027],
+      "stages": [
+        { "id": "stock", "label": "Stock", "slot": null },
+        { "id": "s1", "label": "STG 1", "slot": "ecu_s1" },
+        { "id": "s2", "label": "STG 2", "slot": "ecu_s2" }
+      ],
+      "stagesNote": "4.0T setup.stages carries an hp uplift per stage. No single sourced S58 figure per stage across models; see tuneGains.stages. Jun: leave hp null/0 until Priya rules.",
+      "fuels": [
+        { "id": "p91", "label": "91/93" },
+        { "id": "e30", "label": "E30" },
+        { "id": "e50", "label": "E50" },
+        { "id": "e85", "label": "E85" }
+      ]
+    },
+    "turboClasses": {
+      "ruling": "plan §2.3 (2026-11-30): classes by turbo SKU list, ids stock / upgraded / big",
+      "upgraded": ["s58_pure_s2", "s58_pure_s2p", "s58_cts_s2"],
+      "big": ["s58_pure1000", "s58_rk_single", "s58_docrace_single"]
+    },
+    "communityStats": null,
+    "communityNote": "No logged S58 builds yet; hide '% run' (as plan says for new platforms)."
+  },
+
+  "models": [
+    {
+      "id": "bmw_g80_m3", "label": "M3", "years": "2021+", "chassis": "G80", "body": "sedan",
+      "drivetrains": ["rwd"], "trans": ["6mt"],
+      "hp": 473, "torque": 406,
+      "t060": 3.9, "t60130": null, "et": 12.2, "trap": 117,
+      "sources": [
+        { "what": "hp/torque", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0317577EN_US/the-new-2021-bmw-m3-sedan-and-m4-coupe", "check": "S" },
+        { "what": "0-60/ET/trap, C&D 2022 M3 6MT", "url": "https://www.0-60specs.com/bmw/m3-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high (manufacturer)", "t060": "medium (1 test)", "et": "medium (1 test; M4 6MT C&D 12.0, MT 12.4 agree)", "t60130": "none" },
+      "notes": "No sourced stock 60-130."
+    },
+    {
+      "id": "bmw_g80_m3_comp", "label": "M3 Competition", "years": "2021+", "chassis": "G80", "body": "sedan",
+      "drivetrains": ["rwd"], "trans": ["8at"],
+      "hp": 503, "torque": 479,
+      "t060": 3.5, "t60130": null, "et": 11.6, "trap": 124,
+      "sources": [
+        { "what": "hp/torque", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0317577EN_US/the-new-2021-bmw-m3-sedan-and-m4-coupe", "check": "S" },
+        { "what": "C&D 2021 3.5 / 11.6 @ 124; MT 2021 3.5 / 11.6 @ 125.6; C&D 2025 3.2 / 11.4 @ 125", "url": "https://www.0-60specs.com/bmw/m3-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium (2 tests agree)", "et": "medium (2 tests agree)", "t60130": "none" },
+      "notes": "MY2025 C&D car ran 3.2 / 11.4; Jun may want a 2025+ row if BMW changed output (not sourced)."
+    },
+    {
+      "id": "bmw_g80_m3_comp_xd", "label": "M3 Competition xDrive", "years": "2022+", "chassis": "G80", "body": "sedan",
+      "drivetrains": ["xdrive"], "trans": ["8at"],
+      "hp": 503, "torque": 479,
+      "t060": 2.8, "t60130": null, "et": 11.0, "trap": 124,
+      "t60130Evidence": { "magDerived": 9.5, "method": "C&D MY2023 0-130 12.3 minus 0-60 2.8 (magazine basis, NOT owner-Dragy basis; P1-11 ruling S1 says anchor on owner-Dragy)", "source": "catalog-s58.md §3 (attribution unconfirmed)", "check": "S" },
+      "sources": [
+        { "what": "C&D 2023 2.8 / 11.0 @ 124; MT 2022 3.0 / 11.1 @ 124.7", "url": "https://www.0-60specs.com/bmw/m3-0-60-times", "check": "F" },
+        { "what": "Edmunds MY2025 11.1 @ 124", "url": "https://edmunds.com/car-news/2025-bmw-m3-competition-xdrive-track-tested.html", "check": "S" }
+      ],
+      "confidence": { "hp": "high (MY2022-24)", "t060": "medium", "et": "medium-high (3 tests)", "t60130": "low (1 magazine derivation, needs owner-basis conversion)" },
+      "notes": "MY2025+ Competition xDrive is rated higher (MT lists 523 hp on a 2025 M4 Competition xDrive convertible, https://www.0-60specs.com/bmw/m4-0-60-times, F). LCI torque not sourced: Jun may want a separate bmw_g80_m3_comp_xd_25 row once sourced."
+    },
+    {
+      "id": "bmw_g82_m4", "label": "M4", "years": "2021+", "chassis": "G82", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["6mt"],
+      "hp": 473, "torque": 406,
+      "t060": 3.8, "t60130": null, "et": 12.0, "trap": 121,
+      "sources": [
+        { "what": "C&D 2021 3.8 / 12.0 @ 121; MT 2021 4.2 / 12.4 @ 117.6", "url": "https://www.0-60specs.com/bmw/m4-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium (2 tests, 0.4 s apart)", "t60130": "none" },
+      "notes": "Trap conflict 117.6-121 (catalog-s58 §3)."
+    },
+    {
+      "id": "bmw_g82_m4_comp", "label": "M4 Competition", "years": "2021+", "chassis": "G82/G83", "body": "coupe/convertible",
+      "drivetrains": ["rwd"], "trans": ["8at"],
+      "hp": 503, "torque": 479,
+      "t060": null, "t60130": null, "et": null, "trap": null,
+      "sources": [ { "what": "hp/torque", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0317577EN_US/the-new-2021-bmw-m3-sedan-and-m4-coupe", "check": "S" } ],
+      "confidence": { "hp": "high", "t060": "none", "et": "none", "t60130": "none" },
+      "notes": "No instrumented RWD M4 Competition test found. Assumption if Priya wants one: same as bmw_g80_m3_comp (same drivetrain). Not applied here."
+    },
+    {
+      "id": "bmw_g82_m4_comp_xd", "label": "M4 Competition xDrive", "years": "2022+", "chassis": "G82/G83", "body": "coupe/convertible",
+      "drivetrains": ["xdrive"], "trans": ["8at"],
+      "hp": 503, "torque": 479,
+      "t060": 2.8, "t60130": null, "et": 11.0, "trap": 125,
+      "sources": [
+        { "what": "C&D 2022 coupe 2.8 / 11.0 @ 125; MT 2025 convertible (523 hp) 3.2 / 11.3 @ 122.8", "url": "https://www.0-60specs.com/bmw/m4-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high (MY2022-24)", "t060": "medium (C&D, Carscoops repeat the 2.8)", "et": "medium", "t60130": "none" },
+      "notes": "Convertible is heavier; MY2025 output higher (see bmw_g80_m3_comp_xd)."
+    },
+    {
+      "id": "bmw_g87_m2", "label": "M2", "years": "2023-2024", "chassis": "G87", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["8at", "6mt"],
+      "hp": 453, "torque": 406, "torqueNote": "550 N·m (Wikipedia S58 table) = 406 lb-ft",
+      "t060": 3.5, "t60130": 8.9, "et": 11.8, "trap": 120.2,
+      "byTrans": {
+        "8at": { "t060": 3.5, "et": 11.8, "trap": 120.2, "src": "MT 2023" },
+        "6mt": { "t060": 3.9, "et": 12.2, "trap": 118.0, "src": "C&D 2023" }
+      },
+      "sources": [
+        { "what": "hp", "url": "https://carbuzz.com/news/bmw-m2-debuts-with-453-hp-rwd-and-manual-gearbox", "check": "S" },
+        { "what": "torque", "url": "https://en.wikipedia.org/wiki/BMW_S58", "check": "F" },
+        { "what": "0-60/ET by trans (MT, C&D, MotorWeek rows)", "url": "https://www.0-60specs.com/bmw/m2-0-60-times", "check": "F" },
+        { "what": "60-130: one owner Dragy 8.9 s on a 1% uphill, full tank, est. 8.5 flat; trans not stated", "url": "https://g87.bimmerpost.com/forums/showthread.php?p=31943913", "check": "S" }
+      ],
+      "confidence": { "hp": "medium-high", "t060": "medium-high (6 tests)", "et": "medium-high", "t60130": "low (1 owner Dragy, uphill, trans unknown)" },
+      "notes": "The only owner-Dragy-basis stock 60-130 on this platform. Keep or drop is Priya's call (P1-11 standard)."
+    },
+    {
+      "id": "bmw_g87_m2_25", "label": "M2 (2025+)", "years": "2025+", "chassis": "G87 LCI", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["8at", "6mt"],
+      "hp": 473, "torque": 443, "torqueNote": "443 lb-ft auto, 406 lb-ft manual (BMW USA 2025 M2 press)",
+      "t060": 3.5, "t60130": null, "et": 11.6, "trap": 124,
+      "byTrans": {
+        "8at": { "t060": 3.5, "et": 11.6, "trap": 124.0, "src": "C&D 2025", "torque": 443 },
+        "6mt": { "t060": 3.9, "et": 12.1, "trap": 120.0, "src": "C&D 2025", "torque": 406 }
+      },
+      "sources": [
+        { "what": "hp/torque", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0443102EN_US/new-2025-bmw-m2", "check": "S" },
+        { "what": "C&D 2025 auto and manual; MT 2025 manual 4.0 / 12.3 @ 118.5", "url": "https://www.0-60specs.com/bmw/m2-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" },
+      "notes": "M2 CS (2026, 523 hp, MT 3.2 / 11.2 @ 127.1) left out: low volume. Add as bmw_g87_m2_cs if wanted."
+    },
+    {
+      "id": "bmw_g87_m2_xd", "label": "M2 xDrive", "years": "2027+", "chassis": "G87", "body": "coupe",
+      "drivetrains": ["xdrive"], "trans": ["8at"],
+      "hp": 473, "torque": 443,
+      "t060": null, "t60130": null, "et": null, "trap": null,
+      "sources": [
+        { "what": "hp/torque, auto only", "url": "https://press.bmwgroup.com/usa/article/detail/T0458269EN_US/the-new-bmw-m2-with-m-xdrive", "check": "S" }
+      ],
+      "confidence": { "hp": "high", "t060": "none (BMWBLOG cites 3.6 from US testing, unconfirmed)", "et": "none", "t60130": "none" },
+      "notes": "Launches late summer 2026 per catalog-s58 §0. Leave hidden until tested."
+    },
+    {
+      "id": "bmw_f97_x3m", "label": "X3 M", "years": "2020-2024", "chassis": "F97", "body": "SUV",
+      "drivetrains": ["xdrive"], "trans": ["8at"],
+      "hp": 473, "torque": 442, "torqueNote": "442 lb-ft at launch, 457 lb-ft after the MY2022 LCI (BMW USA)",
+      "t060": null, "t60130": null, "et": null, "trap": null,
+      "sources": [
+        { "what": "launch ratings", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0291875EN_US/the-first-ever-2020-bmw-x3-m-and-bmw-x4-m", "check": "S" },
+        { "what": "LCI ratings", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0334899EN_US/the-new-bmw-x3-m-competition-and-the-new-bmw-x4-m-competition", "check": "S" }
+      ],
+      "confidence": { "hp": "high", "t060": "none", "et": "none", "t60130": "none" },
+      "notes": "Base X3 M is rare in the US; no instrumented test found."
+    },
+    {
+      "id": "bmw_f97_x3m_comp", "label": "X3 M Competition", "years": "2020-2024", "chassis": "F97", "body": "SUV",
+      "drivetrains": ["xdrive"], "trans": ["8at"],
+      "hp": 503, "torque": 442, "torqueNote": "442 lb-ft at launch, 479 lb-ft after the MY2022 LCI",
+      "t060": 3.3, "t60130": null, "et": 11.6, "trap": 119,
+      "sources": [
+        { "what": "C&D 2020 3.3 / 11.6 @ 119; C&D 2023 3.2 / 11.5 @ 119; MT 2020 4.0 / 12.3 @ 117.3", "url": "https://www.0-60specs.com/bmw/x3-m-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium (C&D x2 agree; MT slower)", "t60130": "none (DragTimes stock X3M Comp VBOX 60-130 field is 0.000)" },
+      "notes": "Weight ~4,500 lb: board needs a weight/chassis filter (catalog-s58 §1)."
+    },
+    {
+      "id": "bmw_f98_x4m_comp", "label": "X4 M Competition", "years": "2020-2024", "chassis": "F98", "body": "SUV coupe",
+      "drivetrains": ["xdrive"], "trans": ["8at"],
+      "hp": 503, "torque": 442, "torqueNote": "as X3 M Competition (same powertrain)",
+      "t060": 3.3, "t60130": null, "et": null, "trap": null,
+      "sources": [
+        { "what": "C&D 0-60 3.3", "url": "https://bimmerlife.com/2019/11/16/how-fast-is-the-x3-m/", "check": "F (in catalog-s58 session)" }
+      ],
+      "confidence": { "hp": "high", "t060": "low (1 figure)", "et": "none", "t60130": "none" },
+      "notes": "Base X4 M left out (rare in the US)."
+    }
+  ],
+
+  "slots": [
+    {
+      "id": "ecu_s1", "cat": "Engine", "name": "Stage 1 ECU Tune",
+      "desc": "Flash or piggyback, no hardware needed. G8x cars need a Femto DME unlock before bootmod3/MHD can flash.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["cai", "chargepipe"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "s58_bm3_s1", "brand": "bootmod3", "label": "S58 licence, OTS Stage 1", "short": "bootmod3 S1",
+          "price": 595, "priceList": 595, "priceSeller": "UroTuning / Kies / westcoasteuros (595-596)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://bootmod3.com/products/bootmod3-s58-bmw-f97-f98-x3m-x4m-competition-tune", "urlCheck": "S (bootmod3.com 403 to fetch)",
+          "gain": { "hp": 21, "tq": 31, "unit": "pct_crank", "fuel": "93", "alsoE30": { "hp": 31, "tq": 41 }, "basis": "bootmod3 'up to' %, measured on X3M/X4M non-Competition; G80/G82 OTS gains listed TBD by one seller", "source": "https://www.mlperformance.co.uk/products/bootmod3-bmw-s58-f97-f98-bm3-x3m-x4m", "check": "S" },
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25", "bmw_f97_x3m", "bmw_f97_x3m_comp", "bmw_f98_x4m_comp"], "notes": "Femto unlock required on G8x (MY2021+). One OTS map included; full OTS bundle extra. Needs ENET cable or bm3 WiFi adapter." },
+          "stages": ["stock", "s1"],
+          "notes": "bm3 percentages are crank 'up to' figures; community reads them as crank %."
+        },
+        {
+          "id": "s58_mhd_s1", "brand": "MHD", "label": "Super Tuning License S58, OTS Stage 1", "short": "MHD S1",
+          "price": 595, "priceList": 595, "priceSeller": "ORT Motorsport / Manji USA ($549 at one reach.dog seller)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-s58", "urlCheck": "S (URL listed on mhdtuning.com homepage, F; product page 429)",
+          "gain": { "hp": 630, "tq": null, "tqNm": 750, "unit": "crank_total_up_to", "fuel": "not stated", "basis": "MHD 'up to' Stage 1 vs its stated stock 480 hp / 600 N·m (EU rating)", "source": "https://mhdtuning.com/products/s58-maps-pack", "check": "S" },
+          "fit": { "models": ["all S58 models in this file"], "notes": "Super License bundles flasher, monitor and all 3 map packs. OTS needs unlocked (Femto) DME on G8x." },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "s58_jb4", "brand": "Burger Motorsports", "label": "S58 JB4 (piggyback)", "short": "JB4",
+          "price": 799, "priceList": 799, "priceSeller": "UroTuning / BMP Tuning (Turner shows 899 for a bundle)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://burgertuning.com/products/s58-jb4-for-g8x-bmw-m2-m3-m4", "urlCheck": "S (429)",
+          "gain": { "hp": 80, "tq": 100, "unit": "whp", "fuel": "pump", "alsoE85": { "hp": 150, "tq": 175 }, "basis": "Burger Motorsports rating", "source": "https://www.turnermotorsport.com/p-11040145-s58-jb4-tuner-for-2021-bmw-g80-m3-g82-g83-m4/", "check": "S" },
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25"], "notes": "G8x only (pick M2 vs M3/M4 harness). F97/F98 not on this listing. Off-road only, not for CA; Burger requires a signed emissions waiver." },
+          "stages": ["stock", "s1", "s2"],
+          "notes": "Sources disagree on gains: Turner copy also says 'up to 60 whp' on stock cars (catalog-s58 §4)."
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "cat": "Engine", "name": "Stage 2 ECU Tune",
+      "desc": "OTS Stage 2 map. Requires downpipes (and on EU cars, no GPF).",
+      "reusedFrom4T": true,
+      "requires": ["downpipe"], "recommends": ["cai", "chargepipe", "heat_exchanger", "tcu_tune"], "conflicts": ["ecu_s1"],
+      "slotNote": "Only 2 variants: the S58 Stage 2 maps ship inside the same licences as Stage 1. No standalone Stage 2 product exists to list.",
+      "variants": [
+        {
+          "id": "s58_bm3_s2", "brand": "bootmod3", "label": "OTS Stage 2 (in S58 licence)", "short": "bootmod3 S2",
+          "price": 0, "priceNote": "Included with s58_bm3_s1 licence ($595); full OTS bundle sold separately (~£139 UK, US price not sourced)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://bootmod3.com/products/bootmod3-s58-bmw-f97-f98-x3m-x4m-competition-tune", "urlCheck": "S",
+          "gain": { "hp": 23, "tq": 34, "unit": "pct_crank", "fuel": "93", "alsoE30": { "hp": 33, "tq": 44 }, "alsoE50": { "hp": 37, "tq": null }, "basis": "bootmod3 'up to' %, X3M/X4M basis", "source": "https://urotuning.com/products/bootmod3-s58-bmw-f97-f98-g80-g82-x3m-x4m-m3-m4-tune", "check": "S" },
+          "fit": { "models": ["as s58_bm3_s1"], "notes": "Needs downpipes." },
+          "stages": ["s2"]
+        },
+        {
+          "id": "s58_mhd_s2", "brand": "MHD", "label": "OTS Stage 2 (in Super License)", "short": "MHD S2",
+          "price": 0, "priceNote": "Included with s58_mhd_s1 Super License", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-s58", "urlCheck": "S",
+          "gain": { "hp": 700, "tq": null, "tqNm": 850, "unit": "crank_total_up_to", "fuel": "not stated", "basis": "MHD 'up to'; requires high-flow downpipe and no GPF", "source": "https://mhdtuning.com/products/s58-maps-pack", "check": "S" },
+          "fit": { "models": ["all S58 models in this file"] },
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "tcu_tune", "cat": "Drivetrain", "name": "TCU / ZF8 Transmission Tune",
+      "desc": "ZF 8-speed shift and torque-limit software. Auto cars only.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "slotNote": "Only 1 sourced variant. bootmod3/MHD TCU options not checked (catalog-s58 §4.1).",
+      "variants": [
+        {
+          "id": "s58_xhp", "brand": "xHP (xAutomotive)", "label": "TCU Flash Combo, 8-speed G-series", "short": "xHP TCU",
+          "price": 549.99, "priceSeller": "Kies Motorsports", "priceCheck": "S",
+          "priceLocal": { "amount": 229.99, "currency": "EUR", "seller": "xautomotive.com (licence only; G-series needs a G-series licence; OBD adapter extra)" },
+          "buyUrl": "", "candidateUrl": "https://www.kiesmotorsports.com/products/xhp-tcu-flash-combo-8-speed-g-series-supra", "urlCheck": "S (xautomotive.com 429)",
+          "gain": null, "gainNote": "Shift-speed software; no power figure. One reseller claims ~25% faster upshifts in Stage 3 (search text).",
+          "fit": { "models": ["bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25", "bmw_g87_m2_xd"], "trans": ["8at"], "notes": "Stages 1-3 OTS. F97/F98 (F-series) fit not confirmed." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "cai", "cat": "Intake", "name": "Cold Air / High-Flow Intake",
+      "desc": "Airbox replacement. Small gains at Stage 1-2; needed for flow on upgraded turbos.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s58_mishimoto_cai", "brand": "Mishimoto", "label": "Performance Air Intake G8X", "short": "Mishimoto",
+          "price": 780.26, "priceList": 866.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-air-intake-bmw-g8x-m3-m4-2021.html", "urlCheck": "F",
+          "gain": null, "gainNote": "Mishimoto states restriction down 13% (driver tract) / 22.8% (passenger tract); no hp figure.",
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25"], "notes": "Part MMAI-G80-21. Chassis G80/G82/G83/G87. Not F97/F98. Carbon versions (MMAI-G80-21CFM / -CFG) also listed." },
+          "stages": ["stock", "s1", "s2"]
+        },
+        {
+          "id": "s58_eventuri_v2", "brand": "Eventuri", "label": "Black Carbon Intake V2", "short": "Eventuri V2",
+          "price": 2995, "priceSeller": "Turner / BimmerWorld (BMP matte sale 2,695.50)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Intake-Fuel/Intake-Systems/Eventuri-Black-Gloss-Carbon-Fiber-Intake-BMW-G8X-M3-M4.html", "urlCheck": "S",
+          "gain": { "hp": "13-18", "tq": "12-16", "unit": "hp (basis not stated)", "basis": "retailer copy of Eventuri claim", "source": "https://www.bimmerworld.com/Intake-Fuel/Intake-Systems/Eventuri-Black-Gloss-Carbon-Fiber-Intake-BMW-G8X-M3-M4.html", "check": "S" },
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25"], "notes": "V2 clears the CS/CSL strut brace. V1 owners: retrofit kit ($725 BMP)." },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "s58_dinan_cai", "brand": "Dinan", "label": "Carbon Fiber Cold Air Intake (matte)", "short": "Dinan CF",
+          "price": 1749.99, "priceSeller": "Turner (D760-0063-B; gloss version $1,849.99 sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-13069370-dinan-matte-carbon-fiber-intake/", "urlCheck": "S (dinancars.com 403)",
+          "gain": null, "gainNote": "ECS copy: up to 12.4% more airflow than stock; no hp figure.",
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25"] },
+          "stages": ["stock", "s1", "s2"]
+        },
+        {
+          "id": "s58_bms_cai", "brand": "Burger Motorsports", "label": "BMS Elite Intake G8x (dual cone)", "short": "BMS Elite",
+          "price": 599, "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-G80-M3_Competition_xDrive-S58_3.0L/Performance/Engine_-or-_Drivetrain/Intake_Systems/", "urlCheck": "S (ECS category page, not the product)",
+          "gain": null,
+          "fit": { "models": ["G8x S58 per ECS"] },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "s58_afe_cai", "brand": "aFe", "label": "Momentum GT Cold Air Intake 50-70083R", "short": "aFe Momentum",
+          "price": 780, "priceSeller": "Throtl", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.throtl.com/products/afe-21-22-bmw-m3-m4-g80-82-83l6-3-0l-tt-s58-momentum-gt-cold-50-70083r", "urlCheck": "S",
+          "gain": null, "gainNote": "ECS says one filter version adds ~29% flow.",
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g82_m4", "bmw_g82_m4_comp"], "notes": "Listing says 2021-22 G80/G82/G83; later years not confirmed." },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "chargepipe", "cat": "Intake", "name": "Charge Pipe Upgrade",
+      "desc": "Replaces the factory plastic/rubber hot-side pipes that split or blow off under tuned boost.",
+      "newSlot": true,
+      "whyNew": "No 4.0T equivalent: the 4.0T's hot-V layout has no long plastic charge pipe. On every BMW turbo six the factory charge pipe is a known failure point once boost rises, so it is a real step in the stage path (BMW-wide slot, reused across S58/B58/N55/S55/N54).",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s58_mishimoto_cp", "brand": "Mishimoto", "label": "Performance Charge Pipe Kit G8X", "short": "Mishimoto",
+          "price": 719.96, "priceList": 799.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-charge-pipe-kit-fits-bmw-g8x-m3-m4-2021.html", "urlCheck": "F",
+          "gain": null, "gainNote": "Claims 27% less restrictive than stock; rated to 60 psi / 1,000 hp.",
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_f97_x3m", "bmw_f97_x3m_comp", "bmw_f98_x4m_comp"], "notes": "Part MMICP-G80-21. Page lists G80, G82, G83, F97, F98 (G87 not listed)." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_ftp_cp", "brand": "FTP Motorsport", "label": "S58 Charge Pipe Kit", "short": "FTP",
+          "price": 399.99, "priceSeller": "Turner (also seen at 384.62)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-14916012-g80-g82-s58-charge-pipe-kit/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G80, G82, G83, G87, F97, F98 per listing title"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_ftp_ypipe", "brand": "FTP Motorsport", "label": "2-in-1 Charge Y-Pipe (throttle side)", "short": "FTP Y-pipe",
+          "price": 540, "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Intake-Fuel/FTP-Charge-Y-Pipe-S58-G8X-F97-F98.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G80, G82, G83, F97, F98, G87 per listing"], "notes": "Replaces the plastic Y-pipe, not the turbo-outlet pipes; pairs with s58_ftp_cp." },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_do88_cp", "brand": "do88", "label": "Performance Aluminum Charge Pipe", "short": "do88",
+          "price": 869.69, "priceSeller": "BMP Tuning (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-54352771-do88-performance-aluminum-charge-pipe-bmw-m2-m3-m4-g80-g82-g87-s58/", "urlCheck": "S",
+          "gain": null, "gainNote": "do88 claims 15% less restrictive than stock.",
+          "fit": { "models": ["bmw_g80_m3", "bmw_g82_m4", "bmw_g87_m2 (per Turner title: G80, G82, G87)"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "downpipe", "cat": "Exhaust", "name": "High-Flow Downpipe",
+      "desc": "The Stage 2 part. Catless versions are off-road only.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s58_arm_dp", "brand": "ARM Motorsports", "label": "200-cell Catted Downpipes", "short": "ARM catted",
+          "price": 697, "priceSeller": "ARM Motorsports", "priceCheck": "B",
+          "buyUrl": "https://armmotorsports.com/products/s58-catted-downpipes-g80-m3-g82-g83-m4", "urlCheck": "B (browser 2026-11-30, catalog-s58.md §4)",
+          "gain": null,
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd"], "notes": "ARM page also names G87 M2 (unconfirmed fit)." },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "s58_aa_dp_gesi", "brand": "Active Autowerke", "label": "Downpipes with GESI catalyst", "short": "AA GESI",
+          "price": 2564.15, "priceSeller": "Turner (range seen 2,279-2,849)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-active-autowerke-parts/s58-downpipe-with-gesi-cat/11-085~a/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G80, G82, G87 per listing titles"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "s58_aa_dp_catless", "brand": "Active Autowerke", "label": "Catless Downpipes", "short": "AA catless",
+          "price": 1685.32, "priceList": 2399, "priceSeller": "Trucrane (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://trucranemotorsports.com/products/active-autowerke-catless-downpipes-bmw-m2-m3-m4-g80-g82-g87", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G80, G82, G87"], "notes": "Off-road only." },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_supersprint_dp", "brand": "Supersprint", "label": "Race Downpipes (catless)", "short": "Supersprint",
+          "price": 1924.80, "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/Downpipes/Supersprint-Race-Downpipes-G8X-M2-M3-M4-S58.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G8X M2/M3/M4"], "notes": "Race use; 3-5 week ETA from Italy." },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_akra_dp", "brand": "Akrapovič", "label": "Downpipe with cat", "short": "Akrapovič DP",
+          "price": 3609.57, "priceSeller": "Precision Sport (same item unconfirmed)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-G80-M3-S58_3.0L/Performance/Exhaust/Downpipe/Akrapovic/", "urlCheck": "S (ECS brand category)",
+          "gain": null,
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd"] },
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "intercooler", "cat": "Intercooler", "name": "Charge-Air Cooler / Intercooler Manifold",
+      "desc": "The S58 cools charge air in a water-to-air core inside the intake manifold. Upgrades replace the manifold+core.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["heat_exchanger"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s58_mishimoto_cac", "brand": "Mishimoto", "label": "Performance Charge Air Cooler Manifold", "short": "Mishimoto CAC",
+          "price": 3249.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-charge-air-cooler-manifold-bmw-g8x-m3-m4-2021.html", "urlCheck": "F",
+          "gain": null, "gainNote": "Claims ~14-15% better per-cylinder flow, 33% more core volume, IATs as low as 11°F over ambient; rated 60 psi / 1,150 hp.",
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_f97_x3m", "bmw_f97_x3m_comp", "bmw_f98_x4m_comp"], "notes": "Part MMINT-G80-21BK. Lists G80, G82, G83, F97, F98 (EVAP plug included for X3M/X4M)." },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_wagner_manifold", "brand": "Wagner Tuning", "label": "Intake Manifold w/ Integrated Intercooler 200001187", "short": "Wagner",
+          "price": 3990, "priceSeller": "ModBargains (Turner same per catalog-s58)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-35121145-intake-manifold-with-integrated-intercooler-for-bmw-m3-g80-limousine-competition/", "urlCheck": "S",
+          "gain": null, "gainNote": "Wagner: '50% more external core volume'.",
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25"], "notes": "Not CARB legal / not for sale in CA (ThreePiece listing). Separate G87 listing exists (svbimmer)." },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "s58_csf_a2a", "brand": "CSF", "label": "S58 'No Limit' Billet Air-to-Air Competition Manifold #8402", "short": "CSF A2A",
+          "price": 3995, "priceSeller": "CSF Race (MSRP/MAP)", "priceCheck": "F",
+          "buyUrl": "https://csfrace.com/products/8402-s58-no-limit-billet-air-to-air-competition-manifold", "urlCheck": "F (listed on csfrace.com homepage with SKU and price; product page itself 429)",
+          "gain": null,
+          "fit": { "models": ["S58 (chassis list not captured)"], "notes": "Air-to-air conversion: needs a front-mount core and piping, not a bolt-on swap. Competition part." },
+          "stages": ["big"]
+        }
+      ]
+    },
+    {
+      "id": "heat_exchanger", "cat": "Intercooler", "name": "Front Heat Exchanger",
+      "desc": "Bigger low-temp radiator for the water-to-air charge-cooling circuit. Cheapest IAT fix on hot days.",
+      "newSlot": true,
+      "whyNew": "The 4.0T 'intercooler' slot means one air-to-air core. Water-to-air BMWs (S58, S55, B58) have two separate upgrade parts: the manifold core (intercooler slot) and the front heat exchanger. Merging them would make the planner offer one as a substitute for the other.",
+      "requires": [], "recommends": ["intercooler"], "conflicts": [],
+      "slotNote": "Only 1 S58 heat exchanger sourced; Mishimoto/do88 S58 HX not checked.",
+      "variants": [
+        {
+          "id": "s58_csf_hx", "brand": "CSF", "label": "#8215 High-Performance Front Mount Heat Exchanger", "short": "CSF 8215",
+          "price": 699, "priceSeller": "CSF product list / BimmerWorld (Redline360 729)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Cooling/Front-Mount-Intake-Heat-Exchanger-CSF-8215-G8X-M3-M4.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd", "bmw_g87_m2", "bmw_g87_m2_25"], "notes": "CSF lists G80 incl. Competition, 6MT and ZF8. F97/F98 use a different CSF module (HX + trans cooler)." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "turbo_upgrade", "cat": "Turbos", "name": "Turbo Upgrade",
+      "desc": "Upgraded stock-location twins or big twin/single kits. Needs a custom tune and fuel upgrades.",
+      "reusedFrom4T": true,
+      "requires": ["downpipe"], "recommends": ["port_inj", "lpfp", "flex_fuel", "intercooler"], "conflicts": [],
+      "slotNote": "4.0T turbo_upgrade requires ecu_custom. No ecu_custom slot here yet (custom tuners not researched), so 'requires' only lists downpipe. Jun: add ecu_custom when it exists.",
+      "variants": [
+        {
+          "id": "s58_pure_s2", "brand": "Pure Turbos", "label": "Pure Stage 2", "short": "Pure Stage 2",
+          "price": null, "priceNote": "No current listing with a price found", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://ortmotorsport.com/products/bmw-s58-pure-stage-2", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null,
+          "fit": { "models": ["all S58 models in this file except bmw_g87_m2_xd (not stated)"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "s58_pure_s2p", "brand": "Pure Turbos", "label": "Pure Stage 2+", "short": "Pure Stage 2+",
+          "price": 4995, "priceNote": "Spread is large: 3,995 (UroTuning), 4,995 (FFP, BimmerNetwork sale, ORT low end), 6,495 (Turner). Some may include/exclude core charges.", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-28803218-pure-turbos-s58-stg2-upgraded-turbo/", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null, "gainNote": "Turner: '900+ whp with supporting mods'; UroTuning: '1000+ WHP, custom tune'. Vendor ceilings, not gains.",
+          "fit": { "models": ["G80, G82/G83, G87, F97, F98 per Turner title"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "s58_cts_s2", "brand": "CTS Turbo", "label": "S58 Stage 2 Turbo Upgrade CTS-TR-0058", "short": "CTS Stage 2",
+          "price": 3899.99, "priceSale": 3314.99, "priceSeller": "ECS list 3,899.99; Turner/FFP sale 3,314.99", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW/Engine/Turbocharger/Performance/CTS_Turbo/", "urlCheck": "S (ECS brand category)",
+          "turboClass": "upgraded",
+          "gain": null, "gainNote": "Marketed 'up to 925 whp'; one retailer says 825-900 whp. Ceiling, not gain.",
+          "fit": { "models": ["F97, F98, G80, G82, G87 per listing titles"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "s58_pure1000", "brand": "Pure Turbos", "label": "PURE1000 (S58P1000)", "short": "Pure1000",
+          "price": null, "priceNote": "Turner listing shows no price in search text", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-56038094-s58-pure1000-turbo-upgrade/", "urlCheck": "S",
+          "turboClass": "big",
+          "gain": null, "gainNote": "'900+ whp with supporting modifications' (Turner).",
+          "fit": { "models": ["G80, G82/G83, F97/F98 per listing"] },
+          "stages": ["big"]
+        },
+        {
+          "id": "s58_rk_single", "brand": "RK Autowerks", "label": "S58 Single Turbo Kit (T4 manifold, 2× Turbosmart 45mm WG)", "short": "RK single",
+          "price": 6999.99, "priceSeller": "5150 Autosport", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://5150autosport.com/products/rk-autowerks-single-turbo-kit-bmw-s58", "urlCheck": "S",
+          "turboClass": "big",
+          "gain": null,
+          "fit": { "models": ["G8x S58"], "notes": "Turbo options include Garrett G40-1150 (also in the 4.0T catalog), G42-1200C, G42-1450." },
+          "stages": ["big"]
+        },
+        {
+          "id": "s58_docrace_single", "brand": "DOC Race", "label": "S58 Single Turbo Kit (turbo not included)", "short": "DOC Race",
+          "price": 5699.99, "priceSeller": "5150 Autosport", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://5150autosport.com/a/s/products/doc-race-single-turbo-kit-bmw-s58", "urlCheck": "S",
+          "turboClass": "big",
+          "gain": null,
+          "fit": { "models": ["G8x"], "notes": "Separate X3M/X4M kit (~$7,000, not sourced today)." },
+          "stages": ["big"]
+        }
+      ]
+    },
+    {
+      "id": "port_inj", "cat": "Fueling", "name": "Port Injection",
+      "desc": "Adds port injectors on top of DI. The standard route past the DI limit on E85.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["lpfp", "flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s58_prw_pi_750", "brand": "Precision Raceworks", "label": "S58 Port Injection Kit, 750cc (601-0270)", "short": "PRW PI 750",
+          "price": 1049.99, "priceNote": "Kit range $649.99 (no injectors) to $1,199.99", "priceSeller": "Precision Raceworks (search text of own page)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://precisionraceworks.com/products/s58-port-injection", "urlCheck": "S (429)",
+          "gain": null,
+          "fit": { "models": ["S58"] },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "s58_pfs_pi_900", "brand": "PFS", "label": "S58 Port Injection Kit 900cc", "short": "PFS PI 900",
+          "price": 1439.99, "priceSeller": "Vivid Racing", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.vividracing.com/vtt-pfs-s58-port-injection-kit-900cc-p-155987932.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["S58"] },
+          "stages": ["big"]
+        },
+        {
+          "id": "s58_pfs_pi_550", "brand": "PFS", "label": "S58 Port Injection Kit 550cc", "short": "PFS PI 550",
+          "price": 1109.99, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-3572024-pfs-s58-port-injection-kit-550cc/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["S58"] },
+          "stages": ["upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "hpfp", "cat": "Fueling", "name": "High-Pressure Fuel Pump",
+      "desc": "DI pump upgrade.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "slotNote": "Weak slot: only 1 S58 HPFP product found. Dorch's S58 category lists only a flex kit today (fetched).",
+      "variants": [
+        {
+          "id": "s58_vtt_hpfp", "brand": "Vargas Turbo Technologies", "label": "VTT Single HPFP Conversion Kit", "short": "VTT HPFP",
+          "price": 349, "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW/Engine/Fuel/Pump/High_Pressure_Fuel_Pump/Performance/", "urlCheck": "S (ECS category)",
+          "gain": null,
+          "fit": { "models": ["S58 (per ECS listing; fit detail not captured)"], "notes": "Human check: confirm what this kit converts and whether it is an upgrade or a delete." },
+          "stages": ["upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "lpfp", "cat": "Fueling", "name": "Low-Pressure (In-Tank) Fuel Pump",
+      "desc": "The first fuel limit on E-blends. Upgrade before E50+ or bigger turbos.",
+      "newSlot": true,
+      "whyNew": "The 4.0T catalog has no in-tank pump slot (its HPFP slot is the high-pressure side). On BMW turbo sixes the in-tank pump is a separate, earlier limit on ethanol, sold as Stage 2/3 pump kits. BMW-wide slot.",
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s58_prw_lpfp", "brand": "Precision Raceworks", "label": "G8x/F9x S58 Upgraded Hybrid Primary Fuel Pump", "short": "PRW hybrid",
+          "price": 649.99, "priceNote": "'from' price", "priceSeller": "Kies Motorsports", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.kiesmotorsports.com/products/g8x-f9x-s58-upgraded-hybrid-primary-fuel-pump-1", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G8x and F9x S58"] },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_bms_lpfp_s3", "brand": "Burger Motorsports", "label": "S58/B58 Stage 3 LPFP Kit (G-chassis)", "short": "BMS Stage 3",
+          "price": 499, "priceList": 599, "priceSeller": "Burger Motorsports (search text)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://burgertuning.com/products/s58-b58-bmw-stage-3-lpfp-kit-for-g-chassis-bmw", "urlCheck": "S (429)",
+          "gain": null, "gainNote": "Vendor: adds a Walbro pump for up to 900 whp (450 pump) or 1,100 whp (525 pump).",
+          "fit": { "models": ["G-chassis S58"] },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "s58_vader_lpfp", "brand": "Vader Solutions", "label": "G-chassis LPFP Upgrade", "short": "Vader LPFP",
+          "price": 650, "priceSeller": "Turner (special order, no ETA)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-G80/c-930-bmw-fuel-pump/m-1772-vader-solutions", "urlCheck": "S (Turner brand/category page)",
+          "gain": null,
+          "fit": { "models": ["G80, G82 per Turner category"] },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "s58_bms_fp_kit", "brand": "Burger Motorsports", "label": "JB4 Fuel Pressure Upgrade Kit, S58", "short": "BMS FP kit",
+          "price": 175, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/c-1450-bmw-kits/m-1047-burger-motorsports?Nrpp=50", "urlCheck": "S (category)",
+          "gain": null,
+          "fit": { "models": ["S58"], "notes": "Low-pressure side voltage/pressure help for E-blends with a JB4; moved here from catalog-s58's hpfp row." },
+          "stages": ["s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "flex_fuel", "cat": "Fueling", "name": "Flex Fuel / Ethanol Kit",
+      "desc": "Ethanol content sensor so the tune can run E30-E85 blends.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["lpfp"], "conflicts": [],
+      "slotNote": "4.0T flex_fuel requires hpfp. On the S58 the sourced ladder puts flex before any HPFP upgrade, so requires is empty here.",
+      "variants": [
+        {
+          "id": "s58_dorch_eca", "brand": "Dorch Engineering", "label": "S58 Flex Fuel ECA Kit", "short": "Dorch ECA",
+          "price": 549, "priceSeller": "Dorch Engineering", "priceCheck": "F",
+          "buyUrl": "https://dorchengineering.com/product/s58-flex-fuel-eca-kit", "urlCheck": "F (Dorch S58 category page lists it with this URL and price)",
+          "gain": null,
+          "fit": { "models": ["S58"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_bms_flex", "brand": "Burger Motorsports", "label": "G8X S58 Flex Fuel Kit (CANbus)", "short": "BMS flex",
+          "price": 479, "priceSeller": "Turner (ECS same)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-8061332-s58-flex-fuel-kit-g8x/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G8x S58"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_mhd_flex", "brand": "MHD", "label": "MHD FlexFuel Kit", "short": "MHD flex",
+          "price": null, "priceNote": "Not shown on the page I could read", "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S (link listed on mhdtuning.com homepage, F; page not fetched)",
+          "gain": null,
+          "fit": { "models": ["S58 (fitment not captured)"], "notes": "Reads through MHD; pairs with s58_mhd_s1/s2." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "catback", "cat": "Exhaust", "name": "Cat-Back / Axle-Back Exhaust",
+      "desc": "Sound and weight. Little power on its own.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "s58_awe_sp", "brand": "AWE", "label": "SwitchPath Cat-Back", "short": "AWE SwitchPath",
+          "price": 2995, "priceNote": "2,995-3,185 by tip finish", "priceSeller": "UroTuning and others", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/awe-exhaust-bmw-g80-m3-g82-m4", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd", "bmw_g82_m4", "bmw_g82_m4_comp", "bmw_g82_m4_comp_xd"], "notes": "Incl. Competition and xDrive; convertible fit not guaranteed." },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_awe_track", "brand": "AWE", "label": "Track Edition Cat-Back", "short": "AWE Track",
+          "price": 2065, "priceNote": "2,065-2,155", "priceSeller": "UroTuning and others", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/awe-exhaust-bmw-g80-m3-g82-m4", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["as s58_awe_sp"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_milltek_ab", "brand": "Milltek", "label": "Axle-Back, quad 115mm tips", "short": "Milltek AB",
+          "price": 3781.38, "priceNote": "3,781.38-4,727.26 by finish", "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/BMW-Milltek-Exhaust/Milltek-Sport-Axle-Back-Exhaust-Quad-115mm-G8X-M3-M4.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["G80, G82/83 (NA/ROW non-OPF)"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s58_akra_slipon", "brand": "Akrapovič", "label": "Slip-On Line (Titanium)", "short": "Akrapovič",
+          "price": 7127.96, "priceNote": "7,127.96 (Bulletproof) to 9,232.91 (BMP, carbon tips)", "priceSeller": "Bulletproof Automotive", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/akrapovic-slip-on-line-titanium-exhaust-bmw-g80-m3", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_g80_m3", "bmw_g80_m3_comp", "bmw_g80_m3_comp_xd"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        }
+      ]
+    }
+  ],
+
+  "tuneGains": {
+    "stages": [
+      { "stage": "s1", "fuel": "93", "gain": "+21% hp / +31% tq (crank, 'up to')", "who": "bootmod3 OTS, X3M/X4M basis", "source": "https://www.mlperformance.co.uk/products/bootmod3-bmw-s58-f97-f98-bm3-x3m-x4m", "check": "S" },
+      { "stage": "s1", "fuel": "E30", "gain": "+31% hp / +41% tq", "who": "bootmod3 OTS", "source": "same", "check": "S" },
+      { "stage": "s2", "fuel": "93", "gain": "+23% hp / +34% tq", "who": "bootmod3 OTS", "source": "https://urotuning.com/products/bootmod3-s58-bmw-f97-f98-g80-g82-x3m-x4m-m3-m4-tune", "check": "S" },
+      { "stage": "s2", "fuel": "E30 / race", "gain": "+33% hp / +44% tq (E50 +37% hp)", "who": "bootmod3 OTS", "source": "same", "check": "S" },
+      { "stage": "s1", "fuel": "not stated", "gain": "up to 630 hp / 750 N·m total (from 480 hp / 600 N·m)", "who": "MHD", "source": "https://mhdtuning.com/products/s58-maps-pack", "check": "S" },
+      { "stage": "s2", "fuel": "not stated", "gain": "up to 700 hp / 850 N·m total", "who": "MHD", "source": "same", "check": "S" },
+      { "stage": "s1 (93 tune)", "fuel": "93", "gain": "600-630 whp vs OEM 473-543 whp", "who": "M-Tech Performance (shop marketing)", "source": "https://m-techperformance.com/products/bmw-s58-tuning", "check": "S" }
+    ],
+    "ethanol": [
+      { "platform": "S58 (X3M/X4M basis)", "from": "93", "to": "E30", "hp": "+10 percentage points over 93 at Stage 1 (21% → 31%)", "evidence": "bootmod3 OTS listing", "check": "S" }
+    ],
+    "otsVsCustomPeak": null,
+    "otsVsCustomNote": "Not sourced for the S58. A 2024 forum dispute says most S58 Stage 1 maps gain ~95 hp (https://g87.bimmerpost.com/forums/showthread.php?p=31096763, S). Too thin to state a gap.",
+    "rollingAnchor": null,
+    "rollingNote": "No sourced before/after 60-130 on one car. Shop claims (Vargas 6.10 s, MHD+JB4 G82 5.67 s) are tuned-car claims, display only as ▲ CLAIM (catalog-s58 §3).",
+    "disclaimer": "Reference figures are vendor/shop claims from published listings, not guarantees. Actual gains vary with hardware, fuel blend, DA and tuner."
+  },
+
+  "legalFlags": [
+    "Trademarks: 'BMW', 'M', 'M3/M4/M2/X3 M/X4 M' are BMW AG marks. Board name 'BMW S58 board' is nominative; no roundel, no M stripes, never 'official' (catalog-s58 §5).",
+    "Emissions: Burger S58 JB4 and flex kit are 'off-road only, not for CA' and need a signed emissions waiver; catless downpipes (s58_aa_dp_catless, s58_supersprint_dp) are off-road; Wagner manifold not CARB legal. Counsel answer on linking to non-CARB parts is still open (my 29 Nov §7.3).",
+    "DME unlocking: bootmod3/MHD on G8x need a 'Femto' unlock of the DME. Ask counsel whether describing/linking an unlock raises any anti-circumvention concern (DMCA §1201 exemptions cover vehicle repair/modification, but counsel should confirm wording).",
+    "Brand names checked like the NOS case: 'bootmod3' is protuningfreaks' product; 'MHD' is MHD Tuning; 'JB4' is Burger Motorsports; 'xHP' is xAutomotive. Labels above use each maker's own name for the product at the link."
+  ],
+  "gaps": [
+    "No owner-Dragy stock 60-130 except one G87 M2 run (uphill). M3/M4 60-130 anchors need beta drivers or a SpoolStreet/Bimmerpost permission (K1).",
+    "RWD loss constant not sourced.",
+    "No ecu_custom slot: custom tuners (e.g. MHD/bm3 custom-map shops) not researched.",
+    "HPFP slot thin (1 product, unclear what it is).",
+    "Pure Stage 2 and Pure1000 prices not found; Pure Stage 2+ price spread 3,995-6,495.",
+    "Every URL except Mishimoto, Dorch, CSF and ARM needs a human browser check before shipping."
+  ]
+}

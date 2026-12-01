@@ -1,0 +1,501 @@
+{
+  "_meta": {
+    "file": "audi-25t.json",
+    "owner": "Marcus (BizDev)",
+    "date": "2026-11-30",
+    "status": "Research data for Jun to transcribe into src/platforms/audi-25t/. Hidden registry entry. Builds on bizdev/catalog-25t.md (same day); this file supersedes its §4 table where they differ (corrections listed in changesFromCatalog25t). Nothing contacted, bought or signed up for.",
+    "keys": "Same as audi-30t-sc.json _meta.keys."
+  },
+
+  "changesFromCatalog25t": [
+    "Autotech HPFP removed: both Autotech pages (Gen2 and Gen3 kits, fetched at CTS) say they do NOT fit 2018+ RS3/TT RS (sealed pump 07K-127-025D). catalog-25t.md had flagged it as unverified. No HPFP slot for this engine.",
+    "Unitronic 8Y Stage 1 now has a price: $1,300 list ($1,105 sale) PLUS a mandatory Bosch MG1CS163 ECU unlock $399.99 list ($299.99 sale). 8Y Stage 1 is 514/482, not 'not captured'.",
+    "Unitronic 8V Stage 1 $900 list, Stage 2 $1,000 list, 8Y Stage 2 $1,500 list (+ unlock): fetched.",
+    "TT RS 8S US rating sourced: 400 hp / 354 lb-ft (US launch release reproductions); catalog-25t.md had it unsourced.",
+    "Wagner EVO3 intercooler for RS3 8V now fetched at 034 ($1,830)."
+  ],
+
+  "platform": {
+    "id": "audi-25t",
+    "slug": "25t",
+    "status": "hidden",
+    "make": "Audi",
+    "engine": "2.5T",
+    "engineCode": "EA855 EVO 2.5 TFSI (DAZA / DNWA), transverse inline-5, factory dual injection (DI + MPI).",
+    "label": "Audi 2.5T",
+    "boardName": "Audi 2.5T board",
+    "short": "AUDI 2.5T",
+    "makes": ["Audi"],
+    "makesNote": "Audi only. The same engine is in the Cupra Formentor VZ5 (not sold in the US); APR's 8Y software lists it. Leave out.",
+    "modelsLine": "RS3 · TT RS · RS Q3",
+    "chassis": "8V, 8Y, 8S, F3",
+    "metric": { "primary": "60-130mph", "secondary": ["quarter-mile"] },
+    "drivetrains": [
+      { "id": "awd_haldex", "label": "AWD (Haldex)", "models": ["audi_8v_rs3", "audi_8s_ttrs", "audi_f3_rsq3"], "note": "Electro-hydraulic multi-plate clutch to the rear axle (Audi MediaCenter, via catalog-25t.md §1)." },
+      { "id": "awd_torque_splitter", "label": "AWD (Torque Splitter)", "models": ["audi_8y_rs3"], "note": "8Y RS3: Haldex coupling and rear diff replaced by the RS Torque Splitter (two rear clutches). catalog-25t.md §1." }
+    ],
+    "drivetrainNote": "Two drivetrains on one board, so (unlike the 4.0T) the drivetrain word should show in the filter (design §5.1). RS Q3 drivetrain assumed Haldex (same MQB-based layout as 8V) — not sourced.",
+    "loss": {
+      "awd_haldex": {
+        "pct": null, "fixedHp": null,
+        "provisional": { "pct": 0.10, "fixedHp": 30, "label": "ASSUMPTION: 4.0T constants until calibrated." },
+        "referencePairs": [],
+        "note": "No sourced stock crank/wheel pair for the 8V or TT RS."
+      },
+      "awd_torque_splitter": {
+        "pct": null, "fixedHp": null,
+        "provisional": { "pct": 0.10, "fixedHp": 30, "label": "ASSUMPTION: 4.0T constants until calibrated." },
+        "referencePairs": [
+          { "model": "audi_8y_rs3", "crankRated": 401, "whp": "400–417 (YouTube dynos, per search summary of Audizine threads; not opened)", "source": "https://audizine.com/forum/showthread.php/965569-RS-Torque-Splitter-Settings-and-Subjective-Take", "linkStatus": "search-only", "usable": false, "why": "whp ≥ crank rating: either underrated or the dynos read high. Same warning as catalog-25t.md §1." }
+        ]
+      }
+    },
+    "turboClasses": {
+      "hybrid": ["25t_srm_gtx3582", "25t_tte700", "25t_ims780hs"],
+      "bigSingle": ["25t_apr_dtr8563", "25t_jdy_x3c"],
+      "note": "catalog-25t.md §2: classify by turbo/housing, never by vendor stage name (APR 'Stage 3' is a full-frame kit; others use 'Stage 3' for hybrids)."
+    },
+    "legacyRows": false,
+    "communityStats": null,
+    "calibrationFallback": null
+  },
+
+  "models": [
+    {
+      "id": "audi_8v_rs3", "label": "RS3 (8V)", "years": "2017–2020 (US: MY2017 limited batch / MY2018–2020; sources disagree)", "chassis": "8V.5", "drivetrains": ["awd_haldex"], "trans": "7-speed S tronic (DQ500)",
+      "hp": 400, "torque": 354,
+      "hpSource": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage1",
+      "t060": 3.5, "t60130": 11.3, "et": 11.9, "trap": 117,
+      "anchorBasis": "60-130: DRAGY, stock 2018 RS3 11.29 s at 103 ft DA (12.13 at 1,366 ft DA), Audizine t-932980 (search text); MAG cross-check C&D 2017 0-130 15.4 − 0-60 3.5 = 11.9. 0-60/ET: C&D 2017 3.5 / 11.9 @ 117 (Autoweb 2018 has identical numbers, possibly the same test).",
+      "sources": ["https://audizine.com/forum/showthread.php/932980-60-to-130-or-100-to-200-times-for-stock-rs3", "https://autos.yahoo.com/2017-audi-rs3-204000182.html", "https://www.autoweb.com/2018-audi-rs-3-road-test-and-review"],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "medium" },
+      "note": "From catalog-25t.md §3; not re-fetched today."
+    },
+    {
+      "id": "audi_8y_rs3", "label": "RS3 (8Y)", "years": "2022+", "chassis": "8Y", "drivetrains": ["awd_torque_splitter"], "trans": "7-speed S tronic (DQ500 vs DQ501 conflict between two Unitronic pages)",
+      "hp": 401, "torque": 369,
+      "hpSource": "https://www.getunitronic.com/ecu-tuning/audi-rs3-8y-stage1",
+      "t060": 3.3, "t60130": null, "et": 12.0, "trap": 112.7,
+      "anchorBasis": "MAG. C&D 2022 3.3 / 11.8 @ 117; Edmunds 2025 3.8 / 12.0 @ 112.6; Motor Trend 2022 12.3 @ 112.7. ET/trap = median of three; 0-60 = C&D (Edmunds 3.8 is an outlier). Owner Dragy '11.5 at 120' and a stock 2025 slip 11.797 @ 117.64 (1,474 ft DA) exist (catalog-25t.md §3).",
+      "sources": ["https://autos.yahoo.com/2022-audi-rs3-focused-track-140000020.html", "https://edmunds.com/car-news/2025-audi-rs3-tested.html", "https://www.0-60specs.com/audi/rs-3-0-60-times", "https://dragtimes.com/Audi-RS-3-Timeslip-32742.html"],
+      "t60130Note": "None sourced. catalog-25t.md's DER 11.0–11.3 is judgement; not used.",
+      "confidence": { "hp": "high", "t060": "medium", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_8s_ttrs", "label": "TT RS (8S)", "years": "2018–2022", "chassis": "8S", "drivetrains": ["awd_haldex"], "trans": "7-speed S tronic (DQ500)",
+      "hp": 400, "torque": 354,
+      "hpSource": "https://www.slashgear.com/the-400-horsepower-2018-audi-tt-rs-just-got-a-us-price-04480910",
+      "hpNote": "US launch release (via reproductions): 400 hp / 354 lb-ft. One review says 395 hp (outlier).",
+      "t060": 3.2, "t60130": null, "et": 11.7, "trap": 118,
+      "anchorBasis": "MAG. C&D 3.2 / 11.6 @ 119 (via 0-60specs), MotorWeek 3.2 / 11.7 @ 118, Yahoo/C&D review 11.9 @ 117 (possible conflation with the RS3 test, see catalog-25t.md §3 ⚑).",
+      "sources": ["https://www.0-60specs.com/audi/tt-0-60-times", "https://motorweek.org/road_tests/2018-audi-tt-rs"],
+      "t60130Note": "None. DragTimes stock 2019 TT RS has VBOX 60-130 = 0.000.",
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_f3_rsq3", "label": "RS Q3 (F3)", "years": "2020–2025 (not sold in the US)", "chassis": "F3", "drivetrains": ["awd_haldex"], "trans": "7-speed S tronic",
+      "hp": 394, "torque": 354,
+      "hpSource": "https://www.audi-mediacenter.com/en/the-new-audi-rs-q3-and-the-new-audi-rs-q3-sportback-compact-power-packs-12492/engine-12496",
+      "hpNote": "Audi MediaCenter: 294 kW (400 PS) and 480 Nm. 294 kW = 394 hp, 480 Nm = 354 lb-ft (my conversion). Audi's own page title says 'until 2025'. I couldn't confirm it was never sold in the US; I found no US test.",
+      "t060": null, "t60130": null, "et": null, "trap": null,
+      "anchorBasis": "Only a manufacturer 0-100 km/h 4.5 s (not 0-60, not instrumented).",
+      "sources": ["https://www.audi-mediacenter.com/en/the-new-audi-rs-q3-and-the-new-audi-rs-q3-sportback-compact-power-packs-12492/engine-12496"],
+      "confidence": { "hp": "high", "t060": "none", "et": "none", "t60130": "none" },
+      "note": "Most US-market vendor pages don't list the RS Q3 in fitment; every variant below leaves it out unless the page names it. Priya: include in the picker or not."
+    }
+  ],
+  "modelsNote": "defaultModelId suggestion: audi_8v_rs3 (the only model with a 60-130 anchor).",
+
+  "slots": [
+    {
+      "id": "ecu_s1", "reused": true, "cat": "Engine", "name": "Stage 1 ECU Tune",
+      "desc": "Software only. On the 8Y the ECU must be unlocked first (bench/unlock service).",
+      "requires": [], "recommends": ["cai", "intercooler", "dsg_tune"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "25t_uni_s1_8v", "brand": "Unitronic", "label": "Stage 1 (8V / TT RS)", "short": "Unitronic S1",
+          "price": 900.00, "salePrice": 750.00, "priceNote": "Sale to 2026-12-04. Optional UniFLEX calibration +$500.",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage1", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_8v_rs3": { "hp": 76, "torque": 115 } },
+          "gainBasis": "91 octane: 476 / 469 vs stated stock 400 / 354. Stage 1+ (93): 505 / 496 per catalog-25t.md (search text).",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage1",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"], "years": "Page: RS3 8V 2017–2018. TT RS listed on the same Unitronic family pages (catalog-25t.md); confirm." },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "25t_uni_s1_8y", "brand": "Unitronic", "label": "Stage 1 (8Y)", "short": "Unitronic S1 8Y",
+          "price": 1300.00, "salePrice": 1105.00,
+          "priceNote": "Plus mandatory MG1CS163 ECU unlock: $399.99 list / $299.99 sale. Total with unlock ≈ $1,699.99 list. UniCONNECT+ cable $164.99 if not owned.",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/audi-rs3-8y-stage1", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_8y_rs3": { "hp": 113, "torque": 113 } },
+          "gainBasis": "91 octane: 514 / 482 vs stated stock 401 / 369.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/audi-rs3-8y-stage1",
+          "fit": { "models": ["audi_8y_rs3"], "years": "2022+; hood must be open when flashing" },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "25t_apr_s1_8y", "brand": "APR", "label": "Stage 1 ECU Upgrade (8Y)", "short": "APR S1 8Y",
+          "price": 1199.95, "salePrice": null, "priceNote": "APR category page (search text). Dealer listings $899.96–$1,078.95; ECU must be unlocked ('shop install only'). APR product page showed 'Coming Soon'.",
+          "buyUrl": "", "candidateUrl": "https://goapr.com/ECU-25T-EA855-EVO-8Y", "linkStatus": "search-only (403)",
+          "gains": {},
+          "gainBasis": "Dealer copy: 'up to 524 hp / 506 lb-ft (+119 AWHP / +135 AWFT-LBS)'. APR range 459–542 hp. Mixed crank/wheel wording, so no delta.",
+          "gainSource": "https://goapr.com/ECU-25T-EA855-EVO-8Y",
+          "fit": { "models": ["audi_8y_rs3"], "years": "RS3 8Y 2022–2024 per APR" },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "25t_apr_s1_8v", "brand": "APR", "label": "Stage 1 ECU Upgrade (8V / TT RS)", "short": "APR S1",
+          "price": null, "salePrice": null, "priceNote": "Only a ROW (OPF) listing at $749.95 was seen; the US/NAR price wasn't captured.",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/products/software/ultralink/parts/ECU-25T-EA855-EVO", "linkStatus": "search-only (403)",
+          "gains": {},
+          "gainBasis": "APR NAR (search text): Stage 1 91 AKI 459 / 451, 93 AKI 476 / 470 (+66/+88 on 91 vs APR's baseline). Stage 1+ 93: 513 hp. Baseline differs from the 400 rating, so no delta here.",
+          "gainSource": "https://www.goapr.com/products/software/ultralink/parts/ECU-25T-EA855-EVO",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"], "years": "RS3 2017–2020, TT RS 2018–2022" },
+          "stages": ["stock", "s1"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "reused": true, "cat": "Engine", "name": "Stage 2 ECU Tune",
+      "desc": "Bolt-ons + map. Hardware lists differ by vendor (catalog-25t.md §2).",
+      "requires": ["cai", "intercooler"], "recommends": ["downpipe", "dsg_tune", "port_inj"], "conflicts": ["ecu_s1"],
+      "requiresNote": "APR 8Y: intake + intercooler. Unitronic: intake, inlet elbow, downpipe w/ midpipes, intercooler, plugs, and its Stage 2 TCU. Use the common minimum (intake + intercooler) as requires.",
+      "variants": [
+        {
+          "id": "25t_uni_s2_8v", "brand": "Unitronic", "label": "Stage 2 (8V / TT RS)", "short": "Unitronic S2",
+          "price": 1000.00, "salePrice": 850.00,
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage2", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_8v_rs3": { "hp": 154, "torque": 173 } },
+          "gainBasis": "93 octane: 554 / 527 vs stated stock 400 / 354.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage2",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "notes": "Requires Unitronic Stage 2 TCU software and the listed Unitronic hardware.",
+          "stages": ["s2"]
+        },
+        {
+          "id": "25t_uni_s2_8y", "brand": "Unitronic", "label": "Stage 2 (8Y)", "short": "Unitronic S2 8Y",
+          "price": 1500.00, "salePrice": 1275.00, "priceNote": "Plus the mandatory ECU unlock ($399.99 list).",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/audi-rs3-8y-stage2", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_8y_rs3": { "hp": 164, "torque": 137 } },
+          "gainBasis": "93 octane: 565 / 506 vs stated stock 401 / 369.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/audi-rs3-8y-stage2",
+          "fit": { "models": ["audi_8y_rs3"] },
+          "stages": ["s2"]
+        },
+        {
+          "id": "25t_apr_s2_8y", "brand": "APR", "label": "Stage 2 ECU Upgrade (8Y)", "short": "APR S2 8Y",
+          "price": null, "salePrice": null, "priceNote": "APR sells one 8Y ECU product; Stage 2 is a file within it (see 25t_apr_s1_8y price).",
+          "buyUrl": "", "candidateUrl": "https://goapr.com/ECU-25T-EA855-EVO-8Y", "linkStatus": "search-only (403)",
+          "gains": {}, "gainBasis": "Up to 550 / 511, '+153 AWHP / +141' (search text, mixed basis).", "gainSource": "https://goapr.com/ECU-25T-EA855-EVO-8Y",
+          "fit": { "models": ["audi_8y_rs3"] },
+          "notes": "Needs APR intake + intercooler.",
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "dsg_tune", "reused": true, "cat": "Drivetrain", "name": "S tronic TCU Tune",
+      "desc": "Torque limits, shift speed, launch. Unitronic requires its TCU file with its Stage 2.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_uni_tcu_8v", "brand": "Unitronic", "label": "DQ500 TCU Software (8V / TT RS)", "short": "Unitronic TCU",
+          "price": null, "salePrice": 550.00, "priceNote": "NGP Racing sale price (search text, catalog-25t.md).",
+          "buyUrl": "", "candidateUrl": "https://store.ngpracing.com/products/unitronic-mqb-dq500-dsg-performance-tcu-software", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_uni_tcu_8y", "brand": "Unitronic", "label": "Stage 1 DSG (8Y)", "short": "Unitronic TCU 8Y",
+          "price": 850.00, "salePrice": null, "priceNote": "Foreign Automotive (search text). Unitronic said Stage 2/3 TCU 'in development' at that time. Unitronic also lists an 'Unlocked DQ501 TCU' (hardware) as recommended for the 8Y.",
+          "buyUrl": "", "candidateUrl": "https://foreignautomotive.ca/products/unitronic-audi-rs-3-2-5tfsi-evo-8y-stage-1-dsg-91oct", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8y_rs3"] },
+          "stages": ["s1", "s2"]
+        }
+      ],
+      "gapNote": "Unitronic only. APR/034/IE TCU products for the 2.5T not priced."
+    },
+    {
+      "id": "cai", "reused": true, "cat": "Intake", "name": "Cold Air / High-Flow Intake",
+      "desc": "4\" or larger inlet. Required by APR (8Y) and Unitronic for Stage 2.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_034_x34", "brand": "034Motorsport", "label": "X34 4\" Carbon Open-Top Intake", "short": "034 X34 4\"",
+          "price": 926.00, "salePrice": 833.40,
+          "buyUrl": "https://www.034motorsport.com/x34-4-carbon-fiber-open-top-cold-air-intake-system-audi-tt-rs-rs3-2-5-tfsi-evo.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "034 dyno on a Stage 2 E85 car: 456 → 472 whp, 430 → 442 wtq (+21 whp / +16 wtq peak). Build-specific, so not a per-model crank gain.", "gainSource": "https://www.034motorsport.com/x34-4-carbon-fiber-open-top-cold-air-intake-system-audi-tt-rs-rs3-2-5-tfsi-evo.html",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"], "years": "RS3 8V.5 2017+, RS3 8Y 2022+, TT RS 2018+" },
+          "notes": "034-108-1040. 2019+ cars also need the X34 EVO adapter (034-108-Z074, $75 list). 2025+ 8Y with older-style OE heat shield: aux shield not compatible. Page: 'sold for racing use'.",
+          "stages": ["stock", "s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_ie_cai", "brand": "Integrated Engineering", "label": "Carbon Fiber Intake", "short": "IE CF Intake",
+          "price": 1494.99, "salePrice": null, "priceNote": "One retailer (catalog-25t.md, search text). IEINCQ1.",
+          "buyUrl": "", "candidateUrl": "https://www.performancebyie.com/ie-rs3-ttrs-cold-air-intake", "linkStatus": "search-only (429)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"] },
+          "stages": ["stock", "s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_eventuri_8y", "brand": "Eventuri", "label": "Carbon Intake (RS3 8Y)", "short": "Eventuri 8Y",
+          "price": 1895.00, "salePrice": null, "priceNote": "10 Second Racing (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://10secondracing.com/products/eventuri®-20-23-audi-rs3-8y-carbon-fiber-cold-air-intake-system", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "Vendor flow claim 530 → 840 CFM.", "gainSource": "",
+          "fit": { "models": ["audi_8y_rs3"] },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "downpipe", "reused": true, "cat": "Exhaust", "name": "Downpipe",
+      "desc": "Large-bore downpipe; Stage 2 file required. Most are race-cat or catless.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_034_dp", "brand": "034Motorsport", "label": "Cast Stainless Racing Downpipe (8V.5 / TT RS)", "short": "034 Race DP",
+          "price": 1510.00, "salePrice": null, "priceNote": "034 page (search text).",
+          "buyUrl": "", "candidateUrl": "https://www.034motorsport.com/audi/ttrs/8s/2-5-tfsi.html", "linkStatus": "search-only (category page)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "notes": "Racing-use downpipe (legal flag).",
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_milltek_dp", "brand": "Milltek", "label": "Large-Bore Downpipe + Hi-Flow Sports Cat", "short": "Milltek DP",
+          "price": 1955.96, "salePrice": null, "priceNote": "Fast Tuning Store (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://www.fastuningstore.com/collections/all/products/milltek-large-bore-downpipe-and-hi-flow-sports-cat-audi-8v-8y-rs3", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3"] },
+          "notes": "Stage 2 tune required.",
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_uni_dp", "brand": "Unitronic", "label": "Downpipe w/ Midpipes", "short": "Unitronic DP",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage2", "linkStatus": "named as required hardware on a fetched Unitronic page; product page not opened",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"] },
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        }
+      ]
+    },
+    {
+      "id": "intercooler", "reused": true, "cat": "Intercooler", "name": "Intercooler Upgrade",
+      "desc": "Front-mount A2A. Required by APR 8Y Stage 2.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_wagner_evo3_8v", "brand": "Wagner Tuning", "label": "EVO 3 Competition Intercooler (RS3 8V)", "short": "Wagner EVO3",
+          "price": 1830.00, "salePrice": null, "priceNote": "$1,900 for cars with adaptive cruise (WAG-200001081-ACC).",
+          "buyUrl": "", "candidateUrl": "https://www.034motorsport.com/wagner-tuning-evo-3-competition-intercooler-kit-for-8v-8v-5-audi-rs3.html", "linkStatus": "price and URL read from 034's fetched intercooler category page; product page itself not opened",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3"] },
+          "notes": "WAG-200001081. TT RS has its own EVO3 kit with crossmember (WAG-200001056, $1,830, search text).",
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_wagner_evo1", "brand": "Wagner Tuning", "label": "EVO1 Competition Intercooler Kit", "short": "Wagner EVO1",
+          "price": 1020.00, "salePrice": null, "priceNote": "Black Forest Industries (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://blackforestindustries.com/products/wagner-tuning-evo1-competition-intercooler-kit-for-audi-8v-8y-rs3-8s-ttrs-2-5tfsi", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"] },
+          "stages": ["s1", "s2"]
+        },
+        {
+          "id": "25t_ie_fds", "brand": "Integrated Engineering", "label": "FDS Intercooler", "short": "IE FDS IC",
+          "price": null, "salePrice": null, "priceNote": "Two retailers: $1,044.99 and $2,039.95 (catalog-25t.md). Don't publish until checked.",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/integrated-engineering-fds-intercooler-audi-rs3-ttrs-2-5-tfsi-ietpcq1", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3"] },
+          "notes": "ROW cars need the US crash bar.",
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        }
+      ]
+    },
+    {
+      "id": "port_inj", "reused": true, "cat": "Fueling", "name": "MPI Injector Upgrade",
+      "reuseNote": "Same slot id, different meaning in detail: the 2.5T already HAS port injection; this replaces the port injectors with larger ones. Label it 'MPI Injector Upgrade' on this platform. requires ecu_custom on the 4.0T; here it pairs with an MPI-specific Stage 2/E85 file instead.",
+      "desc": "Larger port (MPI) injectors for full E85 / big turbo. Needs an MPI-specific file.",
+      "requires": [], "recommends": ["flex_fuel", "ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_uni_mpi", "brand": "Unitronic", "label": "MPI Upgrade Kit (Bosch EV14)", "short": "Unitronic MPI",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/unitronic-mpi-port-injector-upgrade-kit-for-2-5tfsi-evo-uh005-fla", "linkStatus": "search-only (429)",
+          "gains": {}, "gainBasis": "'Full E85 support with Unitronic Stage 2' (retailer text).", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"] },
+          "notes": "UH005-FLA. Unitronic's 8Y pages list it as required only for UniFLEX/E85 files.",
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_034_mpi", "brand": "034Motorsport", "label": "MPI/LPI Fuel Injector Upgrade Kit (DAZA)", "short": "034 MPI Kit",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/034-lpi-fuel-injector-upgrade-kit-audi-2-5-tfsi-evo-daza", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "Needs a 'Stage 2 file requiring MPI'.", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "notes": "034-106-3039. 034 also sells an MPI EV1 adapter harness ($64 list) for 8V.5 RS3 / TT RS.",
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        }
+      ],
+      "gapNote": "Two variants, no prices."
+    },
+    {
+      "id": "flex_fuel", "reused": true, "cat": "Fueling", "name": "Flex Fuel Calibration / Sensor",
+      "desc": "Ethanol sensor + blend-reading calibration.",
+      "requires": [], "recommends": ["port_inj"], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_uni_uniflex", "brand": "Unitronic", "label": "UniFLEX calibration (+ hardware kit)", "short": "UniFLEX",
+          "price": 500.00, "salePrice": null, "priceNote": "$500 is the FLEX calibration add-on on the 8V Stage 1 page. The UniFLEX hardware kit is separate and its price wasn't captured.",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage1", "candidateUrl": "", "linkStatus": "fetched-200 (add-on on the ECU page, not its own product page)",
+          "gains": {}, "gainBasis": "See tuneGains.ethanol (APR ROW 98 RON → E85).", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"] },
+          "notes": "Needs a Unitronic ECU tune.",
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        }
+      ],
+      "gapNote": "One variant. catalog-25t.md §4.3: no standalone flex sensor kit was found for the 8V/8Y."
+    },
+    {
+      "id": "turbo_upgrade", "reused": true, "cat": "Turbos", "name": "Turbo Upgrade",
+      "desc": "Hybrid (stock housing/frame) or full-frame big turbo.",
+      "requires": ["ecu_custom", "downpipe", "intercooler", "port_inj"], "recommends": ["flex_fuel", "cai"], "conflicts": [],
+      "requiresNote": "ecu_custom isn't written for this engine (no custom-tuner product page sourced). Jun: either add an empty ecu_custom slot or drop it from requires.",
+      "variants": [
+        {
+          "id": "25t_srm_gtx3582", "brand": "SRM", "label": "Stage 3 Hybrid Turbo GTX3582 (stock housing)", "short": "SRM GTX3582",
+          "price": 5200.00, "salePrice": null,
+          "buyUrl": "https://www.uspmotorsports.com/SRM-Stage-3-Hybrid-Turbo-Upgrade-GTX3582-For-Audi-8V-RS3-and-8S-TTRS.html", "candidateUrl": "", "linkStatus": "fetched-200 (USP Motorsports, retailer; fetched for catalog-25t.md 2026-11-30)",
+          "gains": {}, "gainBasis": "'850BHP' capacity claim, not a gain.", "gainSource": "https://www.uspmotorsports.com/SRM-Stage-3-Hybrid-Turbo-Upgrade-GTX3582-For-Audi-8V-RS3-and-8S-TTRS.html",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"], "years": "RS3 8V 2017–2020, TT RS 2018–2022" },
+          "stages": ["s3_hybrid"]
+        },
+        {
+          "id": "25t_tte700", "brand": "TTE (The Turbo Engineers)", "label": "TTE700 Hybrid", "short": "TTE700",
+          "price": 4482.13, "salePrice": null, "priceNote": "Vivid, remanufactured (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://www.futurez.fi/en/shop/engine-bay/turbo-parts/turbos/tte700-turbocharger-audi-rs3-tt-rs-2-5-tfsi-daza-dnwa", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "600–700+ hp capacity claim.", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"] },
+          "stages": ["s3_hybrid"]
+        },
+        {
+          "id": "25t_ims780hs", "brand": "IROZ Motorsport", "label": "IMS780HS Hybrid (Xona CHRA)", "short": "IROZ IMS780HS",
+          "price": 4950.00, "salePrice": null, "priceNote": "EuroCode Tuning (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://www.ecodetuning.com/iroz-motorsport-ims780hs-hybrid-turbo-facelift-rs3-ttrs-8v-8s-daza-dnwa.html", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "stages": ["s3_hybrid"]
+        },
+        {
+          "id": "25t_apr_dtr8563", "brand": "APR", "label": "Stage 3 DTR8563 Turbocharger System", "short": "APR DTR8563",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/apr-stage-3-dtr8563-turbocharger-system-audi-2-5t-8v-rs3-mk3-tt-rs-t4100004", "linkStatus": "search-only (429)",
+          "gains": {}, "gainBasis": "'Up to 740 hp' (Audizine thread title, search text).", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "notes": "Full-frame kit despite the 'Stage 3' name.",
+          "stages": ["big_single"]
+        },
+        {
+          "id": "25t_jdy_x3c", "brand": "JDY Performance", "label": "V2 Xona X3C Plug & Play Turbo Kit", "short": "JDY Xona X3C",
+          "price": 6499.00, "salePrice": null, "priceNote": "ORT Motorsport (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://ortmotorsport.com/products/jdy-performance-v2-xona-x3c-plug-amp-play-turbo-kit-for-audi-rs3-8v-2-ttrs-8s-daza-dnwa", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "'Up to 1100 hp' capacity claim.", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "stages": ["big_single"]
+        }
+      ],
+      "droppedFromCatalog25t": ["25t_tte600", "25t_tte777", "25t_ims_ff_xona"],
+      "droppedNote": "Search-only and/or no price. Ids reserved if Jun wants them later."
+    },
+    {
+      "id": "motor_mounts", "reused": true, "cat": "Drivetrain", "name": "Upgraded Motor Mounts",
+      "desc": "Dogbone (pendulum) mount and inserts: less wheel hop and drivetrain movement on launch.",
+      "requires": [], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_034_dogbone", "brand": "034Motorsport", "label": "Billet Spherical Dogbone Mount Pack (with pucks)", "short": "034 Dogbone",
+          "price": 475.00, "salePrice": 403.75,
+          "buyUrl": "", "candidateUrl": "https://www.034motorsport.com/034motorsport-billet-spherical-dogbone-mount-performance-pack-with-dogbone-pucks-audi-8v-5-8y-rs3-and-8s-ttrs.html", "linkStatus": "price and URL read from 034's fetched 8Y engine-performance list; product page itself not opened",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8y_rs3", "audi_8s_ttrs"] },
+          "stages": ["stock", "s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_034_mm", "brand": "034Motorsport", "label": "StreetSport Engine/Trans Mount Pair", "short": "034 StreetSport",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://bmptuning.com/products/034-motorsport-streetsport-engine-mount-kit-8v-rs3-8s-tt-rs", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3", "audi_8s_ttrs"] },
+          "notes": "034-509-5032. Some retailers also list 8Y; unconfirmed.",
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        }
+      ]
+    },
+    {
+      "id": "catback", "reused": true, "cat": "Exhaust", "name": "Cat-Back Exhaust",
+      "desc": "Sound; small flow gain.",
+      "requires": [], "recommends": ["downpipe"], "conflicts": [],
+      "variants": [
+        {
+          "id": "25t_awe_sp_8y", "brand": "AWE", "label": "SwitchPath Cat-Back (8Y)", "short": "AWE SwitchPath",
+          "price": 2685.00, "salePrice": null, "priceNote": "ORT Motorsport (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://ortmotorsport.com/products/awe-tuning-audi-22-23-8y-rs3-cat-back-switchpath-exhaust-no-tips", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8y_rs3"], "years": "2022–2023" },
+          "stages": ["stock", "s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_milltek_cb_8v", "brand": "Milltek", "label": "Cat-Back SSXAU799 (8V)", "short": "Milltek 8V",
+          "price": 2426.40, "salePrice": null, "priceNote": "EQ Tuning (catalog-25t.md, search text).",
+          "buyUrl": "", "candidateUrl": "https://eqtuning.com/products/milltek-cat-back-exhaust-8v-rs3-2-5t", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8v_rs3"] },
+          "stages": ["stock", "s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "25t_akra_evo_8yfl", "brand": "Akrapovič", "label": "Evolution Line Titanium Cat-Back (8Y FL)", "short": "Akrapovič Evo",
+          "price": 7541.00, "salePrice": null, "priceNote": "One Fast Shop and others (catalog-25t.md, search text). Needs control kit P-HF1636/P-HF1431.",
+          "buyUrl": "", "candidateUrl": "https://onefastshop.com/products/akrapovic-evolution-cat-back-exhaust-2025-audi-rs3-titanium", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_8y_rs3"], "years": "RS3 sedan 8Y facelift 2025+" },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ]
+    }
+  ],
+  "slotsNotWritten": {
+    "hpfp": "No HPFP upgrade for the 2.5T EVO was found. Autotech explicitly excludes 2018+ RS3/TT RS (sealed pump). 034's piston kit fits only the older 8P RS3 / 8J TT RS 2.5.",
+    "ecu_custom": "No custom tuner with a public product page sourced."
+  },
+
+  "tuneGains": {
+    "note": "Vendor-stated crank figures.",
+    "stages": [
+      { "stage": "s1", "vendor": "Unitronic", "model": "RS3 8V", "fuel": "91", "stock": [400, 354], "tuned": [476, 469], "source": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage1" },
+      { "stage": "s1", "vendor": "Unitronic", "model": "RS3 8Y", "fuel": "91", "stock": [401, 369], "tuned": [514, 482], "source": "https://www.getunitronic.com/ecu-tuning/audi-rs3-8y-stage1" },
+      { "stage": "s1", "vendor": "APR", "model": "RS3 8V / TT RS", "fuel": "91 / 93", "stock": null, "stockNote": "APR baseline ≈ 393 hp implied (459 − 66)", "tuned": [[459, 451], [476, 470]], "source": "https://www.goapr.com/products/software/ultralink/parts/ECU-25T-EA855-EVO", "linkStatus": "search-only" },
+      { "stage": "s2", "vendor": "Unitronic", "model": "RS3 8V", "fuel": "93", "stock": [400, 354], "tuned": [554, 527], "source": "https://www.getunitronic.com/ecu-tuning/Audi-RS3-8V-25TFSI-2018-2018-stage2" },
+      { "stage": "s2", "vendor": "Unitronic", "model": "RS3 8Y", "fuel": "93", "stock": [401, 369], "tuned": [565, 506], "source": "https://www.getunitronic.com/ecu-tuning/audi-rs3-8y-stage2" }
+    ],
+    "ethanol": [
+      { "platform": "RS3 8V / TT RS (APR Stage 1, ROW)", "from": "98 RON", "to": "E85", "hp": [63, 63], "tq": [51, 51], "evidence": "APR ROW: 452/441 → 515/492 on the same Stage 1. Vendor figures, search text only.", "source": "https://www.goapr.com/products/software/ecu_upgrade/parts/ECU-25T-EA855-EVO-OPF", "linkStatus": "search-only" }
+    ],
+    "rollingAnchor": null,
+    "rollingAnchorNote": "Stock 8V 60-130 (11.3) is sourced; no tuned 60-130 from the same source."
+  },
+
+  "legalFlags": [
+    "Race downpipes / 'racing use' intakes (034 X34 page says 'sold for racing use and for vehicles not registered for on-highway use'). Counsel review as for the 4.0T.",
+    "ECU unlock services (8Y MG1 bench unlock) — APR says its unlock is non-refundable. Not a legal issue for us, but the UI should say 'unlock required' so we don't imply plug-and-play.",
+    "Trademarks as labels (nominative): 'UniFLEX'/'UniCONNECT' (Unitronic), 'SwitchPath' (AWE), 'Evolution Line' (Akrapovič), 'Xona' inside JDY/IROZ product names, 'Torque Splitter' and 'RS' (Audi). Never use 'RS' badges/logos; 'Audi 2.5T board' is nominative (catalog-25t.md §5)."
+  ],
+
+  "gapsForJun": [
+    "Thin: dsg_tune (2, Unitronic only), flex_fuel (1), motor_mounts (2), port_inj (2, no prices).",
+    "RS Q3: no parts list it, no US data. Its model row exists so saved data has somewhere to go; Priya may hide it.",
+    "Only one 60-130 anchor (8V). 8Y and TT RS show 'No sourced stock time yet' (P1-11 S2)."
+  ]
+}

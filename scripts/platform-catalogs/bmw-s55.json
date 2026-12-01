@@ -1,0 +1,600 @@
+{
+  "schemaVersion": 1,
+  "generated": "2026-11-30",
+  "author": "Marcus Bell (BizDev)",
+  "status": "Hidden registry entry data for Jun (DECISIONS.md 2026-11-30). Desk research only: nothing sent, no accounts, no sign-ups.",
+  "readMe": {
+    "check": "F = fetched on 2026-11-30 and it is the product (or the brand's own category/home page listing it with name and price). S = search-result text only.",
+    "buyUrlRule": "buyUrl only when check is F. Otherwise \"\" plus candidateUrl for a human browser check.",
+    "prices": "USD as listed by priceSeller on 2026-11-30. priceList = non-sale price where shown.",
+    "stages": "Suggested VARIANT_FIT stages: stock, s1, s2, upgraded, big."
+  },
+
+  "platform": {
+    "id": "bmw-s55",
+    "slug": "s55",
+    "status": "hidden",
+    "make": "BMW",
+    "engine": "S55",
+    "label": "BMW S55",
+    "boardName": "BMW S55 board",
+    "short": "BMW S55",
+    "makes": ["BMW"],
+    "modelsLine": "M3 · M4 · M2 Competition · M2 CS",
+    "chassis": "F80, F82, F83, F87",
+    "metric": { "primary": "60-130mph", "secondary": [] },
+    "drivetrains": [ { "id": "rwd", "label": "RWD" } ],
+    "drivetrainNote": "Every S55 car is RWD, so (like the 4.0T) the drivetrain word need never be shown.",
+    "transmissions": [
+      { "id": "6mt", "label": "Manual" },
+      { "id": "dct", "label": "DCT" }
+    ],
+    "transNote": "0-60specs rows show 6M and 7A (the 7-speed M DCT) for F80/F82/F87. This is the DCT platform plan §2.2 was thinking of.",
+    "loss": {
+      "rwd": {
+        "pct": null, "fixedHp": null, "basis": null, "source": null,
+        "note": "No usable pair. Stock F80 M3 (425 hp rated): 424 whp on a Dynojet (European Auto Source via BMWBlog, https://www.bmwblog.com/?p=129345, S) and 470 whp on ARM's Mustang dyno (https://armmotorsports.com/blogs/news/bmw-f80-m3-stock-dyno-results, F; ARM itself doubts the car was stock and says ~430 whp is typical). Wheel ≥ rated crank: the S55 is under-rated, so no loss % can be derived from the rating. Needs a ruling (placeholder) or a stock beta car on a named dyno.",
+        "confidence": "none"
+      }
+    },
+    "setup": {
+      "years": [2015, 2016, 2017, 2018, 2019, 2020, 2021],
+      "stages": [
+        { "id": "stock", "label": "Stock", "slot": null },
+        { "id": "s1", "label": "STG 1", "slot": "ecu_s1" },
+        { "id": "s2", "label": "STG 2", "slot": "ecu_s2" }
+      ],
+      "fuels": [
+        { "id": "p91", "label": "91/93" },
+        { "id": "e30", "label": "E30" },
+        { "id": "e85", "label": "E85" }
+      ]
+    },
+    "turboClasses": {
+      "proposal": "Same SKU-list rule as the S58. upgraded = stock-location Pure ladder. big = singles (only a CSF x DOC Race single-turbo charge-air cooler surfaced; the turbo kit itself was not priced).",
+      "upgraded": ["s55_pure_s2hf", "s55_pure_s2p", "s55_pure800", "s55_pure700"],
+      "big": []
+    },
+    "communityStats": null
+  },
+
+  "models": [
+    {
+      "id": "bmw_f80_m3", "label": "M3", "years": "2015-2018", "chassis": "F80", "body": "sedan",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 425, "torque": 406,
+      "t060": 3.8, "t60130": null, "et": 12.0, "trap": 119,
+      "byTrans": { "6mt": { "t060": 3.8, "et": 12.2, "trap": 117, "src": "C&D 2015 6M" } },
+      "sources": [
+        { "what": "hp/torque", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0160684EN_US/the-all-new-bmw-m3-sedan-and-bmw-m4-coupe", "check": "S" },
+        { "what": "C&D 2015 7A 3.8 / 12.0 @ 119; MT 2015 7A 3.8 / 12.1 @ 117.8 and 3.9 / 12.2; R&T 3.9 / 12.3", "url": "https://www.0-60specs.com/bmw/m3-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high (10 tests)", "et": "high", "t60130": "none" },
+      "notes": "DragTimes stock F80 slips have VBOX 60-130 = 0.000 (unusable)."
+    },
+    {
+      "id": "bmw_f80_m3_comp", "label": "M3 Competition", "years": "2016-2018", "chassis": "F80", "body": "sedan",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 444, "torque": null, "torqueNote": "Not sourced for the Competition Package. Base car is 406 lb-ft (BMW USA); do not assume equal without a source.",
+      "t060": 4.0, "t60130": null, "et": 12.2, "trap": 120,
+      "t60130Evidence": { "value": 12.0, "basis": "forum post: \"'18 F80 M3 Comp 6MT - Stock ... 60-130 time is 12.00\"; device not stated", "source": "https://f80.bimmerpost.com/forums/showthread.php?p=29313934", "check": "S" },
+      "sources": [
+        { "what": "hp (Wikipedia 331 kW / 0-60specs 444 hp)", "url": "https://en.wikipedia.org/wiki/BMW_S55", "check": "F" },
+        { "what": "C&D 2016 7A 4.0 / 12.2 @ 120; R&T 2017 4.0 / 12.2 @ 118.4; MT 2016 4.3 / 12.5", "url": "https://www.0-60specs.com/bmw/m3-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium-high", "et": "medium-high", "t60130": "low (1 forum post, basis unknown) — left null" }
+    },
+    {
+      "id": "bmw_f82_m4", "label": "M4", "years": "2015-2020", "chassis": "F82/F83", "body": "coupe/convertible",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 425, "torque": 406,
+      "t060": 3.7, "t60130": null, "et": 12.0, "trap": 119,
+      "byTrans": { "6mt": { "t060": 4.1, "et": 12.4, "trap": 117, "src": "C&D 2015 6M" } },
+      "sources": [
+        { "what": "hp/torque", "url": "https://www.press.bmwgroup.com/usa/article/detail/T0160684EN_US/the-all-new-bmw-m3-sedan-and-bmw-m4-coupe", "check": "S" },
+        { "what": "C&D 2015 7A 3.7 / 12.0 @ 119 and 3.9 / 12.1 @ 119; MT 4.0 / 12.2", "url": "https://www.0-60specs.com/bmw/m4-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" },
+      "notes": "Convertible (F83) C&D 6M 4.1 / 12.4 @ 113."
+    },
+    {
+      "id": "bmw_f82_m4_comp", "label": "M4 Competition", "years": "2016-2020", "chassis": "F82/F83", "body": "coupe/convertible",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 444, "torque": null, "torqueNote": "Not sourced (see bmw_f80_m3_comp).",
+      "t060": 3.8, "t60130": null, "et": 12.1, "trap": 119,
+      "sources": [
+        { "what": "C&D 2016 3.8 / 12.1 @ 119; MotorWeek 2017 4.0 / 12.1 @ 118", "url": "https://www.0-60specs.com/bmw/m4-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" }
+    },
+    {
+      "id": "bmw_f82_m4_cs", "label": "M4 CS", "years": "2017-2020", "chassis": "F82", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["dct"],
+      "hp": 454, "torque": null, "torqueNote": "not sourced",
+      "t060": 3.7, "t60130": null, "et": 12.0, "trap": 121,
+      "sources": [
+        { "what": "C&D 2019 3.7 / 12.0 @ 121; R&T 3.6 / 11.8 @ 121", "url": "https://www.0-60specs.com/bmw/m4-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high (US 454; Wikipedia 453 bhp)", "t060": "medium", "et": "medium", "t60130": "none" },
+      "notes": "M4 GTS (493 hp, water injection) left out: rare."
+    },
+    {
+      "id": "bmw_f87_m2_comp", "label": "M2 Competition", "years": "2019-2021", "chassis": "F87", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["6mt", "dct"],
+      "hp": 405, "torque": 410, "torqueNote": "550 N·m (Wikipedia)",
+      "t060": 3.9, "t60130": null, "et": 12.4, "trap": 114,
+      "byTrans": { "dct": { "t060": 4.0, "et": 12.4, "trap": 116, "src": "C&D 2019 7A" } },
+      "sources": [
+        { "what": "hp/torque", "url": "https://en.wikipedia.org/wiki/BMW_S55", "check": "F" },
+        { "what": "C&D 2019 6M 3.9 / 12.4 @ 114 and 4.0 / 12.4 @ 116; MT 7A 4.0 / 12.4 @ 114.7", "url": "https://www.0-60specs.com/bmw/m2-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "bmw_f87_m2_cs", "label": "M2 CS", "years": "2020-2021", "chassis": "F87", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 444, "torque": null, "torqueNote": "not sourced",
+      "t060": 3.4, "t60130": null, "et": 11.7, "trap": 120,
+      "byTrans": { "6mt": { "t060": 3.9, "et": 12.1, "trap": 120, "src": "C&D 2020 6M" } },
+      "sources": [
+        { "what": "C&D 2020 7A 3.4 / 11.7 @ 120 and 3.6 / 11.8 @ 122; MT 4.0 / 12.2", "url": "https://www.0-60specs.com/bmw/m2-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" }
+    }
+  ],
+
+  "slots": [
+    {
+      "id": "ecu_s1", "cat": "Engine", "name": "Stage 1 ECU Tune",
+      "desc": "Flash or piggyback; no hardware required. Recently updated DMEs may need a bench unlock.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["cai", "chargepipe", "crank_hub"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "s55_bm3_s1", "brand": "bootmod3", "label": "S55 licence, OTS Stage 1", "short": "bootmod3 S1",
+          "price": 595, "priceSeller": "UroTuning / Kies", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bootmod3-s55-bmw-f80-f82-m3-m4-m2-competition-tune", "urlCheck": "S",
+          "gain": { "hp": "470-485", "tq": "490-510", "unit": "whp/wtq total", "fuel": "91", "also93": "485-500 / 500-520", "basis": "bmwtuning.co estimates; intake recommended", "source": "https://bmwtuning.co/bmw-s55-bm3-tuning-guide/", "check": "F" },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "notes": "Needs ENET cable or bm3 WiFi adapter. Vendor % claim: S1 91 up to +20% hp / +22% tq (Speed Industry)." },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "s55_mhd_s1", "brand": "MHD", "label": "Super License S55, OTS Stage 1", "short": "MHD S1",
+          "price": 549.95, "priceNote": "549.95 to 644.95 across sellers", "priceSeller": "reach.dog (Cen Cal Motorsport) / ORT", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-s55", "urlCheck": "S (listed on mhdtuning.com homepage, F; page 429)",
+          "gain": null,
+          "fit": { "models": ["all S55 models in this file"] },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "s55_jb4", "brand": "Burger Motorsports", "label": "JB4 for S55 (F8x M2C/M3/M4)", "short": "JB4",
+          "price": null, "priceNote": "Turner listing showed $99 (struck $149) in search text, which looks like an accessory or a stale price, not the tuner. Not used.", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-402614-jb4s55-m34-jb4/", "urlCheck": "S",
+          "gain": { "hp": 40, "tq": 40, "unit": "whp/wtq", "fuel": "pump", "basis": "Turner map guide: Map 1 'approximately 40 whp and 40 wtq'; Burger general copy says up to 60 whp on stock cars", "source": "https://www.turnermotorsport.com/BMW-F80/c-450-bmw-piggyback-tuning-modules/m-1047-burger-motorsports?Nrpp=50", "check": "S" },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f87_m2_comp"] },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "cat": "Engine", "name": "Stage 2 ECU Tune",
+      "desc": "OTS Stage 2 with intake and downpipes (bmwtuning.co: downpipes optional, ~15-20 whp).",
+      "reusedFrom4T": true,
+      "requires": ["downpipe"], "recommends": ["cai", "chargepipe", "heat_exchanger", "crank_hub"], "conflicts": ["ecu_s1"],
+      "slotNote": "2 variants: Stage 2 maps ship inside the licences.",
+      "variants": [
+        {
+          "id": "s55_bm3_s2", "brand": "bootmod3", "label": "OTS Stage 2 (in S55 licence)", "short": "bootmod3 S2",
+          "price": 0, "priceNote": "Included in s55_bm3_s1 (+$50 OTS map pack)", "priceCheck": "F",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bootmod3-s55-bmw-f80-f82-m3-m4-m2-competition-tune", "urlCheck": "S",
+          "gain": { "hp": "500-520", "tq": "540-560", "unit": "whp/wtq total", "fuel": "93", "also91": "485-500 / 520-540", "alsoE30": "510-530 / 550-570", "basis": "bmwtuning.co estimates", "source": "https://bmwtuning.co/bmw-s55-bm3-tuning-guide/", "check": "F" },
+          "fit": { "models": ["as s55_bm3_s1"] },
+          "stages": ["s2"],
+          "notes": "ARM measured +73 whp over its own stock run with OTS Stage 2 93 and full bolt-ons (https://armmotorsports.com/blogs/news/f80-m3-fbo-dyno-results, S)."
+        },
+        {
+          "id": "s55_mhd_s2", "brand": "MHD", "label": "OTS Stage 2 (in Super License)", "short": "MHD S2",
+          "price": 0, "priceNote": "Included with s55_mhd_s1", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-s55", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["all S55 models in this file"] },
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "cai", "cat": "Intake", "name": "Cold Air / High-Flow Intake",
+      "desc": "Recommended at Stage 1, mostly sound plus a small gain.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "slotNote": "2 variants. Burger/aFe S55 intakes not priced today.",
+      "variants": [
+        {
+          "id": "s55_eventuri_v2", "brand": "Eventuri", "label": "Black Carbon Intake V2 (F8X M3/M4)", "short": "Eventuri V2",
+          "price": 2695, "priceNote": "Speed Industry / Bulletproof 2,695; BMP sale 2,425.50; Fabspeed 2,965.95", "priceSeller": "Speed Industry", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-46719178-eventuri-bmw-f8x-m3-m4-black-carbon-intake-system-v2/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs"], "notes": "F8X M3/M4. M2 Competition fit not on these listings." },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "s55_vrsf_dci", "brand": "VRSF", "label": "S55 Dual Cone Intake", "short": "VRSF DCI",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-s55-bm3-tuning-guide/", "urlCheck": "F (guide that recommends it; not a shop page)",
+          "gain": null,
+          "fit": { "models": ["S55"] },
+          "stages": ["s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "chargepipe", "cat": "Intake", "name": "Charge Pipe Upgrade",
+      "desc": "Replaces the factory plastic charge pipes.",
+      "newSlot": true,
+      "whyNew": "See bmw-s58.json.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s55_mishimoto_cp", "brand": "Mishimoto", "label": "Performance Charge Pipe Kit (F8X, color-matched) MMICP-F80-15C", "short": "Mishimoto",
+          "price": 251.97, "priceList": 359.95, "priceNote": "price shown for the Alpine White option; finish options vary", "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-charge-pipe-kit-color-matched-fits-bmw-f8x-m3-m4-2015-2020.html", "urlCheck": "F",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "notes": "F80/F82/F83/F87 2015-2020. Has CARB EO D-759-13 (street legal in CA)." },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "s55_vrsf_cp", "brand": "VRSF", "label": "Billet Aluminum Charge Pipe Upgrade Kit", "short": "VRSF",
+          "price": 299.99, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F80/c-1040-bmw-charge-pipes-turbo-inlets", "urlCheck": "S (category)",
+          "gain": null,
+          "fit": { "models": ["F80/F82 S55"] },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "s55_er_cp", "brand": "Evolution Racewerks", "label": "Chargepipe Kit F8X M3/M4", "short": "ER",
+          "price": 593.10, "priceNote": "593.10-629.10", "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Intake-Fuel/Diverter-Valve-Charge-Pipe-Kit-BMW-F80-F82-M3-M4-S55-2015-2016-2017.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp"] },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "s55_ams_cp", "brand": "AMS Performance", "label": "Billet Charge Pipes AMS.39.09.0001-1", "short": "AMS",
+          "price": 674.95, "priceSeller": "Bulletproof Automotive", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://bulletproofautomotive.com/product/bmw-s55-charge-pipes/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["F80/F82/F83/F87 M2 Competition/M3/M4"] },
+          "stages": ["s1", "s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "downpipe", "cat": "Exhaust", "name": "High-Flow Downpipe",
+      "desc": "Stage 2 part (~15-20 whp per bmwtuning.co). Catless versions are off-road only.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s55_arm_dp", "brand": "ARM Motorsports", "label": "S55 Catless Downpipes", "short": "ARM catless",
+          "price": 447, "priceList": 600, "priceSeller": "bmwmpower247 (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://bmwmpower247.com/products/s55-catless-downpipes", "urlCheck": "S",
+          "gain": { "hp": 30, "tq": 30, "unit": "whp/wtq 'up to'", "basis": "ARM claim on reseller listing", "source": "https://bmwmpower247.com/products/s55-catless-downpipes", "check": "S" },
+          "fit": { "models": ["all S55 models in this file"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "s55_vrsf_dp", "brand": "VRSF", "label": "S55 Catless Downpipes", "short": "VRSF",
+          "price": 499.99, "priceSeller": "bmwtuning.co guide (not a live store listing)", "priceCheck": "F",
+          "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-s55-upgraded-downpipes-guide/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["F8X M2C/M3/M4"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "s55_aa_dp", "brand": "Active Autowerke", "label": "S55 Downpipes", "short": "AA",
+          "price": null, "priceNote": "Guide says '~$750' (approximate, not a listing)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-s55-upgraded-downpipes-guide/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["S55"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "s55_er_dp", "brand": "Evolution Racewerks", "label": "Racing Catless Downpipe (F87 M2C, F80, F82)", "short": "ER catless",
+          "price": 1195, "priceNote": "1,195-1,395", "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/Downpipes/Evolution-Racewerks-Racing-Downpipe-M2-M3-M4.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f87_m2_comp"] },
+          "stages": ["s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "intercooler", "cat": "Intercooler", "name": "Charge-Air Cooler (top-mount)",
+      "desc": "S55 uses a top-mount water-to-air charge cooler.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["heat_exchanger"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s55_mishimoto_ic", "brand": "Mishimoto", "label": "Performance Intercooler MMINT-F80-15", "short": "Mishimoto",
+          "price": 1770.99, "priceNote": "Turner also showed 1,595.99 recently", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F80/c-1039-bmw-intercooler/m-625-mishimoto", "urlCheck": "S (category)",
+          "gain": null,
+          "fit": { "models": ["F8X S55"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "s55_csf_tm_cac", "brand": "CSF", "label": "Top Mount Dual-Pass Charge Air Cooler (F8X)", "short": "CSF top-mount",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/About-Us/F82-M4-Project/CSF-Top-Mount-Dual-Pass-Charge-Air-Cooler-F8X-M3-M4.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["F8X M2/M3/M4"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "s55_csf_docrace_cac", "brand": "CSF x DOC Race", "label": "F8X Single Turbo Charge-Air-Cooler #8397", "short": "CSF x DOC",
+          "price": 1500, "priceSeller": "CSF Race (MSRP/MAP)", "priceCheck": "F",
+          "buyUrl": "https://csfrace.com/products/8397-csf-x-docrace-f8x-m3-m4-m2-comp-s55-single-turbo-charge-air-cooler", "urlCheck": "F (listed on csfrace.com homepage with SKU and price)",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f87_m2_comp"], "notes": "For DOC Race single-turbo builds only." },
+          "stages": ["big"]
+        }
+      ]
+    },
+    {
+      "id": "heat_exchanger", "cat": "Intercooler", "name": "Front Heat Exchanger",
+      "desc": "Bigger front radiator for the charge-cooling circuit.",
+      "newSlot": true,
+      "whyNew": "See bmw-s58.json.",
+      "requires": [], "recommends": ["intercooler"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s55_csf_hx", "brand": "CSF", "label": "Front Mount Heat Exchanger w/ rock guard #8075V", "short": "CSF 8075",
+          "price": 699, "priceNote": "another retailer 699.95", "priceSeller": "retailer per search (Throtl listing)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.throtl.com/products/csf-2014-bmw-m3-m4-f8x-front-mount-heat-exchanger-w-rock-8075v", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "notes": "Direct fit 2015-2020 F8X M3/M4 and M2 Competition." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_mishimoto_hx", "brand": "Mishimoto", "label": "Performance Heat Exchanger MMHE-F80-15", "short": "Mishimoto HX",
+          "price": 725.99, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-637356-bmw-f8x-performance-radiator-priced-each/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["F8X M2/M3/M4 S55"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_vrsf_hx", "brand": "VRSF", "label": "S55 Front Mount Heat Exchanger 10803020", "short": "VRSF HX",
+          "price": 499.99, "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-vrsf-parts/s55-front-mount-heat-exchanger/10803020~vrf/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["F8X S55"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "turbo_upgrade", "cat": "Turbos", "name": "Turbo Upgrade",
+      "desc": "Stock-location Pure ladder (Stage 2 HF → 2+ → Pure700/800). Do the crank hub first.",
+      "reusedFrom4T": true,
+      "requires": ["downpipe", "crank_hub"], "recommends": ["port_inj", "hpfp", "flex_fuel", "intercooler", "heat_exchanger"], "conflicts": [],
+      "slotNote": "requires crank_hub is a safety rule (see crank_hub slot). No ecu_custom slot yet.",
+      "variants": [
+        {
+          "id": "s55_pure_s2hf", "brand": "Pure Turbos", "label": "Pure Stage 2 HF (Hi-Flow)", "short": "Pure S2 HF",
+          "price": 3995, "priceNote": "BimmerWorld 2,994.99-4,684.99 (core options); ORT 4,220; Turner kit includes $2,500 core charge", "priceSeller": "SV Bimmer", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/BMW-Turbo-Parts-Kits/Pure-Turbo-S55-Stage-2-HF-M2-M3-M4.html", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "s55_pure_s2p", "brand": "Pure Turbos", "label": "Pure Stage 2+", "short": "Pure S2+",
+          "price": 3994.99, "priceNote": "BimmerWorld 3,994.99-5,684.99, plus $1,500 core charge applies", "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/BMW-Turbo-Parts-Kits/Pure-Turbo-Stage-2-Plus-for-F8X-M2-M3-M4-S55.html", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null, "gainNote": "A SpoolStreet thread reports an F80 on Pure 2+ at 852 whp on E85/meth (tuned-car claim).",
+          "fit": { "models": ["as s55_pure_s2hf"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "s55_pure800", "brand": "Pure Turbos", "label": "PURE800 (new housings, no core)", "short": "Pure800",
+          "price": 3495, "priceNote": "Pure Turbos 3,495 (search text of own page); Turner 3,626; ORT 4,220", "priceSeller": "Pure Turbos", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://pureturbos.com/products/pure800-new-bmw-s55", "urlCheck": "S (429)",
+          "turboClass": "upgraded",
+          "gain": null, "gainNote": "Pure: '750+ WHP capable'.",
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "notes": "Some listings: does NOT fit the standard (N55) F87 M2." },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "s55_pure700", "brand": "Pure Turbos", "label": "NEW PURE700 (S55PURE700)", "short": "Pure700",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-57014199-new-s55-pure700-turbo-upgrade/", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null,
+          "fit": { "models": ["F80, F82/83, F87 S55 per title"] },
+          "stages": ["upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "crank_hub", "cat": "Engine", "name": "Crank Hub Fix",
+      "desc": "Locks the crank hub so it cannot spin under high torque. Do it before big power.",
+      "newSlot": true,
+      "whyNew": "S55-specific safety item with no 4.0T analog: the factory friction-fit crank hub can spin and knock the cam timing out under tuned torque ('failed crank hubs have been reported throughout the S55 community', BimmerWorld listing). The planner should surface it before turbo upgrades.",
+      "requires": [], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "s55_034_hub", "brand": "034Motorsport", "label": "1-Piece Pinned/Unpinned Crank Hub w/ Bolt Capture Plate (N55/S55)", "short": "034 hub",
+          "price": 737.10, "priceList": 819, "priceSeller": "BMP Tuning (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/034motorsport-1-piece-pinned-unpinned-crank-hub-with-crank-bolt-capture-plate-bmw-n55-s55", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["all S55 models in this file"], "notes": "034 is also a 4.0T catalog brand." },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_ssr_hub", "brand": "SSR Performance", "label": "Double-Keyed 4-Pin Crank Hub (S55)", "short": "SSR hub",
+          "price": 949, "priceNote": "out of stock when captured", "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Engine/Pulleys/Upgraded-Crank-Hub-M2-M3-M4-S55.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f87_m2_comp"] },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_vtt_hub", "brand": "Vargas Turbo Technologies", "label": "Spline Lock Crank Hub Kit VTT-CRANKHUB-6", "short": "VTT hub",
+          "price": 986.99, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F80/c-1478-bmw-crank-hubs", "urlCheck": "S (category)",
+          "gain": null,
+          "fit": { "models": ["N55/S55"], "notes": "BimmerWorld: no crank drilling required." },
+          "stages": ["s2", "upgraded", "big"]
+        }
+      ],
+      "laborNote": "ARM owner write-up: drilling a keyed hub takes a long time; engine-out repair after a spun hub is 20+ hours labour (https://www.armmotorsports.com/blogs/news/does-your-s55-need-the-crank-hub-fix, S)."
+    },
+    {
+      "id": "port_inj", "cat": "Fueling", "name": "Port Injection",
+      "desc": "Port injectors on top of DI for E85 at high power.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "s55_bmp_pi", "brand": "Black Market Parts", "label": "BMP S55 Port Injection (750cc) 601-0016", "short": "BMP PI",
+          "price": 749.99, "priceSeller": "Precision Raceworks (sells BMP)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://precisionraceworks.com/products/black-market-parts-bmp-s55-port-injection", "urlCheck": "S (429)",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f87_m2_comp"] },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "s55_fuelit_pi", "brand": "Fuel-It!", "label": "S55 M2/M3/M4 Port Injection FT-FI-S55PI", "short": "Fuel-It PI",
+          "price": 1239.95, "priceSeller": "UroTuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bmw-s55-m2-m3-m4-port-injection-ft-fi-s55pi", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["S55 M2/M3/M4"] },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "s55_prw_pi_950", "brand": "Precision Raceworks", "label": "S55 Multi-Port Injection Kit 950cc 601-0189", "short": "PRW PI 950",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-precision-raceworks-parts/s55-multi-port-injection-kit-950cc/601-0189~prw/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["S55"] },
+          "stages": ["big"]
+        }
+      ]
+    },
+    {
+      "id": "hpfp", "cat": "Fueling", "name": "High-Pressure Fuel Pump",
+      "desc": "DI pump upgrade.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "slotNote": "1 variant sourced.",
+      "variants": [
+        {
+          "id": "s55_dorch_lift", "brand": "Dorch Engineering", "label": "S55 Lift Kit – HPFP Upgrade", "short": "Dorch lift kit",
+          "price": 1189.15, "priceNote": "range 1,189.15-1,599.20 by option", "priceSeller": "Dorch Engineering", "priceCheck": "F",
+          "buyUrl": "https://dorchengineering.com/product/s55-lift-kit-hpfp-upgrade", "urlCheck": "F (Dorch S55 category)",
+          "gain": null,
+          "fit": { "models": ["all S55 models in this file"] },
+          "stages": ["s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "flex_fuel", "cat": "Fueling", "name": "Flex Fuel / Ethanol Kit",
+      "desc": "Ethanol sensor for E-blend maps.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["hpfp"], "conflicts": [],
+      "slotNote": "Weak: no S55 flex kit priced today.",
+      "variants": [
+        {
+          "id": "s55_fuelit_flex", "brand": "Fuel-It!", "label": "Flex Fuel Kit, F-Chassis S55 (non BMS/FI PI)", "short": "Fuel-It flex",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-21275564-fuel-it-flex-fuel-kit-n54n55-5-series-non-bmsfi-pi/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["S55 F-chassis"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_mhd_flex", "brand": "MHD", "label": "MHD FlexFuel Kit", "short": "MHD flex",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["S55 (fitment not captured)"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "catback", "cat": "Exhaust", "name": "Cat-Back / Axle-Back Exhaust",
+      "desc": "Sound and weight.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "s55_awe_sp", "brand": "AWE", "label": "SwitchPath Cat-Back (102mm silver tips)", "short": "AWE SwitchPath",
+          "price": 2775, "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/AWE-Tuning-Exhaust/AWE-Tuning-SwitchPath-Catback-Exhaust-F8X-M3-M4-Chrome-Silver-102mm-Tips.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_awe_track", "brand": "AWE", "label": "Track Edition Cat-Back (102mm silver tips)", "short": "AWE Track",
+          "price": 1960, "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/AWE-Tuning-Exhaust/AWE-Tuning-Track-Cat-Back-Exhaust-F8X-M3-M4-Chrome-Silver-102mm-Tips.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["as s55_awe_sp"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_milltek_cb", "brand": "Milltek", "label": "Sport Cat-Back (F8X M3/M4)", "short": "Milltek",
+          "price": 2967.99, "priceSeller": "retailer per search (Turner category)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F82/c-307-bmw-catback-exhaust-systems?N=1z141y2", "urlCheck": "S (category)",
+          "gain": null,
+          "fit": { "models": ["F8X M3/M4"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "s55_akra_slipon", "brand": "Akrapovič", "label": "Slip-On Line (Titanium), rear section only", "short": "Akrapovič",
+          "price": 4961.82, "priceNote": "tips sold separately; another seller 3,349.33-4,851.73", "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/BMW-Akrapovic-Exhaust/Akrapovic-Slip-On-Titanium-Sport-Exhaust-F80-M3-F82-F83-M4.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        }
+      ]
+    }
+  ],
+
+  "tuneGains": {
+    "stages": [
+      { "stage": "s1", "fuel": "91 / 93", "gain": "470-485 / 485-500 whp; 490-510 / 500-520 wtq", "who": "bootmod3 OTS, bmwtuning.co", "source": "https://bmwtuning.co/bmw-s55-bm3-tuning-guide/", "check": "F" },
+      { "stage": "s2", "fuel": "91 / 93 / E30-race", "gain": "485-500 / 500-520 / 510-530 whp", "who": "same (intake + downpipes)", "source": "same", "check": "F" },
+      { "stage": "custom / JB4+bm3", "fuel": "E85 and/or meth", "gain": "up to 600-630+ whp / 650-700+ wtq", "who": "same", "source": "same", "check": "F" },
+      { "stage": "s2 (measured)", "fuel": "93", "gain": "+73 whp over the same car's stock pull, OTS Stage 2, full bolt-ons", "who": "ARM Motorsports dyno", "source": "https://armmotorsports.com/blogs/news/f80-m3-fbo-dyno-results", "check": "S" },
+      { "stage": "s1 (JB4)", "fuel": "pump", "gain": "~40 whp / 40 wtq (Map 1)", "who": "Turner JB4 map guide", "source": "https://www.turnermotorsport.com/BMW-F80/c-450-bmw-piggyback-tuning-modules/m-1047-burger-motorsports?Nrpp=50", "check": "S" }
+    ],
+    "ethanol": [
+      { "platform": "S55 (bm3)", "from": "93", "to": "E30", "whp": "+10 whp at Stage 2 (500-520 → 510-530)", "evidence": "bmwtuning.co", "check": "F" }
+    ],
+    "otsVsCustomPeak": null,
+    "rollingAnchor": null,
+    "rollingNote": "Tuned record claim 5.28 s 60-130 on stock motor/clutches with turbos + E85 + meth (catalog-s58 §2): ▲ CLAIM only.",
+    "disclaimer": "Reference figures are vendor/third-party estimates, not guarantees."
+  },
+
+  "legalFlags": [
+    "Trademarks: BMW/M names; 'BMW S55 board'; no M stripes or roundel.",
+    "Catless downpipes off-road only. s55_mishimoto_cp carries a CARB EO (D-759-13), the one part here with a stated CA exemption.",
+    "Safety copy: the crank_hub slot makes a mechanical-risk statement ('can spin under tuned torque'). Keep it attributed to the source (BimmerWorld/ARM) rather than stated as our own engineering claim; counsel may want a standard 'not engineering advice' line on safety notes."
+  ],
+  "gaps": [
+    "No loss constant (S55 is under-rated vs every stock dyno found).",
+    "No owner-Dragy stock 60-130 (one forum 12.00 s for an M3 Comp 6MT, basis unknown).",
+    "No DCT transmission-tune product found: tcu_tune slot omitted.",
+    "No S55 low-pressure fuel pump, meth kit or flex kit priced today (lpfp and meth slots omitted).",
+    "JB4 S55 price not usable; Competition, M4 CS and M2 CS torque not sourced (null)."
+  ]
+}

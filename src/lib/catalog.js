@@ -85,8 +85,10 @@ export function catalogFor(platform) {
       // Fuel is inert without a tune: a stock ECU never commands the extra fuel.
       const inertFuel = FUEL_SLOTS.has(slotId) && !hasTuningMod;
       hp     += inertFuel ? 0 : hpDelta;
-      torque += inertFuel ? 0 : (v.torque[modelId]||0);
-      cost   += v.price;
+      // A hidden platform's variant may carry no torque map and a null price
+      // (not sourced): both add nothing rather than throwing or reading NaN.
+      torque += inertFuel ? 0 : (v.torque?.[modelId]||0);
+      cost   += v.price || 0;
     });
     return { hp, torque, cost };
   }
@@ -98,6 +100,8 @@ export function catalogFor(platform) {
    * makes a car slower than the factory did.
    */
   function buildCrankTotal(selectedMap, modelId, modelHp) {
+    // No sourced stock hp (a null anchor): no total, rather than one built on 0.
+    if (!Number.isFinite(modelHp)) return null;
     const base = usesBlockBase(selectedMap, modelId) ? NORMALIZED_BASE : modelHp;
     return Math.max(modelHp, base + calcTotals(selectedMap || {}, modelId).hp);
   }

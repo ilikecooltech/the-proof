@@ -1,0 +1,563 @@
+{
+  "_meta": {
+    "file": "audi-30t-sc.json",
+    "owner": "Marcus (BizDev)",
+    "date": "2026-11-30",
+    "status": "Research data for Jun to transcribe into src/platforms/audi-30t-sc/. Hidden registry entry (DECISIONS.md, 2026-11-30). Nothing contacted, nothing bought, no sign-ups.",
+    "keys": {
+      "linkStatus": "fetched-200 = I opened the page on 2026-11-30 and it showed this product. search-only = URL seen in search results, page not opened (or it returned 403/429), so buyUrl is empty and the URL is in candidateUrl for a human browser check.",
+      "price": "USD regular/list price shown on the page on 2026-11-30. salePrice = the temporary price shown next to it. Use price (list), not salePrice: several sales end 2026-12-04. null = no USD price seen.",
+      "gains": "Vendor-stated crank figures, unverified. hp/torque = tuned minus the vendor's own stated stock figure, keyed by model id, only for the models the vendor's figure is for. {} = no figure published; do NOT fill with guesses.",
+      "confidence": "As p1-11: high = 2+ independent sources agree; medium = 2 sources or 1 strong; low = 1 weak source or a derivation; none = no source.",
+      "rating": "No variant has a rating. The 4.0T catalog's rating field has no source; don't invent one here."
+    }
+  },
+
+  "platform": {
+    "id": "audi-30t-sc",
+    "slug": "30t-sc",
+    "status": "hidden",
+    "make": "Audi",
+    "engine": "3.0T supercharged",
+    "engineCode": "EA837 3.0 TFSI (Eaton TVS R1320 Roots-type supercharger). Late 'CREC' variant (C7.5 A6/A7 2016+, some D4 A8, 4M Q7) differs in fueling and pulley style; several parts below do not fit CREC.",
+    "label": "Audi 3.0T SC",
+    "boardName": "Audi 3.0T supercharged board",
+    "boardNameNote": "MP-1 pattern is '{Make} {engine} board'. '3.0T' alone collides with the EA839 turbo board, so the word 'supercharged' (or 'SC') has to be in the name. Theo/Darrell to pick the short form; suggested header short: 'AUDI 3.0T SC'.",
+    "short": "AUDI 3.0T SC",
+    "makes": ["Audi"],
+    "makesNote": "Audi only. The VW Touareg 3.0 TSI hybrid used the same engine family but is not a performance-tuning car in the US; leave out.",
+    "modelsLine": "S4 · S5 · SQ5 · A6 · A7 (2010–2018)",
+    "chassis": "B8, B8.5, 8R, C7, C7.5, D4",
+    "metric": { "primary": "60-130mph", "secondary": ["quarter-mile"], "note": "No sourced stock 60-130 exists for any model on this engine (see models). Dani's community check should decide whether this board leads with 60-130 or the quarter mile." },
+    "drivetrains": [
+      { "id": "awd", "label": "AWD", "note": "Every US car here is longitudinal quattro (Torsen centre diff; B8.5 S4/S5 optional sport diff). One drivetrain, so like the 4.0T the word is never shown." }
+    ],
+    "loss": {
+      "awd": {
+        "pct": null, "fixedHp": null,
+        "provisional": { "pct": 0.10, "fixedHp": 30, "label": "ASSUMPTION: the 4.0T's Mustang-basis constants, reused until this platform has its own calibration. Not sourced for this engine." },
+        "basis": "none sourced",
+        "referencePairs": [
+          { "model": "audi_b8_s4", "crankRated": 333, "whp": "280–333 (Dynojet-type rollers, forum reports)", "source": "https://audizine.com/forum/showthread.php/562848-What-stock-Dyno-numbers-are-consistent-for-the-S4", "linkStatus": "search-only", "usable": false, "why": "Spread is 53 whp across dynos; one report of 333 whp equals the crank rating. Can't fit a constant from this." }
+        ],
+        "note": "Jun: keep the provisional constants behind the calibration gate; a stock beta-driver dyno sheet with the dyno type named would replace this (same ask as D12 U2)."
+      }
+    },
+    "turboClasses": null,
+    "chargerClassesNote": "No turbo classes. Proposed board classes by pulley, not vendor stage name: 'stock', 'single pulley' (smaller supercharger pulley OR larger crank pulley), 'dual pulley' (both). Vendors disagree on stage names: 034 calls single pulley 'Stage 2' and dual 'Stage 2+'; Unitronic calls dual 'Stage 3'.",
+    "legacyRows": false,
+    "communityStats": null,
+    "calibrationFallback": null
+  },
+
+  "models": [
+    {
+      "id": "audi_b8_s4", "label": "S4 (B8/B8.5)", "years": "2010–2016", "chassis": "B8, B8.5", "drivetrains": ["awd"],
+      "trans": "6-speed manual or 7-speed S tronic (DL501)",
+      "hp": 333, "torque": 325,
+      "hpSource": "https://www.getunitronic.com/ecu-tuning/Audi-S4-B8-30TFSI-2010-2012-stage1",
+      "t060": 4.7, "t60130": null, "et": 13.1, "trap": 106.8,
+      "anchorBasis": "MAG (US magazine, 1-ft rollout). Median of 7 stock tests: R&T 2010 4.5/12.9@108.6 and 4.7/13.2@106.8, R&T 2011 4.4/12.9@108.8, MotorWeek 2010 4.7/13.1@109.0 and 2013 4.7/13.2@106.0, Motor Trend 2013 4.4/13.0@105.6, C&D 2010 4.9/13.4@106.0. Excluded: MT 2010 'Stasis Challenge Edition' (a tuner-modified car).",
+      "sources": ["https://www.0-60specs.com/audi/s4-0-60-times"],
+      "t60130Note": "No stock 60-130 found. MotorMatchup's 18.1–18.2 s is a simulation (excluded, as in p1-11). DragTimes stock B8 S4 slip has VBOX 60-130 = 0.000.",
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_b85_s5", "label": "S5 coupe (B8.5)", "years": "2013–2017", "chassis": "B8.5", "drivetrains": ["awd"],
+      "trans": "6-speed manual or 7-speed S tronic",
+      "hp": 333, "torque": 325,
+      "hpSource": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html",
+      "hpNote": "034 lists the S5 under the same 3.0 TFSI software as the S4; 333/325 is the S4 rating, same engine. The 2008–2012 S5 coupe was the 4.2 V8 and is NOT on this board.",
+      "t060": 4.7, "t60130": null, "et": 13.3, "trap": 106.5,
+      "anchorBasis": "MAG. Median of C&D 2013 4.8/13.4@106, MotorWeek 2013 4.9/13.4@105, C&D 2014 4.6/13.2@107, C&D 2015 4.5/13.1@107.",
+      "sources": ["https://www.0-60specs.com/audi/s5-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_b8_s5_cab", "label": "S5 cabriolet (B8/B8.5)", "years": "2010–2017", "chassis": "B8, B8.5", "drivetrains": ["awd"],
+      "trans": "7-speed S tronic",
+      "hp": 333, "torque": 325,
+      "hpSource": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html",
+      "hpNote": "Same engine as S4; rating assumed equal (medium).",
+      "t060": 5.0, "t60130": null, "et": 13.6, "trap": 103.0,
+      "anchorBasis": "MAG. Motor Trend 2010 5.0/13.6@102.8, C&D 2010 5.1/13.6@103.0, C&D 2016 4.9/13.4@105.0.",
+      "sources": ["https://www.0-60specs.com/audi/s5-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_8r_sq5", "label": "SQ5 (8R)", "years": "2014–2017", "chassis": "8R", "drivetrains": ["awd"],
+      "trans": "8-speed Tiptronic (ZF 8HP)",
+      "hp": 354, "torque": 347,
+      "hpSource": "https://www.autoblog.com/2014/07/24/2014-audi-sq5-review/",
+      "hpNote": "Autoblog road test (search text): 354 hp / 347 lb-ft. Some sources say 346 lb-ft.",
+      "t060": 4.8, "t60130": null, "et": 13.4, "trap": 103.1,
+      "anchorBasis": "MAG. Only two tests and they disagree: Motor Trend 2015 4.4/13.1@104.2, C&D 2014 5.2/13.7@102.0. Value shown is the mean.",
+      "sources": ["https://www.0-60specs.com/audi/sq5-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "low", "et": "low", "t60130": "none" }
+    },
+    {
+      "id": "audi_c7_a6_30t_sc", "label": "A6 3.0T (C7)", "years": "2012–2015", "chassis": "C7", "drivetrains": ["awd"],
+      "trans": "8-speed Tiptronic (ZF 8HP)",
+      "hp": 310, "torque": 325,
+      "hpSource": "src/platforms/audi-40t/models.js a6_30t (310/325) and p1-11 §3 note (333 hp from MY2016, MT test)",
+      "hpNote": "4.0T models.js already carries 'a6_30t' (310 hp) on the 4.0T board. Different id here on purpose. Whether a6_30t/a7_30t stay on the 4.0T board is Priya's call (they're not 4.0T cars; p1-11 §3).",
+      "t060": 5.1, "t60130": null, "et": 13.7, "trap": 102.2,
+      "anchorBasis": "MAG. Median of 7: Motor Trend 2012 4.6/13.2@105.5, 4.7/13.4@102.2, 4.8/13.4@103.9; C&D 2012 5.1/13.7@103.0, 5.4/13.9@102.0; MotorWeek 2012 5.4/13.8@101.0; C&D 2014 5.6/14.0@101.0.",
+      "sources": ["https://www.0-60specs.com/audi/a6-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_c75_a6_30t_sc", "label": "A6 3.0T (C7.5)", "years": "2016–2018", "chassis": "C7.5", "drivetrains": ["awd"],
+      "trans": "8-speed Tiptronic (ZF 8HP)",
+      "hp": 333, "torque": 325,
+      "hpSource": "https://www.0-60specs.com/audi/a6-0-60-times",
+      "hpNote": "p1-11 cites the 2016 MT test at 333 hp. Torque 325 assumed unchanged (low). This is the CREC engine: the 034 pulley, HPFP-piston and software do NOT fit (034 fitment tables).",
+      "t060": 4.65, "t60130": null, "et": 13.3, "trap": 105.0,
+      "anchorBasis": "MAG. Motor Trend 2016 4.4/13.0@107.0 and 4.7/13.3@104.6, C&D 2016 4.6/13.3@105.0, C&D 2017 5.2/13.7@105.0.",
+      "sources": ["https://www.0-60specs.com/audi/a6-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_c7_a7_30t_sc", "label": "A7 3.0T (C7)", "years": "2012–2015", "chassis": "C7", "drivetrains": ["awd"],
+      "trans": "8-speed Tiptronic (ZF 8HP)",
+      "hp": 310, "torque": 325,
+      "hpSource": "src/platforms/audi-40t/models.js a7_30t",
+      "t060": 5.2, "t60130": null, "et": 13.75, "trap": 102.0,
+      "anchorBasis": "MAG. Median of 6 (2012): Motor Trend 4.6/13.2@104.2, 4.7/13.3@103.5, 5.3/13.8@100.9; C&D 5.1/13.7@103.0, 5.4/13.9@101.0; MotorWeek 5.8/14.2@101.0.",
+      "sources": ["https://www.0-60specs.com/audi/a7-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_c75_a7_30t_sc", "label": "A7 3.0T (C7.5)", "years": "2016–2018", "chassis": "C7.5", "drivetrains": ["awd"],
+      "trans": "8-speed Tiptronic (ZF 8HP)",
+      "hp": 333, "torque": 325,
+      "hpSource": "assumed equal to C7.5 A6 (same CREC engine); low",
+      "t060": 4.7, "t60130": null, "et": 13.35, "trap": 104.9,
+      "anchorBasis": "MAG. Motor Trend 2016 4.7/13.3@104.8, C&D 2016 4.7/13.4@105.0.",
+      "sources": ["https://www.0-60specs.com/audi/a7-0-60-times"],
+      "confidence": { "hp": "low", "t060": "medium", "et": "medium", "t60130": "none" }
+    },
+    {
+      "id": "audi_8r_q5_30t_sc", "label": "Q5 3.0T (8R)", "years": "2013–2017", "chassis": "8R", "drivetrains": ["awd"],
+      "trans": "8-speed Tiptronic",
+      "hp": null, "torque": null,
+      "hpNote": "Not sourced this session (commonly quoted 272 hp / 295 lb-ft, unverified). Vendors list it in fitment (034 pulley/software, Autotech HPFP).",
+      "t060": null, "t60130": null, "et": null, "trap": null,
+      "sources": [],
+      "confidence": { "hp": "none", "t060": "none", "et": "none", "t60130": "none" }
+    }
+  ],
+  "modelsNote": "Left out on purpose: D4 A8 3.0T and 4L/4M Q7 3.0T (in some vendor fitment tables, but large luxury cars with no tuning community or sourced stock data), and the C6 A6 3.0T (2009–2011, rating not verified; tests exist at 0-60specs if Priya wants it). defaultModelId suggestion: audi_b8_s4.",
+
+  "slots": [
+    {
+      "id": "ecu_s1", "reused": true, "cat": "Engine", "name": "Stage 1 ECU Tune",
+      "desc": "Software only on the stock pulleys. No hardware required.",
+      "requires": [], "recommends": ["dsg_tune", "intercooler"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "30tsc_034_s1", "brand": "034Motorsport", "label": "Dynamic+ Stage 1", "short": "034 Stage 1",
+          "price": 650.00, "salePrice": 552.50,
+          "priceNote": "Configurable product: base $75.00 + Stage 1 $575.00 (list); page showed $63.75 + $488.75 on sale. My arithmetic. TCU file is +$378.25 extra.",
+          "buyUrl": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b8_s4": { "hp": 98, "torque": 72 }, "audi_b85_s5": { "hp": 98, "torque": 72 }, "audi_b8_s5_cab": { "hp": 98, "torque": 72 } },
+          "gainBasis": "91 octane: 430 hp / 374 lb-ft vs 034's stated stock 332 / 318. 93: 438/374 (+106/+78). 104: 453/378.",
+          "gainSource": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc", "audi_8r_q5_30t_sc"], "notModels": ["audi_c75_a6_30t_sc", "audi_c75_a7_30t_sc"], "years": "S4 2010–2017, S5 2013–2017, SQ5 2012–2017, A6/A7 2012–2015, Q5 2008–2017" },
+          "notes": "034 says the software does not support CREC engines (4-bolt upper pulley = CREC). Gains are stated for the S4; no separate SQ5/A6 figures, so only S4/S5 keys are filled.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "30tsc_uni_s1", "brand": "Unitronic", "label": "Stage 1", "short": "Unitronic S1",
+          "price": 700.00, "salePrice": 550.00, "priceNote": "Sale ends 2026-12-04 per the page.",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/Audi-S4-B8-30TFSI-2010-2012-stage1", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b8_s4": { "hp": 57, "torque": 25 } },
+          "gainBasis": "91 octane: 390 hp / 350 lb-ft vs Unitronic's stated stock 333 / 325. Unitronic's blog quotes 392/351 and Stage 1+ (93) about +25 hp / +14 lb-ft more.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/Audi-S4-B8-30TFSI-2010-2012-stage1",
+          "fit": { "models": ["audi_b8_s4"], "years": "Page is the 2010–2012 S4; Unitronic has separate pages per model/year (B8.5 S4, S5, SQ5)." },
+          "notes": "The page is per model/year. Jun: one variant, fit list S4 only until the other pages are checked.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "30tsc_apr_s1", "brand": "APR", "label": "Stage 1 ECU Upgrade", "short": "APR Stage 1",
+          "price": 659.95, "salePrice": null,
+          "priceNote": "From search text of APR's Simos 8.4 page (2010–2012 S4/S5), page marked 'Coming Soon'. The Simos 8.5 (2013–2016) page showed $599.95 next to an unrelated Q&A. Unconfirmed.",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/products/software/ecu_upgrade/gasoline/6/30t_ea837/parts/ECU-30T-EA837-SIM84", "linkStatus": "search-only (goapr.com returns 403 to my fetch)",
+          "gains": {},
+          "gainBasis": "APR: 427 hp / 370 lb-ft (91 AKI) and 441 / 375 (93) against APR's own measured stock of 359 hp / 350 lb-ft. Not converted to a delta against the 333 rating because APR's stock baseline is different; Jun should not mix them.",
+          "gainSource": "https://www.goapr.com/products/software/ecu_upgrade/gasoline/6/30t_ea837/parts/ECU-30T-EA837-SIM84",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab"], "years": "SIM84 = 2010–2012 S4/S5; SIM85 = 2013–2016 S4 (separate product)" },
+          "notes": "Human browser check needed for price and availability.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "30tsc_ie_s1", "brand": "Integrated Engineering", "label": "IE Stage 1 Performance Tune", "short": "IE Stage 1",
+          "price": 899.00, "salePrice": null, "priceNote": "BMP Tuning listing (search text) for IESOVJ11. ECS lists the ZF8 version with TCU tune at $1,098.99.",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/integrated-engineering-audi-s4-b8-b8-5-performance-tune-2009-2015-iesocgj1-iesovj11", "linkStatus": "search-only",
+          "gains": {},
+          "gainBasis": "Retailer text: 403 hp / 387 lb-ft (91), 416 / 391 (93). No stock baseline stated with it, so no delta.",
+          "gainSource": "https://www.bmptuning.com/products/integrated-engineering-ecu-performance-tune-b8-8r-c7-3-0t",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc"], "years": "2009–2015 per IE's fitment guide (search text)" },
+          "notes": "Part numbers differ by transmission (S tronic vs ZF8). performancebyie.com returned 429.",
+          "stages": ["stock", "s1"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "reused": true, "cat": "Engine", "name": "Stage 2 ECU Tune (single pulley)",
+      "desc": "Software matched to a smaller supercharger pulley or a larger crank pulley. The pulley is required; a Stage 2 file on stock pulleys isn't offered.",
+      "requires": ["pulley"], "recommends": ["cai", "intercooler", "dsg_tune"], "conflicts": ["ecu_s1"],
+      "requiresNote": "Here Stage 2 requires 'pulley' (or 'crank_pulley'), not downpipe+intake as on the 4.0T. If the registry can't express 'one of', use 'pulley' and let crank-only builds show a note.",
+      "variants": [
+        {
+          "id": "30tsc_034_s2", "brand": "034Motorsport", "label": "Dynamic+ Stage 2", "short": "034 Stage 2",
+          "price": 725.00, "salePrice": 616.25,
+          "priceNote": "Base $75.00 + Stage 2 $650.00 (list); sale $63.75 + $552.50. My arithmetic. Stage 2+ (dual pulley): base + $750 list.",
+          "buyUrl": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b8_s4": { "hp": 118, "torque": 87 }, "audi_b85_s5": { "hp": 118, "torque": 87 }, "audi_b8_s5_cab": { "hp": 118, "torque": 87 } },
+          "gainBasis": "91: 450 hp / 387 lb-ft vs stock 332/318. 93: 455/389. 104: 470/406. Stage 2+ (dual pulley, E40 + HPFP): 540 / 491.",
+          "gainSource": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc", "audi_8r_q5_30t_sc"], "notModels": ["audi_c75_a6_30t_sc", "audi_c75_a7_30t_sc"] },
+          "notes": "034 hardware list for Stage 2: supercharger pulley OR crank pulley, plus a high-flow throttle-body inlet hose or S34 intake. E40 needs the upgraded HPFP.",
+          "stages": ["s2"]
+        },
+        {
+          "id": "30tsc_uni_s2p", "brand": "Unitronic", "label": "Stage 2+ (pulley)", "short": "Unitronic S2+",
+          "price": 900.00, "salePrice": 750.00, "priceNote": "Sale ends 2026-12-04.",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/Audi-S4-B8-30TFSI-2010-2012-stage2plus", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b8_s4": { "hp": 117, "torque": 60 } },
+          "gainBasis": "93 octane: 450 hp / 385 lb-ft vs stated stock 333/325. Requires the Unitronic supercharger pulley kit.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/Audi-S4-B8-30TFSI-2010-2012-stage2plus",
+          "fit": { "models": ["audi_b8_s4"], "years": "Page is 2010–2012 S4" },
+          "stages": ["s2"]
+        },
+        {
+          "id": "30tsc_apr_s2", "brand": "APR", "label": "Stage 2 ECU Upgrade", "short": "APR Stage 2",
+          "price": null, "salePrice": null, "priceNote": "No current price seen. An NGP listing quoted $1,624.99 for Stage 2 without Stage 1 owned, flagged by search as possibly outdated.",
+          "buyUrl": "", "candidateUrl": "https://goapr.com/products/ecu_upgrade_30tfsi_b8s4.html", "linkStatus": "search-only (403)",
+          "gains": {},
+          "gainBasis": "APR (search text): B8 S4/S5 91 AKI about 437 hp single pulley, 445 dual pulley; 104 AKI 480 single, 527 hp / 469 lb-ft dual. APR's own measured stock (359 hp) differs from the rating, so no delta.",
+          "gainSource": "https://www.goapr.com/products/engine_hardware/supercharger_pulleys/apr_supercharger_pulley_upgrades_-_30t/parts/MS100133",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5"] },
+          "notes": "APR says one Stage 2 purchase covers each pulley configuration. Ultracharger throttle body recommended for dual pulley.",
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "pulley", "reused": false, "cat": "Supercharger", "name": "Supercharger Pulley Upgrade",
+      "newSlotWhy": "No 4.0T equivalent. A smaller pulley on the supercharger is the core power part on this engine (the Stage 2 trigger), as the turbo is on the 4.0T.",
+      "desc": "Smaller drive pulley spins the supercharger faster for more boost. Needs a matching Stage 2 file.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_034_pulley", "brand": "034Motorsport", "label": "Supercharger Pulley Upgrade (57.7mm)", "short": "034 SC Pulley",
+          "price": 199.00, "salePrice": 179.10,
+          "buyUrl": "https://www.034motorsport.com/034motorsport-3-0-tfsi-supercharger-pulley-upgrade-b8-b8-5-audi-s4-s5-q5-sq5-c7-audi-a6-a7.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "No figure on the page; the power is in the paired software (ecu_s2).", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc", "audi_8r_q5_30t_sc"], "years": "S4 2010–2017, S5 2008–2017 (3.0 TFSI), SQ5 2012–2017, A6/A7 2012–2015. Q7 row on the page reads '2009–2007' (typo)." },
+          "notes": "SKU 034-145-Z034. Backorder notice on the page. Software required.",
+          "stages": ["s2"]
+        },
+        {
+          "id": "30tsc_uni_pulley", "brand": "Unitronic", "label": "Supercharger Pulley Kit (58.3mm)", "short": "Unitronic Pulley",
+          "price": 199.99, "salePrice": null,
+          "buyUrl": "https://www.getunitronic.com/parts/turbos-pulley-kits/audi-s4b8.5-3.0tfsi-2013-2015-30l-tfsi-supercharger-pulley-kit", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "Kit page: 'up to 451 HP / 388 lb-ft' with Stage 2+ software; the gain sits in ecu_s2.", "gainSource": "https://www.getunitronic.com/parts/turbos-pulley-kits/audi-s4b8.5-3.0tfsi-2013-2015-30l-tfsi-supercharger-pulley-kit",
+          "fit": { "models": ["audi_b8_s4"], "years": "Page selection: B8.5 S4 2013–2015" },
+          "notes": "UH016-BTA. Out of stock on 2026-11-30. Includes OEM belt.",
+          "stages": ["s2"]
+        },
+        {
+          "id": "30tsc_ie_pulley", "brand": "Integrated Engineering", "label": "Supercharger Pulley Upgrade (4-bolt)", "short": "IE SC Pulley",
+          "price": 205.99, "salePrice": null, "priceNote": "UroTuning, search text. Press-fit version (IEBAVJ1C) is a separate part.",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/integrated-engineering-audi-3-0t-supercharger-pulley-upgrade-4-bolt-style-iebavj5", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5"], "years": "Late 2016+ B8/B8.5 S4/S5 per the listing; press-fit and 4-bolt are not interchangeable." },
+          "notes": "IE warns dual-pulley ratios on CREC engines may cause supercharger clutch failure.",
+          "stages": ["s2"]
+        },
+        {
+          "id": "30tsc_apr_pulley", "brand": "APR", "label": "Supercharger Drive Pulley", "short": "APR SC Pulley",
+          "price": null, "salePrice": null, "priceNote": "No price captured for the drive pulley alone (MS100135). APR's dual-pulley kit lists $649.95 press-on / $623.95 bolt-on (search text).",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/pulleys-and-belts-ms100135", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc", "audi_8r_q5_30t_sc"] },
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "crank_pulley", "reused": false, "cat": "Supercharger", "name": "Crank Pulley Upgrade",
+      "newSlotWhy": "A larger crank pulley is the other half of the dual-pulley path and is bought separately from the supercharger pulley. Two slots let a build be single (either) or dual (both).",
+      "desc": "Larger crank pulley overdrives the supercharger. With the smaller supercharger pulley it makes the 'dual pulley' setup.",
+      "requires": [], "recommends": ["pulley", "ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_034_crank190", "brand": "034Motorsport", "label": "190mm Crank Pulley Upgrade", "short": "034 190mm Crank",
+          "price": 502.00, "salePrice": 426.70, "priceNote": "+$171 (sale) / $190 list for the optional billet front main seal.",
+          "buyUrl": "https://www.034motorsport.com/034motorsport-3-0-tfsi-supercharger-190mm-crank-pulley-upgrade-b8-b8-5-audi-s4-s5-q5-sq5-c7-audi-a6-a7.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "No figure on the page.", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c75_a6_30t_sc", "audi_c7_a7_30t_sc", "audi_c75_a7_30t_sc", "audi_8r_q5_30t_sc"], "years": "A6/A7 2012–2018, A8 2011–2018, Q5 2009–2017, Q7 2011–2019, S4 2010–2017, S5 2008–2017, SQ5 2012–2017" },
+          "notes": "SKU 034-145-Z042. 034 also sells 179mm and 207mm sizes. Software required (Stage 2 alone, Stage 2+ with their SC pulley).",
+          "stages": ["s2", "dual"]
+        },
+        {
+          "id": "30tsc_uni_dual", "brand": "Unitronic", "label": "Dual Pulley Kit", "short": "Unitronic Dual",
+          "price": 549.99, "salePrice": null,
+          "buyUrl": "https://getunitronic.com/parts/turbos-pulley-kits/30l-tfsi-dual-pulley-kit", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b8_s4": { "hp": 160, "torque": 116 } },
+          "gainBasis": "Up to 493 hp / 441 lb-ft with Unitronic Stage 3 software (sold separately), vs Unitronic's stated stock 333/325. My subtraction. The software is not in this catalog as a separate slot; see notes.",
+          "gainSource": "https://getunitronic.com/parts/turbos-pulley-kits/30l-tfsi-dual-pulley-kit",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc"], "years": "'B8/B8.5 S4/S5, C7 A6/A7 and SQ5 models only'" },
+          "notes": "UH018-BTA. Out of stock. Requires Unitronic Stage 3 software. Because the gain needs a software file this catalog doesn't carry as its own variant, Jun may prefer gains {} here and put 493/441 in tuneGains only.",
+          "stages": ["dual"]
+        },
+        {
+          "id": "30tsc_ie_crank188", "brand": "Integrated Engineering", "label": "188mm Crank Pulley Upgrade", "short": "IE 188mm Crank",
+          "price": 399.99, "salePrice": null, "priceNote": "Eurosport (search text); BMP shows the same price, sold out.",
+          "buyUrl": "", "candidateUrl": "https://eurosporttuning.com/ie-audi-3-0t-crank-pulley-upgrade-kit-188mm-fits-b8-s4-s5-c7-a7-a6-sq5-q5-q7/", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "IE claims its full dual-pulley kit 'up to 534 bhp / 520 btq' depending on tune (search text); not a crank-pulley-only figure.", "gainSource": "https://www.ecstuning.com/b-integrated-engineering-parts/integrated-engineering-30t-dual-pulley-power-kit/ieppcgj2~kt/",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc", "audi_8r_q5_30t_sc"] },
+          "stages": ["s2", "dual"]
+        },
+        {
+          "id": "30tsc_apr_crank", "brand": "APR", "label": "Supercharger Crank Pulley", "short": "APR Crank Pulley",
+          "price": 332.95, "salePrice": null, "priceNote": "APR list per search text; BMP regular $337.95 / sale $299.95.",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/products/engine_hardware/supercharger_pulleys/apr_supercharger_pulley_upgrades_-_30t/parts/MS100133", "linkStatus": "search-only (403)",
+          "gains": {}, "gainBasis": "APR: spins the charger 15.4% faster; gain is in the Stage 2 file.", "gainSource": "https://www.goapr.com/products/engine_hardware/supercharger_pulleys/apr_supercharger_pulley_upgrades_-_30t/parts/MS100133",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc"] },
+          "stages": ["s2", "dual"]
+        }
+      ]
+    },
+    {
+      "id": "throttle_body", "reused": false, "cat": "Intake", "name": "Throttle Body Upgrade",
+      "newSlotWhy": "No 4.0T equivalent. On this engine the throttle body feeds the supercharger and is the airflow limit at dual pulley; vendors make it a Stage 2+/dual-pulley requirement or recommendation.",
+      "desc": "Larger throttle body and adapter for the supercharger inlet. Mostly a dual-pulley part.",
+      "requires": [], "recommends": ["crank_pulley", "pulley"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_034_tb84", "brand": "034Motorsport", "label": "SüperDüper 84mm Throttle Body System", "short": "034 84mm TB",
+          "price": null, "salePrice": 678.60, "priceNote": "Option price shown on 2026-11-30; the page lists only the option price, not a regular price for each option (product range regular $216–$1,166). The S34 intake + TB bundle option is $991.10.",
+          "buyUrl": "https://www.034motorsport.com/034motorsport-superduper-throttle-body-upgrades-b8-b8-5-audi-s4-s5-3-0tfsi.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "'20% increase in flow' over OE throttle body; airflow 293 CFM stock vs 452 CFM for the full S34 bundle. No hp figure in text.", "gainSource": "https://www.034motorsport.com/034motorsport-superduper-throttle-body-upgrades-b8-b8-5-audi-s4-s5-3-0tfsi.html",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab"], "years": "S4 2010–2017, S5 2008–2017" },
+          "notes": "034 Dynamic+ Stage 2+ 'SüperDüper' file required; no Stage 1/2 file. Engine cover must be trimmed.",
+          "stages": ["dual"]
+        },
+        {
+          "id": "30tsc_apr_ultracharger", "brand": "APR", "label": "Ultracharger Throttle Body Upgrade", "short": "APR Ultracharger",
+          "price": 819.95, "salePrice": null, "priceNote": "JEGS (search text) for S4/S5. APR's own site shows $949.95 for the Q5/SQ5 and C7 versions.",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/products/engine_hardware/throttle_bodies/apr_ultracharger_throttle_body_system_-_30t/", "linkStatus": "search-only (403)",
+          "gains": {}, "gainBasis": "APR: needed to take full advantage of the dual-pulley setup. No hp figure captured.", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_8r_q5_30t_sc", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc"], "years": "S4/S5 2010–2017 (MS100128); Q5/SQ5 (MS100129); C7 (MS100130)" },
+          "notes": "Ultracharger software is free for APR Stage 2 owners. Some listings say 'CARB compliance pending'.",
+          "stages": ["dual"]
+        }
+      ]
+    },
+    {
+      "id": "cai", "reused": true, "cat": "Intake", "name": "Cold Air / High-Flow Intake",
+      "desc": "Replaces the airbox and inlet to the supercharger. Small gain alone; 034 lists an intake as part of its Stage 2 hardware.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_034_s34", "brand": "034Motorsport", "label": "S34 Carbon Fiber Intake", "short": "034 S34",
+          "price": null, "salePrice": null, "priceNote": "Two 034 pages showed $360 and $455 in search text; not confirmed.",
+          "buyUrl": "", "candidateUrl": "https://store.034motorsport.com/x34-carbon-fiber-intake-audi-b8-8-5-s4-s5-3-0-tfsi.html", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "034 dyno (Stage 2+ E40, 57.75/190mm pulleys): 436 whp / 416 wtq vs 416 / 396 on the stock intake; '26 hp / 24 lb-ft' peak crank gain. Only valid on that build, so not a general per-model gain.", "gainSource": "https://store.034motorsport.com/x34-carbon-fiber-intake-audi-b8-8-5-s4-s5-3-0-tfsi.html",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab"] },
+          "notes": "CARB EO D-850-2 (per 034). Naming: search text uses both 'S34' and 'X34' for B8 intakes; confirm the label in a browser.",
+          "stages": ["stock", "s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_apr_carbonio", "brand": "APR", "label": "Carbonio Stage 1 Carbon Intake", "short": "APR Carbonio",
+          "price": 787.95, "salePrice": 699.95, "priceNote": "BMP Tuning (search text). NGP $699.95, ECS $815.99.",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/apr-carbon-fiber-intake-3-0t-b8-8r", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_8r_q5_30t_sc"] },
+          "notes": "Part CI100023.",
+          "stages": ["stock", "s1", "s2"]
+        }
+      ],
+      "gapNote": "Only 2 variants. Eventuri's B8 S4/S5 intake shows 'No Longer Available' at ModBargains; IE sells a lid only. A third option needs a human check."
+    },
+    {
+      "id": "intercooler", "reused": true, "cat": "Intercooler", "name": "Heat Exchanger Upgrade",
+      "reuseNote": "Same meaning as the 4.0T slot (charge-air cooling). On this engine the intercoolers sit inside the supercharger; the upgrade is the front heat exchanger (radiator) of that water loop. Label it 'Heat Exchanger Upgrade' on this platform.",
+      "desc": "Bigger front heat exchanger for the supercharger's water-to-air intercoolers. Cuts heat soak on repeated pulls.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_034_hx", "brand": "034Motorsport", "label": "Supercharger Heat Exchanger Upgrade", "short": "034 Heat Exch.",
+          "price": 1288.00, "salePrice": 1159.20, "priceNote": "UroTuning (search text). Another page showed ~$1,048.",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/034-heat-exchanger-upgrade-034-102-1000", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab"], "years": "2010–2017 S4 (retailer); facelift/pre-facelift fit differs" },
+          "notes": "034-102-1000. 034 recommends it for Stage 1 and 2.",
+          "stages": ["s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_apr_cps", "brand": "APR", "label": "Coolant Performance System", "short": "APR CPS",
+          "price": 1743.99, "salePrice": 1549.99, "priceNote": "ECS (search text).",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/Audi-B8_S4-Quattro-3.0T/Engine/Cooling/Supercharger/2", "linkStatus": "search-only (ECS 403)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5"] },
+          "notes": "MS100127. The candidate URL is an ECS category page, not the product.",
+          "stages": ["s1", "s2", "dual"]
+        }
+      ],
+      "gapNote": "Only 2 variants. Mishimoto didn't show a B8 3.0T heat exchanger in search. ECS's own kits (025496ecs01kt*) exist but ECS blocks fetches."
+    },
+    {
+      "id": "downpipe", "reused": true, "cat": "Exhaust", "name": "Downpipes / Test Pipes",
+      "desc": "Replaces the catalyst sections after the manifolds. Sound and a small gain; less important here than on a turbo engine.",
+      "requires": [], "recommends": ["catback"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_cts_dp", "brand": "CTS Turbo", "label": "3.0T Supercharged V6 Downpipe Set", "short": "CTS Downpipes",
+          "price": 599.99, "salePrice": 509.99, "priceNote": "UroTuning (search text). CTS-EXH-DP-0017.",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/cts-turbo-downpipe-set-audi-3-0t-supercharged-v6-cts-exh-dp-0017", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5"], "years": "2010–2016 S4, 2013–2017 S5 per one retailer; another lists only A6/A7/Q5. Check." },
+          "notes": "CTS also sells a test-pipe set (catless) at the same price. Test pipes: off-road only (legal flag).",
+          "stages": ["s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_ie_dp", "brand": "Integrated Engineering", "label": "3.0T Performance Downpipes", "short": "IE Downpipes",
+          "price": 769.99, "salePrice": 692.99, "priceNote": "Black Forest Industries (search text). IEEXCG2.",
+          "buyUrl": "", "candidateUrl": "https://blackforestindustries.com/products/ie-b8-s4-performance-downpipes", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_8r_sq5", "audi_c7_a6_30t_sc"], "years": "S4 2009–2015 per IE (search text)" },
+          "stages": ["s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_cap_dp", "brand": "CAP (Can Auto Performance)", "label": "3.0T Supercharged V6 Downpipes", "short": "CAP Downpipes",
+          "price": 599.99, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://canautoperformance.com/products/cap-audi-3-0t-supercharged-v6-downpipes-b8-b8-5-s4-s5-a6-a7-q5-sq5", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5"], "years": "CAP: fitment tested only on B8/B8.5 S4 and B8.5 S5" },
+          "notes": "CAP's catted test pipes are labelled off-road/racing only, not CARB compliant.",
+          "stages": ["s1", "s2", "dual"]
+        }
+      ]
+    },
+    {
+      "id": "catback", "reused": true, "cat": "Exhaust", "name": "Cat-Back Exhaust",
+      "desc": "Sound and a small flow gain after the cats.",
+      "requires": [], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_awe_track", "brand": "AWE", "label": "Track Edition Exhaust", "short": "AWE Track",
+          "price": 1452.94, "salePrice": 1235.00, "priceNote": "awe-tuning.com via search text, 90mm chrome silver (3020-42020). Diamond black $1,517.65 / $1,290.",
+          "buyUrl": "", "candidateUrl": "https://awe-tuning.com/a-w-e-tuning-b8-s4-exhaust-system", "linkStatus": "search-only (429 on fetch)",
+          "gains": { "audi_b8_s4": { "hp": 8, "torque": 9 } }, "gainBasis": "AWE: '8 hp and 9 lb-ft to the crank' for both editions (search text).", "gainSource": "https://awe-tuning.com/a-w-e-tuning-b8-s4-exhaust-system",
+          "fit": { "models": ["audi_b8_s4"], "years": "B8/B8.5 S4 3.0T" },
+          "stages": ["stock", "s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_awe_touring", "brand": "AWE", "label": "Touring Edition Exhaust", "short": "AWE Touring",
+          "price": 1745.00, "salePrice": null, "priceNote": "ORT Motorsport (search text), 90mm chrome silver (3010-42018). AWE's own Touring price not captured.",
+          "buyUrl": "", "candidateUrl": "https://ortmotorsport.com/products/awe-tuning-audi-b8-b8-5-s4-3-0t-touring-edition-exhaust-chrome-silver-tips-90mm", "linkStatus": "search-only",
+          "gains": { "audi_b8_s4": { "hp": 8, "torque": 9 } }, "gainBasis": "Same AWE claim as Track Edition.", "gainSource": "https://awe-tuning.com/a-w-e-tuning-b8-s4-exhaust-system",
+          "fit": { "models": ["audi_b8_s4"] },
+          "notes": "Touring = AWE's drone-cancelling '180 Technology'.",
+          "stages": ["stock", "s1", "s2", "dual"]
+        }
+      ],
+      "gapNote": "Only AWE sourced. Milltek and 034 Res-X for B8 S4 not searched this session."
+    },
+    {
+      "id": "hpfp", "reused": true, "cat": "Fueling", "name": "High-Pressure Fuel Pump Upgrade",
+      "desc": "One HPFP on this engine. Needed for ethanol blends (034 requires it for E40 files).",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_034_hpfp", "brand": "034Motorsport", "label": "HPFP Piston Upgrade Kit", "short": "034 HPFP",
+          "price": 390.00, "salePrice": 331.50,
+          "buyUrl": "https://www.034motorsport.com/034motorsport-high-pressure-fuel-pump-piston-upgrade-kit-2-0tsi-2-5tfsi-3-0tfsi-supercharged.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "'Up to 50% flow increase' over the factory pump. Enables E40 files; no hp by itself.", "gainSource": "https://www.034motorsport.com/034motorsport-high-pressure-fuel-pump-piston-upgrade-kit-2-0tsi-2-5tfsi-3-0tfsi-supercharged.html",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc"], "notModels": ["audi_c75_a6_30t_sc", "audi_c75_a7_30t_sc"], "years": "S4 2010–2017, S5 2008–2017, SQ5 2012–2017, A6/A7 2012–2015 non-CREC" },
+          "notes": "SKU 034-106-6052. 'Does Not Fit CREC Engines.'",
+          "stages": ["s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_autotech_hpfp", "brand": "Autotech", "label": "High Volume Fuel Pump Upgrade Kit (Gen2)", "short": "Autotech HPFP",
+          "price": 339.95, "salePrice": 295.96,
+          "buyUrl": "https://ctsturbo.com/product/autotech-high-volume-fuel-pump-upgrade-kit-for-gen2-2-0tfsi-2-5t-3-0t-4-0t-5-0l/", "candidateUrl": "", "linkStatus": "fetched-200 (CTS Turbo, retailer)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab", "audi_8r_sq5", "audi_8r_q5_30t_sc", "audi_c7_a6_30t_sc", "audi_c7_a7_30t_sc"], "years": "B8 S4/S5/SQ5, Q5 3.0T, C7 A6/A7 3.0T s/c (non-CREC)" },
+          "notes": "SKU 10.127.101K. Same URL as the 4.0T's autotech_hpfp.",
+          "stages": ["s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_autotech_hpfp_crec", "brand": "Autotech", "label": "High Volume Fuel Pump Upgrade Kit (Gen3 / CREC)", "short": "Autotech HPFP G3",
+          "price": 339.95, "salePrice": 295.96,
+          "buyUrl": "https://ctsturbo.com/product/autotech-high-volume-fuel-pump-gen-3-tsi-tfsi/", "candidateUrl": "", "linkStatus": "fetched-200 (CTS Turbo, retailer)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_c75_a6_30t_sc", "audi_c75_a7_30t_sc"], "years": "Page lists A6 3.0T 2016–2018, A7 3.0T 2016–2018, A8 3.0T 2015–2018, Q7 3.0T 2017–2019" },
+          "notes": "SKU 10.127.203K; needs assembly tool and tuning. The only HPFP found for the CREC cars.",
+          "stages": ["s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "dsg_tune", "reused": true, "cat": "Drivetrain", "name": "S tronic (DL501) TCU Tune",
+      "desc": "Shift speed, launch, torque limits for the 7-speed S tronic in the S4/S5. ZF8 cars (SQ5, A6/A7, Q5) use tcu_tune instead.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "30tsc_uni_dsg", "brand": "Unitronic", "label": "Stage 1 DSG (DL501)", "short": "Unitronic DSG",
+          "price": 500.00, "salePrice": 350.00,
+          "buyUrl": "https://www.getunitronic.com/tcu-tuning/audi-s4-b8-30tfsi-2010-2012-stage1dsg", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "No hp. Launch at 4,000 rpm, higher rev limit, more clutch pressure, removes the 200-launch limit (Unitronic).", "gainSource": "https://www.getunitronic.com/tcu-tuning/audi-s4-b8-30tfsi-2010-2012-stage1dsg",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab"], "years": "Pages for 2010–2012 and 2013–2015 S4 (same price, fetched both)" },
+          "stages": ["s1", "s2", "dual"]
+        },
+        {
+          "id": "30tsc_034_dsg", "brand": "034Motorsport", "label": "Dynamic+ DL501 TCU Software", "short": "034 DL501 TCU",
+          "price": 445.00, "salePrice": 378.25, "priceNote": "Add-on option on the 034 software bundle page; list price is my back-calculation from the 15% sale (378.25 / 0.85). Bought with an 034 ECU file.",
+          "buyUrl": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b8_s4", "audi_b85_s5", "audi_b8_s5_cab"] },
+          "notes": "Same page also offers an AL551 ZF8 TCU file at the same price (for tcu_tune on SQ5/A6/A7).",
+          "stages": ["s1", "s2", "dual"]
+        }
+      ],
+      "gapNote": "Only 2 variants. IE and APR DL501 tunes exist (search) but no price captured. No ZF8 tcu_tune slot written for SQ5/A6/A7: only 034's AL551 option was seen."
+    }
+  ],
+
+  "tuneGains": {
+    "note": "Vendor-stated crank figures. Estimates, not guarantees. Stock baselines differ by vendor (034: 332 hp; Unitronic: 333; APR measured: 359), so compare within a vendor only.",
+    "stages": [
+      { "stage": "s1", "vendor": "034Motorsport", "model": "B8/B8.5 S4", "fuel": "91", "stock": [332, 318], "tuned": [430, 374], "source": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html" },
+      { "stage": "s1", "vendor": "034Motorsport", "model": "B8/B8.5 S4", "fuel": "93", "stock": [332, 318], "tuned": [438, 374], "source": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html" },
+      { "stage": "s1", "vendor": "Unitronic", "model": "B8 S4 2010–2012", "fuel": "91", "stock": [333, 325], "tuned": [390, 350], "source": "https://www.getunitronic.com/ecu-tuning/Audi-S4-B8-30TFSI-2010-2012-stage1" },
+      { "stage": "s1", "vendor": "APR", "model": "B8 S4/S5 2010–2012", "fuel": "91 / 93", "stock": [359, 350], "stockNote": "APR measured, not the rating", "tuned": [[427, 370], [441, 375]], "source": "https://www.goapr.com/products/software/ecu_upgrade/gasoline/6/30t_ea837/parts/ECU-30T-EA837-SIM84", "linkStatus": "search-only" },
+      { "stage": "s2 (single pulley)", "vendor": "034Motorsport", "model": "B8/B8.5 S4", "fuel": "91 / 93", "stock": [332, 318], "tuned": [[450, 387], [455, 389]], "source": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html" },
+      { "stage": "s2 (single pulley)", "vendor": "Unitronic", "model": "B8 S4", "fuel": "93", "stock": [333, 325], "tuned": [450, 385], "source": "https://www.getunitronic.com/ecu-tuning/Audi-S4-B8-30TFSI-2010-2012-stage2plus" },
+      { "stage": "dual pulley", "vendor": "Unitronic", "model": "B8/B8.5 S4/S5, SQ5, C7 A6/A7", "fuel": "not stated", "stock": [333, 325], "tuned": [493, 441], "source": "https://getunitronic.com/parts/turbos-pulley-kits/30l-tfsi-dual-pulley-kit" },
+      { "stage": "dual pulley + E40", "vendor": "034Motorsport", "model": "B8/B8.5 S4", "fuel": "E40", "stock": [332, 318], "tuned": [540, 491], "requires": "SC pulley + crank pulley + S34 intake + HPFP", "source": "https://www.034motorsport.com/b8-b8-5-audi-s4-s5-3-0-tfsi-performance-software-stage-1-2.html" },
+      { "stage": "dual pulley", "vendor": "APR", "model": "B8 S4/S5", "fuel": "91 / 104", "stock": [359, 350], "tuned": [[445, null], [527, 469]], "source": "https://www.goapr.com/products/engine_hardware/supercharger_pulleys/apr_supercharger_pulley_upgrades_-_30t/parts/MS100133", "linkStatus": "search-only" }
+    ],
+    "ethanol": [],
+    "ethanolNote": "No clean same-hardware pump-vs-ethanol pair was found. 034's E40 figure (540 hp) comes with extra hardware vs its 93-octane Stage 2 (455 hp), so the +85 hp is NOT an ethanol-only gain.",
+    "rollingAnchor": null,
+    "rollingAnchorNote": "No stock or tuned 60-130 pair found for this engine."
+  },
+
+  "legalFlags": [
+    "Test pipes / catless downpipes (CTS test pipes, CAP catted test pipes) are sold 'off-road / not legal on public roads / not CARB compliant'. Same issue as the 4.0T catalog and legal/terms.md reviewer note 2.",
+    "Trademarks used as product names, nominative only: 'SüperDüper' (034), 'Ultracharger' and 'Carbonio' (APR), 'UniCONNECT' (Unitronic), 'Eaton TVS' (Eaton), 'S tronic', 'quattro', 'S4' etc. (Audi). Show them as the vendor's label, never as our class or as an endorsement. No Audi rings or 'S' badges in UI.",
+    "Board name: 'Audi 3.0T supercharged board' is nominative use of Audi's name, same as the 4.0T board (MP-1)."
+  ],
+
+  "gapsForJun": [
+    "Several slots have 2 variants, below the 3–5 target (cai, intercooler, catback, dsg_tune). I didn't pad them with unsourced parts.",
+    "No sourced stock 60-130 for any model: likelyTimes must return {none:true} (P1-11 S2 behaviour) for the whole board.",
+    "No ecu_custom slot: no custom tuner with a public product page was found for this engine this session.",
+    "Many APR/IE/AWE/ECS URLs are search-only because those sites return 403/429; a human browser pass is needed before any of those become buyUrl."
+  ]
+}
