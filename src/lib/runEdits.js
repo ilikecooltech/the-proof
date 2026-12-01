@@ -1,0 +1,333 @@
+// ── EDITING A RUN HONESTLY (verified-edits spec S1) ─────────────────────────
+// A run can now be edited in place. The rule this file exists to keep:
+// changing a MEASURED value on a verified run drops it to MISMATCH. It never
+// stays verified, and it is never silently downgraded: the form says so first.
+//
+// Statuses (spec §2): "verified" | "unverified" | "mismatch".
+//   verified   evidence is attached (datalog, Dragy splits or a slip/video:
+//              the same test runProof() has always used) and nothing measured
+//              was changed after it was read. Plausibility (held/unchecked) is
+//              judged separately on top, as before.
+//   unverified no evidence attached.
+//   mismatch   evidence was attached, but a measured value was changed after
+//              it was read. Counts as a claim everywhere: never a best, never
+//              placed, never on a share card.
+//
+// The database enforces the same rule with a trigger on `runs`
+// (outputs/team/eng/verified-edits-s1.sql). Until that SQL runs, the client
+// records the edit in the run's note (the same marker mechanism as splits),
+// so an edited run reads as a mismatch after a reload either way.
+
+/** Fields whose change drops a verified run (spec §3; run_type + date per Q4). */
+export const MEASURED_FIELDS = ["time", "mph", "trap", "et", "et8th", "splits", "type", "date"];
+/** Fields whose change keeps the status (spec §3). airTemp isn't stored. */
+export const CONTEXT_FIELDS = ["da", "surface", "fuel", "tires", "note", "videoUrl", "tuneType"];
+
+// History labels, and the column names run_edits.field uses (the trigger logs
+// DB column names; the client maps both to the same words).
+const FIELD_LABEL = {
+  time: "time", mph: "mph", trap: "trap", et: "1/4 ET", et8th: "1/8 ET",
+  splits: "splits", type: "run type", date: "date",
+  da: "DA", surface: "surface", fuel: "fuel", tires: "tires", note: "note",
+  videoUrl: "video link", tuneType: "tune", datalog: "datalog",
+};
+const DB_FIELD_TO_CLIENT = {
+  time_val: "time", time: "time", run_type: "type", video_url: "videoUrl",
+  tune_type: "tuneType",
+};
+export const fieldLabel = f => FIELD_LABEL[DB_FIELD_TO_CLIENT[f] || f] || String(f);
+
+// Free text never goes into the note marker (it is readable with the anon key
+// until Phase B): the history line says the field changed, not what it said.
+const TEXT_ONLY = new Set(["note", "videoUrl"]);
+
+const NUMERIC_FIELDS = new Set(["time", "et", "et8th", "mph", "trap"]);
+
+function toNum(v) {
+  if (v == null || v === "") return null;
+  const n = typeof v === "number" ? v : parseFloat(String(v).replace(/[^\d.-]/g, ""));
+  return Number.isFinite(n) ? n : null;
+}
+
+function normSplits(s) {
+  if (!s || typeof s !== "object") return "";
+  const keys = Object.keys(s).filter(k => toNum(s[k]) != null).sort();
+  return keys.map(k => `${k}=${toNum(s[k])}`).join(",");
+}
+
+/**
+ * The comparable form of a field's value. Numbers compare by value, so "5.03",
+ * 5.030 and "5.03s" are the same and a re-render can't invent an edit. There
+ * is NO rounding tolerance here: 5.08 → 5.075 is an edit. (Spec §4.1's
+ * tolerance comes with snapping to the read value, which is S2; without the
+ * snap, a tolerance would let a verified run keep a shaved time.)
+ * Empty, null and undefined are all "nothing".
+ */
+export function normaliseField(field, value) {
+  if (field === "splits") return normSplits(value);
+  if (NUMERIC_FIELDS.has(field)) { const n = toNum(value); return n == null ? "" : String(n); }
+  if (value == null) return "";
+  return String(value).trim();
+}
+
+/**
+ * What changed between two runs (or a run and the form). One entry per
+ * changed field: { field, from, to, measured }. `fields` limits the check
+ * (used for the OCR baseline, which only vouches for what it read).
+ */
+export function diffRun(before, after, fields = [...MEASURED_FIELDS, ...CONTEXT_FIELDS]) {
+  const out = [];
+  for (const f of fields) {
+    const a = normaliseField(f, before?.[f]);
+    const b = normaliseField(f, after?.[f]);
+    if (a !== b) out.push({ field: f, from: a, to: b, measured: MEASURED_FIELDS.includes(f) });
+  }
+  return out;
+}
+
+export const measuredChanges = diff => (diff || []).filter(d => d.measured);
+
+/** Evidence attached, by the same test runProof() has always used. */
+export function hasEvidence(run) {
+  if (!run) return false;
+  return !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0) || !!run.videoUrl;
+}
+
+/** The run's stored status. Held/unchecked are separate and not decided here. */
+export function runStatus(run) {
+  if (!run) return "unverified";
+  if (run.mismatch) return "mismatch";
+  return hasEvidence(run) ? "verified" : "unverified";
+}
+
+/**
+ * Status after a save. Rule 1: a measured change on a verified run → mismatch.
+ * Rule 2 (before S4): changing it back does NOT restore verified; mismatch
+ * stays mismatch. An unverified run stays unverified.
+ */
+export function statusAfterEdit(statusBefore, diff) {
+  if (statusBefore === "mismatch") return "mismatch";
+  if (statusBefore === "verified" && measuredChanges(diff).length > 0) return "mismatch";
+  return statusBefore;
+}
+
+// ── EVIDENCE BASELINE FOR A NEW RUN (BUG-005, BUG-006, BUG-026) ────────────
+// When a screenshot or datalog fills the form, those values are what the
+// evidence vouches for. Changing any of them before saving is the same act as
+// editing a saved run: the run saves as a mismatch, and the form says so.
+
+export const RUN_TYPES = ["60-130", "0-60", "1/8 Mile", "1/4 Mile", "Roll Race"];
+
+// Measured fields an import always speaks for: a field the reader returned as
+// null still counts (typing a time where the screenshot showed none is the
+// BUG-006 case). Date only counts if the screenshot showed one.
+const IMPORT_FIELDS = ["type", "time", "mph", "trap", "et", "et8th", "splits"];
+
+const cleanNum = v => (v == null || v === "" ? "" : String(v).replace(/[^\d.-]/g, ""));
+function cleanSplits(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const out = {};
+  for (const [k, v] of Object.entries(raw)) {
+    const n = parseFloat(String(v).replace(/[^\d.-]/g, ""));
+    if (!Number.isNaN(n)) out[k] = n;
+  }
+  return out;
+}
+
+/**
+ * Apply a Draggy read to the run form. Every measured field is REPLACED, not
+ * merged, so a run never mixes typed and read numbers: a read with no time
+ * clears a typed time (BUG-006). Returns { form, baseline }.
+ */
+export function applyOcrRead(prevForm, parsed) {
+  const p = parsed || {};
+  const type = RUN_TYPES.includes(p.type) ? p.type : prevForm.type;
+  const form = {
+    ...prevForm,
+    type,
+    time: cleanNum(p.time),
+    mph: cleanNum(p.mph),
+    et8th: cleanNum(p.et8th),
+    et: cleanNum(p.et),
+    trap: cleanNum(p.trap),
+    splits: cleanSplits(p.splits),
+    ...(p.da      ? { da: String(p.da) } : {}),
+    ...(p.date    ? { date: String(p.date) } : {}),
+    ...(p.fuel    ? { fuel: String(p.fuel) } : {}),
+    ...(p.surface ? { surface: String(p.surface) } : {}),
+    ...(p.note    ? { note: String(p.note) } : {}),
+  };
+  const fields = p.date ? [...IMPORT_FIELDS, "date"] : [...IMPORT_FIELDS];
+  return { form, baseline: { source: "dragy", fields, values: pick(form, fields) } };
+}
+
+/** The baseline a parsed datalog vouches for (its 60-130 and splits). */
+export function datalogBaseline(form) {
+  const fields = ["type", "time", "splits"];
+  return { source: "datalog", fields, values: pick(form, fields) };
+}
+
+function pick(obj, fields) {
+  const out = {};
+  for (const f of fields) out[f] = f === "splits" ? { ...(obj[f] || {}) } : obj[f];
+  return out;
+}
+
+/** Measured changes made to the form since the evidence filled it. */
+export function changesSinceBaseline(baseline, form) {
+  if (!baseline) return [];
+  return measuredChanges(diffRun(baseline.values, form, baseline.fields));
+}
+
+// ── THE NOTE MARKER (fallback until the SQL runs) ──────────────────────────
+// One line in runs.note, like __splits__. It can only ever say "this run is a
+// mismatch" (a downgrade); a forged or stripped marker can't make a run
+// verified, because verified comes from the evidence, not from the marker.
+// Once the trigger is live, runs.edited_after_ocr is the sticky copy.
+
+export const EDIT_MARKER = "__edit__:";
+const HISTORY_CAP = 20;
+
+export function parseEditMarker(line) {
+  if (!line || !line.startsWith(EDIT_MARKER)) return null;
+  try {
+    const o = JSON.parse(line.slice(EDIT_MARKER.length));
+    if (!o || typeof o !== "object") return null;
+    return {
+      mismatch: o.mm === true,
+      at: typeof o.at === "string" ? o.at : null,
+      log: Array.isArray(o.log) ? o.log.filter(e => e && typeof e === "object" && typeof e.f === "string") : [],
+    };
+  } catch { return null; }
+}
+
+export function serializeEditMarker(edit) {
+  if (!edit || (!edit.mismatch && !edit.at && !(edit.log || []).length)) return "";
+  return EDIT_MARKER + JSON.stringify({
+    mm: !!edit.mismatch,
+    at: edit.at || null,
+    log: (edit.log || []).slice(-HISTORY_CAP),
+  });
+}
+
+/** Just the edit marker from a packed note (community rows, no splits parse). */
+export function readEditMarker(note) {
+  for (const line of String(note || "").split("\n")) {
+    const m = parseEditMarker(line);
+    if (m) return m;
+  }
+  return null;
+}
+
+/**
+ * The run after a save: its new values, its new status, and one history entry
+ * per changed field. `at` is an ISO timestamp. Returns { run, diff,
+ * statusBefore, statusAfter }. A save with no changes returns diff = [].
+ */
+export function applyEdit(before, formRun, at) {
+  const diff = diffRun(before, formRun);
+  const statusBefore = runStatus(before);
+  const statusAfter = statusAfterEdit(statusBefore, diff);
+  if (!diff.length) return { run: before, diff, statusBefore, statusAfter };
+  const entries = diff.map(d => ({
+    at, f: d.field,
+    o: TEXT_ONLY.has(d.field) ? null : d.from,
+    n: TEXT_ONLY.has(d.field) ? null : d.to,
+    sb: statusBefore, sa: statusAfter,
+  }));
+  const measured = measuredChanges(diff).length > 0;
+  const run = {
+    ...formRun,
+    id: before.id,
+    mismatch: statusAfter === "mismatch",
+    // "Edited {date}" is about the numbers: a note or fuel fix doesn't set it.
+    editedAt: measured ? at : (before.editedAt || null),
+    edits: [...(before.edits || []), ...entries].slice(-HISTORY_CAP),
+  };
+  return { run, diff, statusBefore, statusAfter };
+}
+
+/** The marker to store for a run (null when it has never been edited). */
+export const editMarkerFor = run =>
+  run && (run.mismatch || run.editedAt || (run.edits || []).length)
+    ? { mismatch: !!run.mismatch, at: run.editedAt || null, log: run.edits || [] }
+    : null;
+
+/**
+ * Edit fields from a DB row: the trigger's columns when they exist, else the
+ * note marker. Either source can only make the run a mismatch.
+ */
+export function editStateFromRow(row, marker) {
+  const mismatch = row?.edited_after_ocr === true || !!marker?.mismatch;
+  const editedAt = row?.edited_at || marker?.at || null;
+  return { mismatch, editedAt, edits: marker?.log || [] };
+}
+
+// ── DISPLAY ────────────────────────────────────────────────────────────────
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "1 Dec" this year, "1 Dec 2025" otherwise (E5). Local time. */
+export function shortDate(iso, now = new Date()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  const base = `${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return d.getFullYear() === now.getFullYear() ? base : `${base} ${d.getFullYear()}`;
+}
+
+const show = (f, v) => {
+  if (v == null || v === "") return "—";
+  if (f === "splits") return "set";
+  return String(v);
+};
+
+/**
+ * E5 history lines, oldest first:
+ *   "1 Dec · time 5.08 → 5.03 · verified → mismatch"
+ * Free-text fields read "note edited". The status part only appears when the
+ * status changed.
+ */
+export function historyLines(entries, now = new Date()) {
+  return (entries || [])
+    .slice()
+    .sort((a, b) => String(a.at).localeCompare(String(b.at)))
+    .map(e => {
+      const f = DB_FIELD_TO_CLIENT[e.f] || e.f;
+      const what = TEXT_ONLY.has(f) || f === "splits" || f === "datalog"
+        ? `${fieldLabel(f)} edited`
+        : `${fieldLabel(f)} ${show(f, e.o)} → ${show(f, e.n)}`;
+      const status = e.sb && e.sa && e.sb !== e.sa ? ` · ${e.sb} → ${e.sa}` : "";
+      return `${shortDate(e.at, now)} · ${what}${status}`;
+    });
+}
+
+/** run_edits rows (trigger-written) → the same entry shape as the marker log. */
+export const entriesFromRows = rows => (rows || []).map(r => ({
+  at: r.edited_at, f: r.field,
+  o: r.old_value == null ? null : (typeof r.old_value === "string" ? r.old_value : JSON.stringify(r.old_value)),
+  n: r.new_value == null ? null : (typeof r.new_value === "string" ? r.new_value : JSON.stringify(r.new_value)),
+  sb: r.status_before, sa: r.status_after,
+}));
+
+// ── PUBLIC PAGES (decision VE-4, pending Darrell) ─────────────────────────
+// B (Priya's recommendation, used now): visitors see "Edited {date}" plus the
+// run's current status; the full history is owner-only.
+// A: visitors see the full history too. To switch, set this to "full_history"
+// (PublicPageSheet renders historyLines under the run).
+export const PUBLIC_EDIT_VISIBILITY = "date_and_status";   // "date_and_status" | "full_history" | "none"
+
+/** "Edited 1 Dec" for a run whose numbers were changed, else "". */
+export function editedLabel(run, now = new Date()) {
+  return run?.editedAt ? `Edited ${shortDate(run.editedAt, now)}` : "";
+}
+
+/** The E2 pre-save warning (copy: spec §6 E2, adapted for S1; Theo owns it). */
+export const E2_LABEL = "▲ WILL LOSE VERIFIED";
+export function e2Text(changes) {
+  const names = [...new Set(measuredChanges(changes).map(c => fieldLabel(c.field)))];
+  const list = names.length <= 1 ? (names[0] || "a measured value")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+  return `You changed the ${list}. It saves as a mismatch and won't count as verified.`;
+}
+
+export const MISMATCH_LABEL = "▲ MISMATCH";
+export const MISMATCH_WORDS = "Mismatch: a measured value was changed after it was verified, so it counts as a claim";
