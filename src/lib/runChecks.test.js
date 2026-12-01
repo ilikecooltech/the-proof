@@ -140,7 +140,21 @@ test("BUG-036: the pre-save line for an unchecked run says claim, not WILL RANK"
   const app = readFileSync(join(here, "../App.jsx"), "utf8");
   const fn = app.slice(app.indexOf("function getRunConsequence"), app.indexOf("TIMES · ONE COMPETITIVE SURFACE"));
   assert.ok(/presaveVerdictConsequence\(verdict/.test(fn));
-  assert.ok(fn.indexOf("presaveVerdictConsequence") < fn.indexOf('"WILL RANK"'));
+  assert.ok(fn.indexOf("presaveVerdictConsequence") < fn.indexOf('"WOULD PLACE"'));
+});
+
+test("BUG-065 (D3 → A): no own run is told it ranks; it would place, pinned and unranked", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8").replace(/\r\n/g, "\n");
+  assert.ok(!app.includes('"WILL RANK"'), "the pre-save line must not promise a rank");
+  const fn = app.slice(app.indexOf("function getRunConsequence"), app.indexOf("TIMES · ONE COMPETITIVE SURFACE"));
+  assert.ok(/would place #\$\{place\}/.test(fn));
+  // The pinned YOU row has no rank number in the rank column.
+  const you = app.slice(app.indexOf('className="lb-row lb-row-you"'), app.indexOf('className="lb-row lb-row-you"') + 600);
+  assert.ok(you.includes('lb-rank lb-rank-notime') && !/padStart\(2/.test(you), you);
+  assert.ok(you.includes("WOULD PLACE #{place}"));
+  // Profile says "Would place", not "Rank", when it shows a number.
+  assert.ok(app.includes('{myRank ? "Would place" : "Rank"}'));
 });
 
 test("every own-run proof label in App.jsx goes through the unchecked check", () => {

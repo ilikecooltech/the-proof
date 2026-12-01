@@ -127,3 +127,24 @@ test("BUG-027: rankedView shows the top 3, counts only ranked rows behind N MORE
   assert.equal(rankedView(b.ranked.slice(0, 2), { top: 3 }).more, 0);
   assert.equal(rankedView([], {}).shown.length, 0);
 });
+
+test("BUG-059: the Planner's board example is the fastest RANKED row, never a row with no time", async () => {
+  const { boardDonor, rankBoard } = await import("./integrity.js");
+  const rows = [
+    { driver: "No Time", t60130: null, et: "10.1" },      // quarter-mile only
+    { driver: "Held", t60130: 3.1 },                      // held by the judge
+    { driver: "Unchecked", t60130: 3.5 },                 // no trap to check
+    { driver: "Fast", t60130: 4.2 },
+    { driver: "Slow", t60130: 5.0 },
+  ];
+  const judge = r => r.t60130 == null ? { noTime: true }
+    : r.driver === "Held" ? { checked: true, held: true }
+    : r.driver === "Unchecked" ? { checked: false, held: false }
+    : { checked: true, held: false };
+  const d = boardDonor(rankBoard(rows, judge));
+  assert.equal(d.row.driver, "Fast");
+  assert.equal(d.rank, 1);
+  assert.equal(d.checked, true);
+  assert.equal(boardDonor(rankBoard([rows[0], rows[1], rows[2]], judge)), null);
+  assert.equal(boardDonor(null), null);
+});
