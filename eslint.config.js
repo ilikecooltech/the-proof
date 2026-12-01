@@ -19,8 +19,8 @@ export default defineConfig([
     },
   },
   {
-    // The calibration script and the node --test suite run under Node.
-    files: ['scripts/**/*.{js,mjs}', 'src/**/*.test.js'],
+    // Vercel serverless functions, scripts and the node --test suite run on Node.
+    files: ['api/**/*.js', 'scripts/**/*.{js,mjs}', 'src/**/*.test.js'],
     languageOptions: { globals: globals.node },
   },
 ])
