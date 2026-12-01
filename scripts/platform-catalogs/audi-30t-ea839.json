@@ -1,0 +1,496 @@
+{
+  "_meta": {
+    "file": "audi-30t-ea839.json",
+    "owner": "Marcus (BizDev)",
+    "date": "2026-11-30",
+    "status": "Research data for Jun to transcribe into src/platforms/audi-30t-ea839/. Hidden registry entry. Nothing contacted, bought or signed up for.",
+    "keys": "Same as audi-30t-sc.json _meta.keys: linkStatus fetched-200 vs search-only (buyUrl empty, URL in candidateUrl); price = list USD, salePrice separate; gains = vendor crank delta vs the vendor's own stated stock, only for models the figure covers; no ratings."
+  },
+
+  "platform": {
+    "id": "audi-30t-ea839",
+    "slug": "30t-ea839",
+    "status": "hidden",
+    "make": "Audi",
+    "engine": "3.0T",
+    "engineCode": "EA839 3.0 TFSI single turbo, 'hot-V' (turbo between the banks). B9 S4/S5/SQ5 (US: no mild hybrid until later years); C8 A6/A7 '55 TFSI' adds a 48V mild-hybrid system.",
+    "label": "Audi 3.0T",
+    "boardName": "Audi 3.0T board",
+    "boardNameNote": "Collides with the supercharged EA837 3.0T. Suggest 'Audi 3.0T board' here and 'Audi 3.0T supercharged board' for the EA837, OR 'Audi 3.0T turbo board' here if Theo wants symmetry. Theo/Darrell call.",
+    "short": "AUDI 3.0T",
+    "makes": ["Audi"],
+    "makesNote": "Audi only for the cars listed. The same engine family is in the Porsche Macan S / Cayenne (different tuning ecosystem); leave out.",
+    "modelsLine": "S4 · S5 · SQ5 · A6 · A7 (2018+)",
+    "chassis": "B9, B9.5, FY, C8",
+    "metric": { "primary": "60-130mph", "secondary": ["quarter-mile"] },
+    "drivetrains": [
+      { "id": "awd", "label": "AWD", "note": "All longitudinal quattro. B9 S4/S5/SQ5 use the ZF 8HP (AL552) automatic; C8 A6/A7 55 use the 7-speed S tronic (DL382). One drivetrain id; transmission differs by model (affects which TCU slot applies)." }
+    ],
+    "loss": {
+      "awd": {
+        "pct": null, "fixedHp": null,
+        "provisional": { "pct": 0.10, "fixedHp": 30, "label": "ASSUMPTION: the 4.0T constants, until calibrated." },
+        "basis": "none usable",
+        "referencePairs": [
+          { "model": "audi_b9_s4", "crankRated": 354, "whp": 347, "wtq": 363, "dyno": "Mustang", "source": "https://armmotorsports.com/blogs/news/audi-b9-s4-stock-dyno-and-performance-testing", "linkStatus": "fetched-200", "usable": false, "why": "347 whp against a 354 hp rating is a 2% loss, which isn't physical for AWD. Either the B9 S4 is underrated or this dyno reads high. One pair, model year not stated. Don't fit a constant to it; it does warn that the 4.0T's 10% + 30 would put a stock S4 at ~289 whp, far below this sheet." }
+        ],
+        "note": "The rating looks conservative on this engine (034's own stock figure is 350 hp / 391 lb-ft, torque well above Audi's 369). Jun: flag in the calibration notes."
+      }
+    },
+    "turboClasses": {
+      "hybrid": ["839_tte710"],
+      "bigSingle": ["839_pure750", "839_tte810"],
+      "note": "All three are stock-location replacements for the single hot-V turbo. 'hybrid' vs 'bigSingle' here is by size, a proposal for Priya/K5. 034 keys its Stage 3 files to the exact turbo (TTE710 / TTE810 / Pure750)."
+    },
+    "legacyRows": false,
+    "communityStats": null,
+    "calibrationFallback": null
+  },
+
+  "models": [
+    {
+      "id": "audi_b9_s4", "label": "S4 (B9)", "years": "2018–2019", "chassis": "B9", "drivetrains": ["awd"], "trans": "8-speed Tiptronic (ZF 8HP / AL552)",
+      "hp": 354, "torque": 369,
+      "hpSource": "https://www.edmunds.com/audi/s4/2018/features-specs",
+      "t060": 4.25, "t60130": 14.5, "et": 12.8, "trap": 108.25,
+      "anchorBasis": "0-60/ET: MAG, C&D 2018 4.3/12.8@109 and Motor Trend 2018 4.2/12.8@107.5. 60-130: one owner-style Dragy run by ARM Motorsports on a stock B9 S4 (14.52 s, 0-60 4.61, ¼ 12.85 @ 107), year and DA not stated.",
+      "sources": ["https://www.0-60specs.com/audi/s4-0-60-times", "https://armmotorsports.com/blogs/news/audi-b9-s4-stock-dyno-and-performance-testing"],
+      "t60130Note": "Single Dragy run from a parts vendor (ARM sells downpipes for this car). Low confidence; a beta driver's stock run would replace it.",
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "low" }
+    },
+    {
+      "id": "audi_b95_s4", "label": "S4 (B9.5)", "years": "2020–2025", "chassis": "B9.5", "drivetrains": ["awd"], "trans": "8-speed Tiptronic",
+      "hp": 349, "torque": 369,
+      "hpSource": "https://www.truecar.com/audi/s4/2020",
+      "hpNote": "TrueCar and Jalopnik (search text) 349 / 369.",
+      "t060": 4.25, "t60130": null, "et": 12.8, "trap": 107.5,
+      "anchorBasis": "MAG. C&D 2020 4.2/12.8@108, Motor Trend 2020 4.2/12.8@107, MotorWeek 2021 4.3/12.8@108, Motor Trend 2024 4.8/13.3@106.1 (median).",
+      "sources": ["https://www.0-60specs.com/audi/s4-0-60-times"],
+      "t60130Note": "ARM's 14.52 s run doesn't state the year. If it's a B9.5 car, it applies here instead.",
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_b9_s5", "label": "S5 coupe / Sportback (B9)", "years": "2018+", "chassis": "B9, B9.5", "drivetrains": ["awd"], "trans": "8-speed Tiptronic",
+      "hp": 354, "torque": 369,
+      "hpNote": "354 for MY2018–2019 (same engine and rating as the S4); B9.5 (2020+) assumed 349 like the S4. Not sourced separately for the S5 (medium). If Jun wants exact whp per year, split like the S4.",
+      "t060": 4.3, "t60130": null, "et": 13.0, "trap": 107.0,
+      "anchorBasis": "MAG, 2018 only: C&D coupe 4.3/12.9@107, C&D Sportback 4.3/12.9@108, Motor Trend Sportback 4.3/13.0@105.9 and 4.5/13.1@106, MotorWeek Sportback 4.6/13.1@107 (median).",
+      "sources": ["https://www.0-60specs.com/audi/s5-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_b9_s5_cab", "label": "S5 cabriolet (B9)", "years": "2018+", "chassis": "B9, B9.5", "drivetrains": ["awd"], "trans": "8-speed Tiptronic",
+      "hp": 354, "torque": 369, "hpNote": "As S5 coupe (medium).",
+      "t060": 4.8, "t60130": null, "et": 13.5, "trap": 103.0,
+      "anchorBasis": "MAG, one test: C&D 2018 4.8/13.5@103.",
+      "sources": ["https://www.0-60specs.com/audi/s5-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "low", "et": "low", "t60130": "none" }
+    },
+    {
+      "id": "audi_fy_sq5", "label": "SQ5 (FY)", "years": "2018+", "chassis": "FY", "drivetrains": ["awd"], "trans": "8-speed Tiptronic",
+      "hp": 354, "torque": 369,
+      "hpSource": "https://www.edmunds.com/audi/sq5/2018/trims",
+      "hpNote": "2018: 354 hp (all sources); torque 369 per Edmunds/Carvana (TrueCar's 346 is the previous generation). Later years not checked.",
+      "t060": 5.0, "t60130": null, "et": 13.5, "trap": 102.0,
+      "anchorBasis": "MAG. Motor Trend 2018 5.0/13.5@101.8, C&D 2018 5.1/13.7@102, MotorWeek 2018 5.3/13.8@102, Motor Trend 2021 4.7/13.4@102.9, C&D 2025 4.3/12.9@106, Motor Trend 2025 5.0/13.5@101.8 (median).",
+      "sources": ["https://www.0-60specs.com/audi/sq5-0-60-times"],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" }
+    },
+    {
+      "id": "audi_c8_a6_55", "label": "A6 55 TFSI (C8)", "years": "2019+", "chassis": "C8", "drivetrains": ["awd"], "trans": "7-speed S tronic (DL382)",
+      "hp": 335, "torque": 369,
+      "hpSource": "https://www.edmunds.com/audi/a6/2019/trims",
+      "t060": 4.95, "t60130": null, "et": 13.55, "trap": 103.4,
+      "anchorBasis": "MAG. MotorWeek 2019 4.7/13.3@104, C&D 2019 4.8/13.4@104, Motor Trend 2020 5.1/13.7@102.8, C&D 2020 5.2/13.8@102 (median). 0-60specs lists these as '3.0L Turbo V6 + Elec' (the 48V mild hybrid). A 2018 MT row with the same label was excluded as a probable year error.",
+      "sources": ["https://www.0-60specs.com/audi/a6-0-60-times"],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_c8_a7_55", "label": "A7 55 TFSI (C8)", "years": "2019+", "chassis": "C8", "drivetrains": ["awd"], "trans": "7-speed S tronic (DL382)",
+      "hp": 335, "torque": 369, "hpNote": "Same powertrain as A6 55 (medium).",
+      "t060": 4.75, "t60130": null, "et": 13.35, "trap": 104.5,
+      "anchorBasis": "MAG, 2019: C&D 4.4/13.1@106 and 4.7/13.3@105, MotorWeek 4.8/13.4@104, Motor Trend 4.9/13.5@102.7 (median).",
+      "sources": ["https://www.0-60specs.com/audi/a7-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    }
+  ],
+  "modelsNote": "Left out: 4M.5 Q7/Q8 55 (034 software fits them; big SUVs, no stock data gathered). defaultModelId suggestion: audi_b9_s4.",
+
+  "slots": [
+    {
+      "id": "ecu_s1", "reused": true, "cat": "Engine", "name": "Stage 1 ECU Tune",
+      "desc": "Software only on the stock turbo. Big torque gain on this engine.",
+      "requires": [], "recommends": ["cai", "intercooler", "tcu_tune"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "839_034_s1", "brand": "034Motorsport", "label": "Dynamic+ Stage 1 (ECU + ZF8 TCU)", "short": "034 Stage 1",
+          "price": 900.00, "salePrice": 810.00,
+          "priceNote": "Configurable: base $25.00 + Stage 1 $875.00 list (page showed base $22.50 + $787.50, i.e. 10% off). My arithmetic. Stage 1 TCU file +$67.50. Flashing kit +$162 if not owned.",
+          "buyUrl": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b9_s4": { "hp": 47, "torque": 100 }, "audi_b95_s4": { "hp": 47, "torque": 100 }, "audi_b9_s5": { "hp": 47, "torque": 100 }, "audi_b9_s5_cab": { "hp": 47, "torque": 100 }, "audi_fy_sq5": { "hp": 47, "torque": 100 } },
+          "gainBasis": "91 AKI: 397 hp / 491 lb-ft vs 034's stock 350 / 391. 93: 431/567 (+81/+176). E85: 486/601 (+136/+210).",
+          "gainSource": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"], "notModels": ["audi_c8_a6_55", "audi_c8_a7_55"], "years": "S4 2017+, S5 2018+, SQ5 2018+ (also 4M.5 Q7/Q8)" },
+          "notes": "Stage 1 is listed as NOT compatible with an aftermarket downpipe. 2022+ locked TCUs need the 034SPI BLU harness (+$130.50).",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "839_uni_s1", "brand": "Unitronic", "label": "Stage 1", "short": "Unitronic S1",
+          "price": 850.00, "salePrice": 700.00, "priceNote": "Sale ends 2026-12-04.",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/audi-s4b9-3.0tfsi-2017-2019", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b9_s4": { "hp": 69, "torque": 97 } },
+          "gainBasis": "91 octane: 423 hp / 466 lb-ft vs Unitronic's stock 354 / 369.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/audi-s4b9-3.0tfsi-2017-2019",
+          "fit": { "models": ["audi_b9_s4"], "years": "Page is S4 B9 2017–2019; Unitronic has separate S5/SQ5/C8 pages." },
+          "notes": "C8 A6/A7: a Unitronic Stage 1 exists (search text: 423/466 on 91 vs 335/369 stock, $700 at X-PH; ~50 Nm lower on DL382+). Not opened, so not added as a C8 fit.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "839_apr_s1", "brand": "APR", "label": "Stage 1 ECU Upgrade", "short": "APR Stage 1",
+          "price": null, "salePrice": null, "priceNote": "APR pages say 'price shown at checkout' (search text). C8 A6/A7 version listed at $999.95 (search text).",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/ECU-30T-EA839-B9", "linkStatus": "search-only (403)",
+          "gains": {},
+          "gainBasis": "APR (search text): 'up to 411–491 hp and 551–629 lb-ft', '+103–171 hp' at the wheels; an older APR page says 431–480 hp / 467–549 lb-ft by octane. Ranges, so no per-model delta.",
+          "gainSource": "https://www.goapr.com/ECU-30T-EA839-B9",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "notes": "Separate APR product for C8 A6/A7: https://www.goapr.com/ECU-30T-EA839-C8 (search-only).",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "839_ie_s1", "brand": "Integrated Engineering", "label": "IE Stage 1 Performance Tune", "short": "IE Stage 1",
+          "price": 899.00, "salePrice": null, "priceNote": "Search text (ECS/IE listing).",
+          "buyUrl": "", "candidateUrl": "https://performancebyie.com/collections/all/products/ie-audi-3-0t-turbocharged-performance-ecu-tune-fits-2017-2020-b9-s4-s5", "linkStatus": "search-only (429)",
+          "gains": { "audi_b9_s4": { "hp": 79, "torque": 163 } },
+          "gainBasis": "91 octane: 433 hp / 532 lb-ft (search text) vs the 354 / 369 rating. My subtraction against Audi's rating, because IE's own stock figure wasn't captured.",
+          "gainSource": "https://performancebyie.com/collections/all/products/ie-audi-3-0t-turbocharged-performance-ecu-tune-fits-2017-2020-b9-s4-s5",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5"], "years": "2017–2020 B9 S4/S5 per the URL" },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "839_jb4", "brand": "Burger Motorsports", "label": "JB4 Piggyback Tuner", "short": "JB4",
+          "price": 599.00, "salePrice": null, "priceNote": "ECS (search text). ECS: not for sale or use in California.",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/Audi-B9_SQ5-Quattro-3.0T/Performance/Engine_-or-_Drivetrain/Software/Burger_Motorsports/", "linkStatus": "search-only (ECS category page)",
+          "gains": {}, "gainBasis": "No figure found.", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_fy_sq5"] },
+          "notes": "Plug-in module that sits beside the factory ECU (not a flash). Popular, but a different kind of product: Priya may prefer it as its own slot. Burger's own site not checked.",
+          "stages": ["stock", "s1"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "reused": true, "cat": "Engine", "name": "Stage 2 ECU Tune",
+      "desc": "For downpipe + intercooler + intake on the stock turbo.",
+      "requires": ["downpipe", "intercooler", "cai"], "recommends": ["tcu_tune", "hpfp"], "conflicts": ["ecu_s1"],
+      "requiresNote": "034 lists intake, intercooler and downpipe as required for Stage 2; Unitronic requires intercooler + downpipe.",
+      "variants": [
+        {
+          "id": "839_034_s2", "brand": "034Motorsport", "label": "Dynamic+ Stage 2 (ECU + ZF8 TCU)", "short": "034 Stage 2",
+          "price": 975.00, "salePrice": 877.50, "priceNote": "Base $25 + Stage 2 $950 list; sale $22.50 + $855. My arithmetic.",
+          "buyUrl": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b9_s4": { "hp": 104, "torque": 151 }, "audi_b95_s4": { "hp": 104, "torque": 151 }, "audi_b9_s5": { "hp": 104, "torque": 151 }, "audi_b9_s5_cab": { "hp": 104, "torque": 151 }, "audi_fy_sq5": { "hp": 104, "torque": 151 } },
+          "gainBasis": "91: 454 / 542 vs stock 350 / 391. 93: 476/576. E85: 510/616.",
+          "gainSource": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "notes": "034 labels Stage 2/2+ calibrations 'for sanctioned racing use only' (legal flag).",
+          "stages": ["s2"]
+        },
+        {
+          "id": "839_uni_s2", "brand": "Unitronic", "label": "Stage 2", "short": "Unitronic S2",
+          "price": 950.00, "salePrice": 800.00,
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/audi-s4b9-3.0tfsi-2017-2019-stage2", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "audi_b9_s4": { "hp": 113, "torque": 178 } },
+          "gainBasis": "93 octane: 467 hp / 547 lb-ft vs stock 354 / 369. A 91 file exists; E85 'coming soon'.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/audi-s4b9-3.0tfsi-2017-2019-stage2",
+          "fit": { "models": ["audi_b9_s4"], "years": "S4 B9 2017–2019 page" },
+          "notes": "Required: Unitronic intercooler + Unitronic downpipe.",
+          "stages": ["s2"]
+        },
+        {
+          "id": "839_ie_s2", "brand": "Integrated Engineering", "label": "IE Stage 2 Performance Tune", "short": "IE Stage 2",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-integrated-engineering-parts/stage-2-ie-performance-tune/iesovz12/", "linkStatus": "search-only (ECS 403)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5"] },
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_custom", "reused": true, "cat": "Engine", "name": "Stage 3 / Turbo Map",
+      "reuseNote": "Same meaning as the 4.0T (map for an upgraded turbo), but here it's an off-the-shelf vendor file keyed to a specific turbo, not a custom tuner.",
+      "desc": "Turbo-specific file. 034 sells one per supported turbo.",
+      "requires": ["turbo_upgrade"], "recommends": ["hpfp", "flex_fuel"], "conflicts": ["ecu_s1", "ecu_s2"],
+      "variants": [
+        {
+          "id": "839_034_s3", "brand": "034Motorsport", "label": "Dynamic+ Stage 3 (TTE710 / TTE810 / Pure750)", "short": "034 Stage 3",
+          "price": 1375.00, "salePrice": 1237.50, "priceNote": "Base $25 + Stage 3 $1,350 list (sale $22.50 + $1,215). Stage 3 TCU file +$675 extra (sale).",
+          "buyUrl": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "No Stage 3 power figures on the page. Keep 0 like the 4.0T ecu_custom variants; the power sits in turbo_upgrade.", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "notes": "All Stage 3 setups require: intake, intercooler, downpipe, upgraded HPFP, 034 turbo inlet pipe, 4-bar MAP sensors, Brisk 2MOER08IR plugs, Stage 3 TCU. TTE810/Pure750 also need OEM 2.9TT/4.0TT injectors (or 034 RS+ kit).",
+          "stages": ["s3_hybrid", "big_single"]
+        }
+      ],
+      "gapNote": "One variant. IE sells TTE710-based Stage 3 (search text: Eurosport $4,199.99 incl. turbo) but no separate file price was captured."
+    },
+    {
+      "id": "tcu_tune", "reused": true, "cat": "Drivetrain", "name": "ZF8 (AL552) TCU Tune",
+      "desc": "B9 S4/S5/SQ5 only. Raises torque limits and sharpens shifts; recommended from Stage 1 because of the torque gain.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_034_tcu2", "brand": "034Motorsport", "label": "Dynamic+ Stage 2 AL552 TCU", "short": "034 ZF8 TCU S2",
+          "price": null, "salePrice": 607.50, "priceNote": "Option price on the bundle page (sale). Stage 1 TCU file is only +$67.50 when bought with an 034 ECU file.",
+          "buyUrl": "", "candidateUrl": "https://www.034motorsport.com/dynamic-tcu-software-upgrade-for-al552-zf8-transmission-b9-b9-5-s4-s5-sq5.html", "linkStatus": "search-only (URL from search; price from the fetched bundle page)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        }
+      ],
+      "gapNote": "One variant. Unitronic, APR and IE ZF8 TCU files for the B9 weren't priced this session. No DL382 (C8 A6/A7) TCU product found."
+    },
+    {
+      "id": "cai", "reused": true, "cat": "Intake", "name": "Cold Air / High-Flow Intake",
+      "desc": "Required for Stage 2 by 034.",
+      "requires": [], "recommends": ["tip"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_034_x34", "brand": "034Motorsport", "label": "X34 Carbon Fiber Full Intake System", "short": "034 X34",
+          "price": 969.00, "salePrice": 872.10, "priceNote": "UroTuning (search text), 034-108-1029. BMP: $908 / $817.20 for the X34 intake.",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/034motorsport-carbon-fiber-intake-system-b9-audi-s4-s5-3-0t", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab"], "years": "2017–2022 S4/S5 (Vivid)" },
+          "notes": "Includes duct, carbon airbox, inlet pipe and hump hose; replaces the OE turbo inlet hose.",
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_uni_cai", "brand": "Unitronic", "label": "Carbon Fiber Intake System with Inlet", "short": "Unitronic CAI",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.getunitronic.com/ecu-tuning/audi-s4b9-3.0tfsi-2017-2019", "linkStatus": "named on a fetched Unitronic page as 'recommended hardware'; product page not opened",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b9_s5"] },
+          "stages": ["s1", "s2"]
+        }
+      ],
+      "gapNote": "Two variants, one without price/URL. APR, IE and Eventuri B9 intakes weren't priced."
+    },
+    {
+      "id": "tip", "reused": false, "cat": "Intake", "name": "Turbo Inlet Pipe",
+      "newSlotWhy": "No 4.0T equivalent. On single-turbo transverse/hot-V engines the turbo inlet is a separate, commonly bought part and 034 makes theirs a Stage 3 requirement.",
+      "desc": "Larger-bore pipe from the airbox to the turbo.",
+      "requires": [], "recommends": ["cai"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_034_tip", "brand": "034Motorsport", "label": "Turbo Inlet Pipe, B9/B9.5 3.0T", "short": "034 Inlet Pipe",
+          "price": null, "salePrice": 137.70, "priceNote": "Search text price; not fetched.",
+          "buyUrl": "", "candidateUrl": "https://www.034motorsport.com/turbo-inlet-pipe-b9-b9-5-audi-s4-s5-sq5-3-0t.html", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "notes": "Designed for Dynamic+ Stage 1/1+/2/2+; Stage 3 needs the 'SüperDüper' inlet pipe instead.",
+          "stages": ["s1", "s2"]
+        }
+      ],
+      "gapNote": "One variant. Jun may fold this into cai if a one-variant slot looks thin."
+    },
+    {
+      "id": "downpipe", "reused": true, "cat": "Exhaust", "name": "Downpipe",
+      "desc": "Required for Stage 2. All three listed are catted.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_uni_dp", "brand": "Unitronic", "label": "Performance Downpipe (400-cell cat)", "short": "Unitronic DP",
+          "price": 2634.99, "salePrice": 2371.49,
+          "buyUrl": "https://getunitronic.com/parts/exhausts/b9-30t-performance-downpipe", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "Page quotes the Stage 2 total (467/547) with supporting bolt-ons; no part-only gain.", "gainSource": "https://getunitronic.com/parts/exhausts/b9-30t-performance-downpipe",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab"], "years": "2017+ S4/S5 EA839 (CWG)" },
+          "notes": "UH044-EXA. One 6\" GESi 400 cpsi catalyst. Requires Unitronic Stage 2.",
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_arm_dp", "brand": "ARM Motorsports", "label": "Catted Downpipe (200-cell)", "short": "ARM Catted DP",
+          "price": 797.00, "salePrice": 697.00, "priceNote": "BMP Tuning (search text); UroTuning $779.",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/arm-catted-downpipe-audi-b9-3-0t-s4-s5-b9s4dpc", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5"] },
+          "notes": "B930TDPC. ARM is also the source of the stock 60-130 anchor (vendor interest, noted on the model).",
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_ie_dp", "brand": "Integrated Engineering", "label": "ProCore Performance Cast Downpipe", "short": "IE ProCore DP",
+          "price": null, "salePrice": null, "priceNote": "ECS showed a $3,374.99 IE cast downpipe but the model wasn't clear (search text).",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/Audi-B9_S4-Quattro-3.0T/Engine/Performance/Exhaust/Downpipe/", "linkStatus": "search-only (ECS category page)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b9_s5"] },
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        }
+      ]
+    },
+    {
+      "id": "intercooler", "reused": true, "cat": "Intercooler", "name": "Intercooler Upgrade",
+      "desc": "Front-mount air-to-air replacement. Recommended at Stage 1, required at Stage 2.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_uni_ic", "brand": "Unitronic", "label": "Intercooler Upgrade Kit", "short": "Unitronic IC",
+          "price": 949.99, "salePrice": 807.49,
+          "buyUrl": "https://www.getunitronic.com/parts/intercoolers/audi-s5-3.0tfsi-2018-2019-30l-tfsi-ea839-b9-intercooler", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "'79% more core volume than OEM'; no hp figure.", "gainSource": "https://www.getunitronic.com/parts/intercoolers/audi-s5-3.0tfsi-2018-2019-30l-tfsi-ea839-b9-intercooler",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab"] },
+          "notes": "UH017-ICA. No bumper/radiator-support trimming.",
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_apr_ic", "brand": "APR", "label": "Intercooler System", "short": "APR IC",
+          "price": 1687.95, "salePrice": 1499.95, "priceNote": "BMP Tuning (search text). IC100023.",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/collections/apr/products/apr-inmtercooler-b9-s4-s5", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5"] },
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_wagner_ic", "brand": "Wagner Tuning", "label": "Competition Intercooler Kit", "short": "Wagner IC",
+          "price": 1040.13, "salePrice": null, "priceNote": "From CAP's B9 intercooler comparison table (a vendor's blog), not a store page.",
+          "buyUrl": "", "candidateUrl": "https://canautoperformance.com/blogs/audi/audi-b9-intercooler-upgrade-guide-b9-b9-5-s4-s5-and-sq5-3-0t", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5"] },
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_ie_fds", "brand": "Integrated Engineering", "label": "FDS Race Intercooler", "short": "IE FDS Race",
+          "price": 1414.99, "salePrice": null, "priceNote": "Same CAP comparison table.",
+          "buyUrl": "", "candidateUrl": "https://canautoperformance.com/blogs/audi/audi-b9-intercooler-upgrade-guide-b9-b9-5-s4-s5-and-sq5-3-0t", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5"] },
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        }
+      ]
+    },
+    {
+      "id": "turbo_upgrade", "reused": true, "cat": "Turbos", "name": "Turbo Upgrade",
+      "desc": "Replacement hot-V turbo in the stock location. Needs a turbo-specific Stage 3 file.",
+      "requires": ["ecu_custom", "downpipe", "intercooler", "hpfp"], "recommends": ["flex_fuel", "tip"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_tte710", "brand": "TTE (The Turbo Engineers)", "label": "TTE710 Hybrid Turbo", "short": "TTE710",
+          "price": 3900.00, "salePrice": null, "priceNote": "ORT Motorsport (search text); Eurosport $4,199.99 as part of IE Stage 3; NGP $2,588.51 for 'TTE710 EVO'. Wide spread.",
+          "buyUrl": "", "candidateUrl": "https://ortmotorsport.com/products/tte710-3-0tfsi-upgraded-hybrid-turbocharger-b9-b9-5-s4-s5-sq5", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "No figure captured.", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "notes": "034: works on stock 3.0T injectors.",
+          "stages": ["s3_hybrid"]
+        },
+        {
+          "id": "839_pure750", "brand": "Pure Turbos", "label": "Pure750 Turbo Upgrade", "short": "Pure750",
+          "price": null, "salePrice": null, "priceNote": "Prices conflict: ECS/ORT $2,500 + $800 core (awaiting stock), ES Performance $4,719, IE kit at Revzone $6,479.95 (likely AUD), 034 €4,928.33 incl. VAT. Don't publish one until a human checks.",
+          "buyUrl": "", "candidateUrl": "https://store.034motorsport.com/pure750-turbocharger-upgrade-b9-b9-5-ea839-3-0t-vehicles.html", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "notes": "034: needs OEM 2.9TT/4.0TT injectors and M11 head studs recommended on ethanol.",
+          "stages": ["big_single"]
+        },
+        {
+          "id": "839_tte810", "brand": "TTE (The Turbo Engineers)", "label": "TTE810 Hybrid Turbo", "short": "TTE810",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.awesomegti.com/tte710-hybrid-turbo-charger-3-0tfsi-b9/", "linkStatus": "search-only (title only, no price)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_fy_sq5"] },
+          "stages": ["big_single"]
+        }
+      ]
+    },
+    {
+      "id": "hpfp", "reused": true, "cat": "Fueling", "name": "High-Pressure Fuel Pump Upgrade",
+      "desc": "034 requires it for Stage 1+/2+ and every Stage 3; needed for ethanol.",
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_ie_hpfp", "brand": "Integrated Engineering", "label": "HPFP Internal Upgrade Kit", "short": "IE HPFP",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://performancebyie.com/products/ie-hpfp-internal-upgrade-kit-for-audi-b9-s4-s5-sq5-3-0t", "linkStatus": "search-only (429)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"], "years": "B9 S4/S5/SQ5 3.0T and RS5 2.9T" },
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_034_hpfp", "brand": "034Motorsport", "label": "HPFP Piston Upgrade Kit (EA839)", "short": "034 HPFP",
+          "price": 390.00, "salePrice": null, "priceNote": "ECS (search text). Search couldn't confirm B9 S4 fitment.",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/Audi-S4/Engine/Performance/Fueling/", "linkStatus": "search-only (ECS category page)",
+          "gains": {}, "gainBasis": "'Up to 50% flow increase' (search text).", "gainSource": "",
+          "fit": { "models": [] , "years": "UNCONFIRMED for B9 S4 — keep hidden until a human checks" },
+          "stages": ["s2", "s3_hybrid", "big_single"]
+        }
+      ]
+    },
+    {
+      "id": "flex_fuel", "reused": true, "cat": "Fueling", "name": "Flex Fuel / Ethanol Sensor Kit",
+      "desc": "Ethanol content sensor so ethanol-blend files can read the actual blend.",
+      "requires": ["hpfp"], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_ie_trueflex", "brand": "Integrated Engineering", "label": "TrueFlex Sensor Kit", "short": "IE TrueFlex",
+          "price": 461.99, "salePrice": 415.79, "priceNote": "BMP Tuning (search text); ECS $350.99.",
+          "buyUrl": "", "candidateUrl": "https://performancebyie.com/products/ie-trueflex-sensor-kit-for-audi-b9-s4-s5-sq5", "linkStatus": "search-only (429)",
+          "gains": {}, "gainBasis": "Ethanol gain is in the file; see tuneGains.ethanol.", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4", "audi_b9_s5", "audi_b9_s5_cab", "audi_fy_sq5"] },
+          "notes": "Requires IE's B9 POWERlink tune; IE HPFP for max power.",
+          "stages": ["s1", "s2", "s3_hybrid", "big_single"]
+        }
+      ],
+      "gapNote": "One variant. 034 'ethanol content sensor' is listed as recommended on the 034 page, but no product page was opened."
+    },
+    {
+      "id": "catback", "reused": true, "cat": "Exhaust", "name": "Cat-Back Exhaust",
+      "desc": "Sound; small flow gain.",
+      "requires": [], "recommends": ["downpipe"], "conflicts": [],
+      "variants": [
+        {
+          "id": "839_awe_track", "brand": "AWE", "label": "Track Edition Exhaust", "short": "AWE Track",
+          "price": 2268.42, "salePrice": 2010.00, "priceNote": "AWE site via search text: chrome silver $2,010 (one page) or $2,155 vs $2,268.42 regular (another); diamond black $2,065.",
+          "buyUrl": "", "candidateUrl": "https://awe-tuning.com/collections/audi/products/audi-b9-s4-3-0t-exhaust", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4"], "years": "S4 2018–2025 (One Fast Shop listing)" },
+          "notes": "Track Edition includes non-resonated downpipes per search text; check whether that conflicts with the downpipe slot.",
+          "stages": ["stock", "s1", "s2", "s3_hybrid", "big_single"]
+        },
+        {
+          "id": "839_awe_touring", "brand": "AWE", "label": "Touring Edition Exhaust", "short": "AWE Touring",
+          "price": 2630.00, "salePrice": null, "priceNote": "AWE site via search text, chrome silver.",
+          "buyUrl": "", "candidateUrl": "https://awe-tuning.com/collections/audi/products/audi-b9-s4-3-0t-exhaust", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["audi_b9_s4", "audi_b95_s4"] },
+          "stages": ["stock", "s1", "s2", "s3_hybrid", "big_single"]
+        }
+      ],
+      "gapNote": "AWE only. Milltek/Akrapovič/034 Res-X B9 not searched."
+    }
+  ],
+
+  "tuneGains": {
+    "note": "Vendor-stated crank figures on the stock turbo. Stock baselines differ (034: 350/391; Unitronic: 354/369).",
+    "stages": [
+      { "stage": "s1", "vendor": "034Motorsport", "model": "B9 S4/S5/SQ5", "fuel": "91 / 93 / E85", "stock": [350, 391], "tuned": [[397, 491], [431, 567], [486, 601]], "source": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html" },
+      { "stage": "s1", "vendor": "Unitronic", "model": "B9 S4 2017–2019", "fuel": "91", "stock": [354, 369], "tuned": [423, 466], "source": "https://www.getunitronic.com/ecu-tuning/audi-s4b9-3.0tfsi-2017-2019" },
+      { "stage": "s1", "vendor": "IE", "model": "B9 S4/S5", "fuel": "91", "stock": null, "tuned": [433, 532], "source": "https://performancebyie.com/collections/all/products/ie-audi-3-0t-turbocharged-performance-ecu-tune-fits-2017-2020-b9-s4-s5", "linkStatus": "search-only" },
+      { "stage": "s2", "vendor": "034Motorsport", "model": "B9 S4/S5/SQ5", "fuel": "91 / 93 / E85", "stock": [350, 391], "tuned": [[454, 542], [476, 576], [510, 616]], "source": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html" },
+      { "stage": "s2", "vendor": "Unitronic", "model": "B9 S4 2017–2019", "fuel": "93", "stock": [354, 369], "tuned": [467, 547], "source": "https://www.getunitronic.com/ecu-tuning/audi-s4b9-3.0tfsi-2017-2019-stage2" }
+    ],
+    "ethanol": [
+      { "platform": "B9 S4/S5/SQ5 (EA839), 034 Stage 1", "from": "93", "to": "E85", "hp": [55, 55], "tq": [34, 34], "evidence": "034: 431/567 → 486/601, same Stage 1 hardware (E85 file). Vendor figures.", "source": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html" },
+      { "platform": "B9 S4/S5/SQ5 (EA839), 034 Stage 2", "from": "93", "to": "E85", "hp": [34, 34], "tq": [40, 40], "evidence": "034: 476/576 → 510/616.", "source": "https://www.034motorsport.com/034motorsport-b9-b9-5-audi-s4-s5-sq5-4m-5-q7-q8-ea839-3-0t-dynamic-performance-ecu-al552-zf8-transmission-tuning-bundle.html" }
+    ],
+    "rollingAnchor": null,
+    "rollingAnchorNote": "Stock 60-130 14.52 s (ARM Dragy) exists but no tuned run on the same car/page, so no before/after anchor."
+  },
+
+  "legalFlags": [
+    "034 labels its Stage 2/2+ calibrations 'for sanctioned racing use only' and Stage 1 'not compatible with a downpipe'. Listing these in a planner next to a leaderboard needs the same counsel review as the 4.0T downpipes (legal/terms.md note 2) and the D13 closed-course line.",
+    "JB4: ECS says 'not for sale or use in California'. If listed, the UI may need a CA note; counsel to advise.",
+    "Trademarks as product labels (nominative only): 'Pure750' (Pure Turbos), 'TTE710/TTE810' (The Turbo Engineers), 'JB4' (Burger Motorsports), 'TrueFlex'/'POWERlink' (IE), 'Dynamic+' and 'SüperDüper' (034), 'S tronic', 'quattro', 'Tiptronic' (Audi), 'ZF' (ZF Friedrichshafen). No logos."
+  ],
+
+  "gapsForJun": [
+    "Thin slots: ecu_custom (1), tcu_tune (1), tip (1), flex_fuel (1), cai (2), hpfp (2, one with unconfirmed fit and an empty models list: keep it hidden), catback (2).",
+    "C8 A6/A7 55: only APR (search-only) and Unitronic (search-only) tunes seen; no hardware fit confirmed. The C8 models will show almost no parts. Consider keeping them out of the picker until a C8 parts pass.",
+    "Only one stock 60-130 (B9 S4, low confidence, from a parts vendor)."
+  ]
+}

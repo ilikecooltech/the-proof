@@ -1,0 +1,591 @@
+{
+  "schemaVersion": 1,
+  "generated": "2026-11-30",
+  "author": "Marcus Bell (BizDev)",
+  "status": "Hidden registry entry data for Jun (DECISIONS.md 2026-11-30). Desk research only: nothing sent, no accounts, no sign-ups.",
+  "readMe": {
+    "check": "F = fetched on 2026-11-30 and it is the product. S = search-result text only.",
+    "buyUrlRule": "buyUrl only when check is F. Otherwise \"\" plus candidateUrl for a human browser check.",
+    "prices": "USD as listed by priceSeller on 2026-11-30. priceList = non-sale price where shown.",
+    "platformNote": "The N54 (2007-2013) is twin-turbo. No upgraded N54 HPFP surfaced in today's searches (Dorch's site has no N54 category), while LPFP, port-injection and methanol kits are plentiful, so this file has meth and port_inj but no hpfp slot. If Jun wants hpfp for parity, it would be empty.",
+    "stages": "Suggested VARIANT_FIT stages: stock, s1, s2, upgraded, big."
+  },
+
+  "platform": {
+    "id": "bmw-n54",
+    "slug": "n54",
+    "status": "hidden",
+    "make": "BMW",
+    "engine": "N54",
+    "label": "BMW N54",
+    "boardName": "BMW N54 board",
+    "short": "BMW N54",
+    "makes": ["BMW"],
+    "modelsLine": "135i · 335i · 335is · 1M · 535i · Z4 35i",
+    "chassis": "E82, E88, E90, E92, E93, E60, E89",
+    "metric": { "primary": "60-130mph", "secondary": [] },
+    "drivetrains": [
+      { "id": "rwd", "label": "RWD" },
+      { "id": "xdrive", "label": "xDrive" }
+    ],
+    "transmissions": [
+      { "id": "6mt", "label": "Manual" },
+      { "id": "auto", "label": "Auto (6-speed)" },
+      { "id": "dct", "label": "DCT (335is, Z4 35i/35is: 7-speed)" }
+    ],
+    "transNote": "Per 0-60specs rows: 135i/335i/535i tested as 6M and 6A; 335is and Z4 sDrive35i as 6M and 7A (DCT). 1M is 6M only.",
+    "loss": {
+      "rwd": {
+        "pct": 0.20, "fixedHp": 0, "basis": "COBB's in-house dyno (type not stated in source)",
+        "reference": { "label": "stock 2009 335i (COBB)", "crank": 300, "whp": 240 },
+        "source": "https://www.cobbtuning.com/bmw-n54-power-gains/",
+        "check": "S (cobbtuning.com 403 to fetch)",
+        "confidence": "low (single car; forum stock N54 figures span 237-280 whp across dyno types)"
+      },
+      "xdrive": {
+        "pct": 0.21, "fixedHp": 0, "basis": "Mustang (ARM Motorsports)",
+        "reference": { "label": "100% stock N54 335xi (ARM)", "crank": 300, "whp": 237 },
+        "source": "https://www.armmotorsports.com/Articles.asp?ID=270",
+        "check": "S",
+        "confidence": "low (single car; old article)"
+      },
+      "note": "Unlike the S55/B58/S58, stock N54 wheel figures sit well below the 300 hp rating, so a loss constant is at least derivable. The two figures are on different dynos; Priya to rule whether RWD and xDrive share one constant."
+    },
+    "setup": {
+      "years": [2007, 2008, 2009, 2010, 2011, 2012, 2013],
+      "stages": [
+        { "id": "stock", "label": "Stock", "slot": null },
+        { "id": "s1", "label": "STG 1", "slot": "ecu_s1" },
+        { "id": "s2", "label": "STG 2", "slot": "ecu_s2" }
+      ],
+      "fuels": [
+        { "id": "p91", "label": "91/93" },
+        { "id": "e30", "label": "E30" },
+        { "id": "e85", "label": "E85" },
+        { "id": "meth", "label": "Meth" }
+      ],
+      "fuelsNote": "Meth as a fuel option is a proposal (N54 culture runs pump + meth); Priya's call."
+    },
+    "turboClasses": {
+      "proposal": "upgraded = stock-location twin upgrades (Pure Stage 2, PURE600, VTT Stage 1/2). big = stock-location single conversions and singles (VTT GC).",
+      "upgraded": ["n54_pure_s2", "n54_pure600", "n54_vtt_s1", "n54_vtt_s2"],
+      "big": ["n54_vtt_gc"]
+    },
+    "communityStats": null
+  },
+
+  "models": [
+    {
+      "id": "bmw_e82_135i", "label": "135i", "years": "2008-2010", "chassis": "E82/E88", "body": "coupe/convertible",
+      "drivetrains": ["rwd"], "trans": ["6mt", "auto"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia N54B30 225 kW), converted. US marketing figure not sourced this session.",
+      "t060": 4.7, "t60130": null, "et": 13.3, "trap": 106,
+      "sources": [
+        { "what": "C&D 2008 6M 4.7 / 13.3 @ 106; MT 2009 6M 4.6 / 13.2 @ 105.5; MT 2008 6A 4.7 / 13.3; R&T 4.7 / 13.3", "url": "https://www.0-60specs.com/bmw/135i-0-60-times", "check": "F" },
+        { "what": "torque", "url": "https://en.wikipedia.org/wiki/BMW_N54", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high (8 tests)", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "bmw_e9x_335i_n54", "label": "335i (N54)", "years": "2007-2010", "chassis": "E90/E91/E92/E93", "body": "sedan/wagon/coupe/convertible",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["6mt", "auto"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia), converted",
+      "t060": 4.8, "t60130": null, "et": 13.5, "trap": 106,
+      "t60130Evidence": { "value": 9.9, "basis": "MBWorld poster claims 9.9 s for a 'stock-turbo' 335i with exhaust and stock intercooler; thread disputes it; not stock", "source": "https://mbworld.org/forums/w211-amg/317284-official-60-130-thread-mbworld-edition-4.html", "check": "S" },
+      "sources": [
+        { "what": "C&D 2007 sedan 6M 4.8 / 13.5 @ 106; C&D 2007 coupe 6A 4.9 / 13.4 @ 106; R&T 2010 sedan 4.7 / 13.3", "url": "https://www.0-60specs.com/bmw/335i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none (only a disputed, modified-car claim)" },
+      "notes": "335xi / 335i xDrive (AWD) has no separate instrumented row here."
+    },
+    {
+      "id": "bmw_e92_335is", "label": "335is", "years": "2011-2013", "chassis": "E92/E93", "body": "coupe/convertible",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 320, "torque": 332, "torqueNote": "with temporary overboost to 370 lb-ft (Slashgear)",
+      "t060": 4.6, "t60130": null, "et": 13.3, "trap": 108,
+      "byTrans": { "6mt": { "t060": 4.6, "et": 13.2, "trap": 106.2, "src": "R&T 2011" } },
+      "sources": [
+        { "what": "hp/torque", "url": "https://www.slashgear.com/1635058/every-bmw-model-with-n54-engine/", "check": "S" },
+        { "what": "C&D 2011 7A 4.6 / 13.3 @ 108; MotorWeek 4.7 / 13.3; MT 4.8 / 13.3", "url": "https://www.0-60specs.com/bmw/335i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "medium-high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "bmw_e82_1m", "label": "1 Series M Coupe (1M)", "years": "2011", "chassis": "E82", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["6mt"],
+      "hp": 335, "torque": 332, "torqueNote": "450 N·m (Wikipedia N54B30TO); Slashgear says 340 hp / 332 lb-ft. 0-60specs uses 335 hp.",
+      "t060": 4.5, "t60130": null, "et": 13.0, "trap": 109,
+      "sources": [
+        { "what": "C&D 2011 4.5 / 13.0 @ 109; MT 4.2 / 12.8 @ 110.2; R&T 4.4 / 12.9", "url": "https://www.0-60specs.com/bmw/1-series-m-0-60-times", "check": "F" },
+        { "what": "torque", "url": "https://en.wikipedia.org/wiki/BMW_N54", "check": "F" }
+      ],
+      "confidence": { "hp": "medium-high (335 vs 340 conflict)", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "bmw_e60_535i", "label": "535i (E60)", "years": "2008-2010", "chassis": "E60", "body": "sedan",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["6mt", "auto"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia), converted",
+      "t060": 5.2, "t60130": null, "et": 13.8, "trap": 102,
+      "byDrivetrain": { "xdrive": { "t060": 5.4, "et": 14.0, "trap": 102, "src": "C&D 2008 535xi 6A" } },
+      "sources": [
+        { "what": "C&D 2009 6M 5.2 / 13.8 @ 102; C&D 2008 535xi 5.4 / 14.0 @ 102", "url": "https://www.0-60specs.com/bmw/535i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" },
+      "notes": "0-60specs doesn't label E60; years 2008-2009 pre-F10 are E60."
+    },
+    {
+      "id": "bmw_e89_z4_35i", "label": "Z4 sDrive35i", "years": "2009-2011", "chassis": "E89", "body": "roadster",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia), converted",
+      "t060": 4.3, "t60130": null, "et": 12.9, "trap": 107.9,
+      "byTrans": { "6mt": { "t060": 4.8, "et": 13.5, "trap": 106, "src": "C&D 2009 6M" } },
+      "sources": [
+        { "what": "MT 2009 7A 4.3 / 12.9 @ 107.9; R&T 2010 7A 4.8 / 13.3; C&D 2009 6M 4.8 / 13.5 @ 106", "url": "https://www.0-60specs.com/bmw/z4-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium (tests disagree by 0.5 s)", "et": "medium", "t60130": "none" },
+      "notes": "Z4 sDrive35is (N54, 335 hp) has no test row; not given its own model."
+    }
+  ],
+
+  "slots": [
+    {
+      "id": "ecu_s1", "cat": "Engine", "name": "Stage 1 Tune",
+      "desc": "Piggyback (JB4) or flash (COBB, MHD). No hardware needed.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["cai", "chargepipe"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "n54_jb4", "brand": "Burger Motorsports", "label": "N54 JB4 Performance Tuner", "short": "JB4",
+          "price": 379, "priceNote": "Burger site per search text ('$100 off'); BMP 479", "priceSeller": "Burger Motorsports", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://burgertuning.com/products/n54-jb4-bmw-performance-tuner", "urlCheck": "S (429)",
+          "gain": { "hp": 100, "tq": 100, "unit": "whp/wtq 'up to'", "fuel": "91+", "basis": "Burger claim on a stock car (dyno graphs: 135i on 91, auto 335i on 93)", "source": "https://burgertuning.com/products/n54-jb4-bmw-performance-tuner", "check": "S" },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m", "bmw_e60_535i", "bmw_e89_z4_35i"], "notes": "All N54. Off-road only, not for CA (Turner)." },
+          "stages": ["stock", "s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n54_cobb_ap", "brand": "COBB", "label": "Accessport V3 AP3-BMW-001 (N54)", "short": "COBB AP",
+          "price": 715, "priceSale": 643.50, "priceNote": "ModBargains 675", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-183977-cobb-tuning-accessport-v3-135i-1m-335i-535i-z4-35iis-n54-engine-2007-10/", "urlCheck": "S (cobbtuning.com 403)",
+          "gain": { "hp": 30, "tq": 38, "unit": "pct (basis not stated)", "fuel": "Stage 1 (91/93 maps)", "basis": "Turner/ModBargains copy of COBB figures (335i)", "source": "https://www.modbargains.com/cobb-v3-accessport-flash-tuner-bmw-n54.htm", "check": "S" },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m", "bmw_e60_535i", "bmw_e89_z4_35i"], "notes": "Turner title: 135i, 1M, 335i, 535i, Z4 35i/is (N54 2007-11). ModBargains' 335is figures look inconsistent." },
+          "stages": ["stock", "s1", "s2"]
+        },
+        {
+          "id": "n54_mhd", "brand": "MHD", "label": "Super License N54", "short": "MHD",
+          "price": 395, "priceNote": "regular 395; sale 375; ~317-395 across sellers", "priceSeller": "BimmerNetwork / reach.dog", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-n54", "urlCheck": "S (listed on mhdtuning.com homepage, F; page 429)",
+          "gain": null,
+          "fit": { "models": ["all N54 models in this file"] },
+          "stages": ["stock", "s1", "s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "cat": "Engine", "name": "Stage 2 Tune",
+      "desc": "COBB's Stage 2 = upgraded front-mount intercooler map. Other platforms map Stage 2 to FMIC + downpipes.",
+      "reusedFrom4T": true,
+      "requires": ["intercooler"], "recommends": ["downpipe", "chargepipe", "meth"], "conflicts": ["ecu_s1"],
+      "slotNote": "2 variants: maps ship inside the Stage 1 products.",
+      "variants": [
+        {
+          "id": "n54_cobb_s2", "brand": "COBB", "label": "Accessport Stage 2 FMIC map", "short": "COBB S2",
+          "price": 0, "priceNote": "Included with n54_cobb_ap", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.cobbtuning.com/bmw-n54-power-gains/", "urlCheck": "S",
+          "gain": { "hp": 30, "tq": 23, "unit": "whp/wtq over the Stage 1 map", "basis": "COBB blog, Mustang dyno; ModBargains: Stage 2 + FMIC 51% hp / 55% tq over stock", "source": "https://www.cobbtuning.com/bmw-n54-power-gains/", "check": "S" },
+          "fit": { "models": ["as n54_cobb_ap"] },
+          "stages": ["s2"]
+        },
+        {
+          "id": "n54_mhd_s2", "brand": "MHD", "label": "OTS Stage 2 (in Super License)", "short": "MHD S2",
+          "price": 0, "priceNote": "Included with n54_mhd", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-n54", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["all N54 models in this file"] },
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "tcu_tune", "cat": "Drivetrain", "name": "TCU Transmission Tune (6-speed auto)",
+      "desc": "ZF 6HP shift software.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "slotNote": "1 variant; no US price.",
+      "variants": [
+        {
+          "id": "n54_xhp_6hp", "brand": "xHP (xAutomotive)", "label": "6-speed ZF 6HP Transmission Tune", "short": "xHP 6HP",
+          "price": null, "priceNote": "UK workshop listing only; xHP Flashtool WiFi adapter $79.99 (ECS/Turner) is separate", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://dcprestige.co.uk/products/xhp-6-speed-zf-6hp-transmission-tune", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e60_535i"], "trans": ["auto"], "notes": "2016 SpoolStreet thread: xHP supports only 2nd-gen 6HP; 335i switched ~03/2007, so very early 2007 cars may not be supported. Verify against current xHP docs." },
+          "stages": ["s1", "s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "cai", "cat": "Intake", "name": "Intake",
+      "desc": "Dual-cone airbox replacement.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "slotNote": "2 variants; aFe and Dinan N54 intakes surfaced without prices.",
+      "variants": [
+        {
+          "id": "n54_bms_dci", "brand": "Burger Motorsports", "label": "Dual Cone Intake (DCI) DC-N54-IK", "short": "BMS DCI",
+          "price": 99, "priceNote": "ECS 99 red / 109 black; MAPerformance 114.78", "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.maperformance.com/products/bms-dual-cone-n54-performance-intake-kit-2007-2010-bmw-135-335-535i-2010-335is-and-z4-dc-n54-ik", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e60_535i", "bmw_e89_z4_35i"], "notes": "MAPerformance title: 2007-2010 135/335/535i, 2010 335is and Z4. 1M fit not stated." },
+          "stages": ["stock", "s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n54_dinan_cf", "brand": "Dinan", "label": "Carbon Fiber Intake (N54)", "short": "Dinan CF",
+          "price": null, "priceNote": "ECS shows it back-ordered, no price", "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-E90-335i-N54_3.0L/Engine/Intake/Performance/", "urlCheck": "S (category)",
+          "gain": null,
+          "fit": { "models": ["N54 (list not captured)"] },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "chargepipe", "cat": "Intake", "name": "Charge Pipe Upgrade",
+      "desc": "The N54 factory plastic charge pipe is a known failure under boost.",
+      "newSlot": true,
+      "whyNew": "See bmw-s58.json.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n54_mishimoto_cp", "brand": "Mishimoto", "label": "Performance Charge Pipe Kit MMICP-N54-07", "short": "Mishimoto",
+          "price": 224.96, "priceList": 249.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-charge-pipe-kit-bmw-n54-2007-2013.html", "urlCheck": "F",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m"], "notes": "E90/E87 chassis codes, 2007-2013; description names 335i, 135i, 1M. 535i/Z4 not listed." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_vrsf_cp", "brand": "VRSF", "label": "Aluminum Turbo-Outlet Charge Pipe Upgrade Kit (N54)", "short": "VRSF",
+          "price": 179.99, "priceNote": "OEM-DV-flange version 149.99 (sale 129.99); ModBargains range 179.99-471.98 by config", "priceSeller": "BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/collections/vrsf/products/vrsf-aluminum-turbo-outlet-charge-pipe-upgrade-kit-n54", "urlCheck": "S (vrsf.com DNS failure today)",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m", "bmw_e60_535i"], "notes": "Separate SKU for 335d-tank / relocated-intake cars." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_ftp_cp", "brand": "FTP Motorsport", "label": "Super Charge Pipe Kit (E82/E88 135i, E9X 335i)", "short": "FTP",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Intake-Fuel/Intercoolers-Pipes/FTP-Motorsport-Super-Charge-Pipe-Kit-E82-E88-E9X-N54.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "downpipe", "cat": "Exhaust", "name": "Downpipes",
+      "desc": "Twin downpipes. Catless versions are off-road only.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n54_vrsf_dp_catless", "brand": "VRSF", "label": "3\" Cast Stainless Catless Downpipes V2", "short": "VRSF catless",
+          "price": 379.99, "priceNote": "one seller 269.99 for a 135i/335i catless set", "priceSeller": "Eurosport Tuning (search text)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://eurosporttuning.com/vrsf-3-cast-stainless-steel-catless-downpipes-ceramic-finish-n54-07-10-bmw-335i-08-10-bmw-135i/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m"], "notes": "Separate VRSF part for E60 535i and for Z4." },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_vrsf_dp_catted", "brand": "VRSF", "label": "Catted Downpipes (E8X/E9X N54)", "short": "VRSF catted",
+          "price": 529.99, "priceSeller": "retailer per search", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-E92-335i-N54_3.0L/Exhaust/Performance/Downpipe/VRSF/", "urlCheck": "S (ECS brand category)",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "n54_arm_dp", "brand": "ARM Motorsports", "label": "3\" N54 Catless Downpipes (335i)", "short": "ARM catless",
+          "price": 237, "priceSeller": "retailer per search", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "", "candidateNote": "Search result gave the price but no product URL I can stand behind; human to find ARM's N54 page.", "urlCheck": "none",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n54"], "notes": "Needs a tune or CEL fix." },
+          "stages": ["s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "intercooler", "cat": "Intercooler", "name": "Front-Mount Intercooler",
+      "desc": "Air-to-air FMIC. COBB's Stage 2 map assumes one.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n54_mishimoto_ic", "brand": "Mishimoto", "label": "Intercooler, Silver (335i/335xi/135i 2007-2013) MMINT-E90-07", "short": "Mishimoto",
+          "price": 349.97, "priceList": 499.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-intercooler-fits-bmw-335i-335xi-135i-2007-2013-silver.html", "urlCheck": "F",
+          "gain": { "hp": 20, "tq": null, "unit": "hp (basis not stated)", "basis": "Mishimoto '20+ hp', IAT -35°F, +22% core volume", "source": "https://www.mishimoto.com/performance-intercooler-fits-bmw-335i-335xi-135i-2007-2013-silver.html", "check": "F" },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is"], "notes": "E90/E92/E93/E82, N54 and N55. Same part as n55_mishimoto_ic_e (ids must stay unique per platform)." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_wagner_evo2", "brand": "Wagner Tuning", "label": "EVO 2 Competition Intercooler Kit 200001044", "short": "Wagner EVO2",
+          "price": 850, "priceSale": 719.10, "priceSeller": "Turner 850; UroTuning sale 719.10", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/wagner-tuning-competition-evo-2-fmic-bmw-e8x-e9x-n54-n55-200001044", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m"] },
+          "stages": ["s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_wagner_evo3", "brand": "Wagner Tuning", "label": "EVO 3 Competition Intercooler Kit 200001113", "short": "Wagner EVO3",
+          "price": 849, "priceNote": "Vivid / AccessPeed 849 (list 1,061.25); Turner 1,155.99", "priceSeller": "Vivid Racing", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.vividracing.com/wagner-tuning-intercooler-kit-competition-bmw-e82-e90-evo3-20062013-p-155056621.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m"] },
+          "stages": ["upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "turbo_upgrade", "cat": "Turbos", "name": "Turbo Upgrade",
+      "desc": "Upgraded twins in the stock location, or a single conversion.",
+      "reusedFrom4T": true,
+      "requires": ["downpipe"], "recommends": ["port_inj", "meth", "lpfp", "intercooler"], "conflicts": [],
+      "slotNote": "No ecu_custom slot yet.",
+      "variants": [
+        {
+          "id": "n54_pure_s2", "brand": "Pure Turbos", "label": "N54 Pure Stage 2 'Hi-Flow' w/ Installation Kit", "short": "Pure Stage 2",
+          "price": 4278, "priceNote": "Turner 4,278 (another Turner listing 4,029); BimmerWorld 3,594.99-4,169.99; ECS adds $300 core", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-20749230-n54-pure-stage-2-hi-flow-turbo-upgrade-w-installation-kit/", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null, "gainNote": "ECS rates 600-700 whp (ceiling). Requires 2\" turbo inlets (VRSF OEM-location 2\" kit $229.99), not compatible with stock inlets.",
+          "fit": { "models": ["bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_135i", "bmw_e82_1m"], "notes": "Turner title: E9X 335i/is/xi. 135i per Hack Engineering title." },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "n54_pure600", "brand": "Pure Turbos", "label": "PURE600 Turbo Upgrade (N54)", "short": "Pure600",
+          "price": 1995, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-E93/c-596-bmw-turbo-upgrades", "urlCheck": "S (category)",
+          "turboClass": "upgraded",
+          "gain": null,
+          "fit": { "models": ["N54 (list not captured)"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "n54_vtt_s1", "brand": "Vargas Turbo Technologies", "label": "Vargas Stage 1 Turbo Upgrade (E9X 335i)", "short": "VTT Stage 1",
+          "price": 2039.99, "priceNote": "2,039.99-2,409.99", "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/BMW-Turbo-Parts-Kits/Vargas-Stage-1-Turbo-Upgrade-E9X-335i-N54.html", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null, "gainNote": "BimmerWorld: rated up to 525 whp.",
+          "fit": { "models": ["bmw_e9x_335i_n54"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "n54_vtt_s2", "brand": "Vargas Turbo Technologies", "label": "VTT N54 Stage 2 Kit", "short": "VTT Stage 2",
+          "price": 2329.99, "priceSeller": "Vivid Racing", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.vividracing.com/-p-155987574.html", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null, "gainNote": "Vivid: stock to 675 whp range.",
+          "fit": { "models": ["N54"] },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "n54_vtt_gc", "brand": "Vargas Turbo Technologies", "label": "VTT N54 'GC 2.0' Stock Location Turbocharger Kit", "short": "VTT GC 2.0",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://drifthq.com/products/vtt-n54-gc-2-0-stock-location-turbocharger-kit-fits-all-n54-models", "urlCheck": "S",
+          "turboClass": "big",
+          "gain": null,
+          "fit": { "models": ["all N54 models in this file"], "notes": "Listing: fits all N54 models. Single-turbo conversion in the stock location: proposed 'big'." },
+          "stages": ["big"]
+        }
+      ]
+    },
+    {
+      "id": "meth", "cat": "Fueling", "name": "Water/Methanol Injection",
+      "desc": "Charge cooling and octane; a core N54 step with a JB4.",
+      "newSlot": true,
+      "whyNew": "See bmw-n55.json: on BMW sixes meth is its own rung, not an alternative to port injection.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n54_bms_meth", "brand": "Burger Motorsports", "label": "N54 Water/Methanol Injection Kit", "short": "BMS meth",
+          "price": 389, "priceSeller": "UroTuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/burger-motorsports-meth-kit", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["N54"], "notes": "JB4-controlled." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_snow_s2", "brand": "Snow Performance", "label": "Stage 2 Boost Cooler N54/N55 Direct Port Water Injection Kit", "short": "Snow Stage 2",
+          "price": 1503.90, "priceList": 2105.46, "priceSeller": "Coyote Direct / BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/sno-2169-brd", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["N54/N55 generally"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "port_inj", "cat": "Fueling", "name": "Port Injection",
+      "desc": "The N54's way past its DI pump limit on E85.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["lpfp", "flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n54_fuelit_diy", "brand": "Fuel-It!", "label": "N54 DIY Port Injection FT-FI-N54DIY", "short": "Fuel-It DIY",
+          "price": 449.95, "priceSeller": "UroTuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bmw-n54-diy-port-injection-ft-fi-n54diy", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["N54"], "notes": "Must run a port-injection controller." },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n54_bmp_pi", "brand": "Black Market Parts", "label": "Port Injection Kit N54/N55 (750cc)", "short": "BMP PI",
+          "price": 689.99, "priceSeller": "BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/black-market-parts-port-injection-kit-n54-n55", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n54", "bmw_e60_535i"], "notes": "Listed for E90 335i and E60 535i collections." },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n54_prw_pi_950", "brand": "Precision Raceworks", "label": "N54/N55 Multi-Port Injection Kit 950cc 601-0188", "short": "PRW PI 950",
+          "price": 959.99, "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-E90-335i-N54_3.0L/Engine/Fuel/Injectors/2", "urlCheck": "S (category)",
+          "gain": null,
+          "fit": { "models": ["N54"] },
+          "stages": ["big"]
+        }
+      ]
+    },
+    {
+      "id": "lpfp", "cat": "Fueling", "name": "Low-Pressure (In-Tank) Fuel Pump",
+      "desc": "In-tank pump upgrade for E-blends and turbo builds.",
+      "newSlot": true,
+      "whyNew": "See bmw-s58.json.",
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n54_fuelit_s2", "brand": "Fuel-It!", "label": "N54/N55 E-Series Stage 2 Bucketless LPFP", "short": "Fuel-It S2",
+          "price": 552.99, "priceSale": 537.83, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-403280-fuel-it-n5455-e-series-low-pressure-fuel-pump-upgrade-bucketless/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m"], "notes": "Turner: Walbro does not warranty this pump for E85." },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "n54_fuelit_s3", "brand": "Fuel-It!", "label": "E-Chassis Dual Walbro Stage 3 LPFP Upgrade", "short": "Fuel-It S3",
+          "price": 999, "priceSeller": "Burger Motorsports (search text)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://burgertuning.com/products/fuel-it-bmw-e-chassis-dual-walbro-stage-3-lpfp-upgrade", "urlCheck": "S (429)",
+          "gain": null,
+          "fit": { "models": ["E-chassis N54/N55"] },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n54_bmp_s3", "brand": "Black Market Parts", "label": "Low-Pressure Bucketless Fuel Pump Kit Stage 3 (E9X/E8X) 601-0018", "short": "BMP Stage 3",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-5215998-black-market-parts-bmp-e9xe8x-modular-bucket-less-fuel-pump-stage-3/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m"] },
+          "stages": ["upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "flex_fuel", "cat": "Fueling", "name": "Flex Fuel / Ethanol Kit",
+      "desc": "Ethanol sensor for E-blend maps.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["lpfp", "port_inj"], "conflicts": [],
+      "slotNote": "Weak: only a 5 Series-specific kit priced; E8x/E9x flex kit not sourced.",
+      "variants": [
+        {
+          "id": "n54_fuelit_flex_5", "brand": "Fuel-It!", "label": "Flex Fuel Kit N54/N55 5 Series (non BMS/FI PI)", "short": "Fuel-It flex",
+          "price": 464.99, "priceNote": "BMS/FI PI version 575.99", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-21242701-fuel-it-flex-fuel-kit-n54n55-5-series/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e60_535i"], "notes": "5 Series only per title." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_mhd_flex", "brand": "MHD", "label": "MHD FlexFuel Kit", "short": "MHD flex",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["N54 (fitment not captured)"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "catback", "cat": "Exhaust", "name": "Cat-Back Exhaust",
+      "desc": "Sound and weight.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "n54_vrsf_cb", "brand": "VRSF", "label": "3.5\" Stainless Street Cat-Back (E90/E92 N54/N55 RWD)", "short": "VRSF 3.5\"",
+          "price": 879.99, "priceSeller": "Turner / BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/collections/bmw/products/vrsf-3-5-catback-exhaust-e90-e92-n54-n55-rwd", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n54", "bmw_e92_335is"], "drivetrains": ["rwd"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_ecs_cb", "brand": "ECS Tuning", "label": "N54/N55 Cat-Back Exhaust (E90/E92 335)", "short": "ECS",
+          "price": 999.99, "priceList": 1105.99, "priceSeller": "Turner (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-30231261-n54n55-cat-back-exhaust/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n54", "bmw_e92_335is"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_borla_stype", "brand": "Borla", "label": "S-Type Aggressive Cat-Back (E90/E92 335i/335xi)", "short": "Borla S-Type",
+          "price": 1419.99, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-4176-e90-e92-335i335xi-borla-s-type-aggressive-sport-exhaust-cat-back-rear-section-mufflers/", "urlCheck": "S",
+          "gain": { "hp": 7, "tq": null, "unit": "hp (basis not stated)", "basis": "Borla claim", "source": "https://www.turnermotorsport.com/p-4176-e90-e92-335i335xi-borla-s-type-aggressive-sport-exhaust-cat-back-rear-section-mufflers/", "check": "S" },
+          "fit": { "models": ["bmw_e9x_335i_n54"], "drivetrains": ["rwd", "xdrive"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_afe_xp", "brand": "aFe", "label": "MACH Force-XP 3.5\" Cat-Back (polished, N54)", "short": "aFe Force-XP",
+          "price": 2082, "priceSeller": "BimmerWorld", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/Cat-Backs/aFe-E90-92-335i-MACH-Force-XP-Cat-Back-Exhaust-N54.html", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n54"] },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n54_akra_evo", "brand": "Akrapovič", "label": "Evolution Line (SS), E92 335i", "short": "Akrapovič Evo",
+          "price": 2875, "priceSeller": "RENNtech (retail excl. tax)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://renntechmercedes.com/index.php/products/bmw/3-series/evolution-line-ss-bmw-335i-e92-detail", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n54"], "notes": "E92 coupe per title." },
+          "stages": ["stock", "s1", "s2", "upgraded", "big"]
+        }
+      ]
+    }
+  ],
+
+  "tuneGains": {
+    "stages": [
+      { "stage": "stock", "fuel": "-", "gain": "240 whp / 273 wtq (2009 335i, COBB dyno); 237 awhp (335xi, ARM Mustang); forum range 237-280", "who": "COBB; ARM", "source": "https://www.cobbtuning.com/bmw-n54-power-gains/", "check": "S" },
+      { "stage": "s1 (COBB)", "fuel": "91/93", "gain": "+30% hp / +38% tq (335i)", "who": "COBB via Turner/ModBargains", "source": "https://www.modbargains.com/cobb-v3-accessport-flash-tuner-bmw-n54.htm", "check": "S" },
+      { "stage": "s2 (COBB FMIC map)", "fuel": "93", "gain": "+30 whp / +23 wtq over Stage 1; +51% hp / +55% tq over stock", "who": "COBB blog (Mustang) / ModBargains", "source": "https://www.cobbtuning.com/bmw-n54-power-gains/", "check": "S" },
+      { "stage": "s1 (JB4)", "fuel": "91+", "gain": "up to +100 whp / +100 wtq on a stock car", "who": "Burger Motorsports", "source": "https://burgertuning.com/products/n54-jb4-bmw-performance-tuner", "check": "S" }
+    ],
+    "ethanol": [],
+    "ethanolNote": "No sourced N54 pump-vs-E-blend delta on one car today.",
+    "otsVsCustomPeak": null,
+    "rollingAnchor": null,
+    "disclaimer": "Reference figures are vendor estimates, not guarantees."
+  },
+
+  "legalFlags": [
+    "Trademarks: BMW names; 'BMW N54 board'; '1 Series M' / '1M' are BMW marks.",
+    "Burger JB4: off-road only, not for CA (Turner). Catless downpipes off-road only.",
+    "Methanol: a flammable/toxic fluid; if the planner recommends meth, counsel may want a safety line (handling, local fuel rules)."
+  ],
+  "gaps": [
+    "No stock 60-130 from any source except a disputed modified-car claim.",
+    "No N54 HPFP upgrade (intentional; see platformNote).",
+    "E8x/E9x flex fuel kit not priced; Dinan/aFe intakes unpriced; ARM N54 downpipe URL missing.",
+    "335xi (AWD) and Z4 35is have no model rows."
+  ]
+}

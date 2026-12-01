@@ -1,0 +1,669 @@
+{
+  "schemaVersion": 1,
+  "generated": "2026-11-30",
+  "author": "Marcus Bell (BizDev)",
+  "status": "Hidden registry entry data for Jun (DECISIONS.md 2026-11-30). Desk research only: nothing sent, no accounts, no sign-ups.",
+  "readMe": {
+    "check": "F = fetched on 2026-11-30 and it is the product (or the brand's own category page listing it). S = search-result text only.",
+    "buyUrlRule": "buyUrl only when check is F. Otherwise \"\" plus candidateUrl for a human browser check.",
+    "prices": "USD as listed by priceSeller on 2026-11-30. priceList = non-sale price where shown.",
+    "chassisSplit": "N55 parts split by E-chassis (E82/E9x, 2011-2013) vs F-chassis (F2x/F3x/F87/F10/F25), and on F-chassis by turbo wastegate: early pneumatic (PWG, to ~07/2013) vs electronic (EWG). Downpipes, turbos and bm3 Stage 2+ depend on it. fit.chassis / fit.wastegate say which.",
+    "stages": "Suggested VARIANT_FIT stages: stock, s1, s2, upgraded, big."
+  },
+
+  "platform": {
+    "id": "bmw-n55",
+    "slug": "n55",
+    "status": "hidden",
+    "make": "BMW",
+    "engine": "N55",
+    "label": "BMW N55",
+    "boardName": "BMW N55 board",
+    "short": "BMW N55",
+    "makes": ["BMW"],
+    "modelsLine": "135i · 335i · 435i · M235i · M2 · 535i · X3 35i",
+    "chassis": "E82, E9x, F22, F30, F32, F87, F10, F25",
+    "metric": { "primary": "60-130mph", "secondary": [] },
+    "drivetrains": [
+      { "id": "rwd", "label": "RWD" },
+      { "id": "xdrive", "label": "xDrive" }
+    ],
+    "transmissions": [
+      { "id": "6mt", "label": "Manual" },
+      { "id": "auto", "label": "Auto (6HP on E-chassis, 8HP on F-chassis)" },
+      { "id": "dct", "label": "DCT (F87 M2 7-speed)" }
+    ],
+    "transNote": "Per 0-60specs rows: F87 M2 tested as 6M and 7A (the 7-speed DCT); F30/F32/F22/F10 tested as 8A (ZF 8HP) and 6M. The E82 135i/135is N55 DCT option is my understanding, NOT sourced this session: Priya/Jun confirm before exposing a DCT filter value for E-chassis cars.",
+    "loss": {
+      "rwd": {
+        "pct": 0.10, "fixedHp": 0, "basis": "dyno type not stated in source",
+        "reference": { "label": "'most F30s will dyno around 270 whp' (tuner blog)", "crank": 300, "whp": 270 },
+        "source": "https://vividracing.com/blog/how-tuning-a-f30-bmw-335i-truly-changes-the-driving-experience",
+        "check": "S",
+        "confidence": "low (one vendor blog generalisation, dyno type unknown)"
+      },
+      "xdrive": {
+        "pct": null, "fixedHp": null, "basis": "Mustang",
+        "reference": { "label": "stock 2014 335xi (F30 xDrive), Mustang dyno", "crank": 300, "whp": 292 },
+        "source": "https://armmotorsports.com/blogs/news/335xi-n55-stock-dyno-results",
+        "check": "S",
+        "note": "292 awhp from a 300 hp rating implies only 2.7% loss, which says the car makes more than rated, not that xDrive is efficient. Not usable as a constant. Left null.",
+        "confidence": "none"
+      }
+    },
+    "setup": {
+      "years": [2011, 2012, 2013, 2014, 2015, 2016, 2017, 2018],
+      "stages": [
+        { "id": "stock", "label": "Stock", "slot": null },
+        { "id": "s1", "label": "STG 1", "slot": "ecu_s1" },
+        { "id": "s2", "label": "STG 2", "slot": "ecu_s2" }
+      ],
+      "stagesNote": "bm3 N55 'Stage 2' = intake + FMIC (not downpipe); 'Stage 2+' (EWG only) adds the downpipe. See tuneGains.",
+      "fuels": [
+        { "id": "p91", "label": "91/93" },
+        { "id": "e30", "label": "E30" },
+        { "id": "e85", "label": "E85" }
+      ]
+    },
+    "turboClasses": {
+      "proposal": "Same SKU-list rule as the S58. upgraded = stock-location upgrades. big = none sourced.",
+      "upgraded": ["n55_pure_s2_ewg", "n55_pure_s2_pwg", "n55_vtt_s1"],
+      "big": []
+    },
+    "communityStats": null
+  },
+
+  "models": [
+    {
+      "id": "bmw_e82_135i_n55", "label": "135i (N55)", "years": "2011-2013", "chassis": "E82/E88", "body": "coupe/convertible",
+      "drivetrains": ["rwd"], "trans": ["6mt"], "transNote": "auto/DCT option not sourced this session",
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia N55B30M0), converted. US marketing figure 300 lb-ft not sourced for the 135i specifically.",
+      "t060": null, "t60130": null, "et": null, "trap": null,
+      "sources": [ { "what": "hp/torque (EU 302 bhp listed; US 300 hp)", "url": "https://en.wikipedia.org/wiki/BMW_N55", "check": "F" } ],
+      "confidence": { "hp": "medium", "t060": "none", "et": "none", "t60130": "none" },
+      "notes": "0-60specs 135i rows are all N54 years except the 2013 135is."
+    },
+    {
+      "id": "bmw_e82_135is", "label": "135is", "years": "2013", "chassis": "E82/E88", "body": "coupe/convertible",
+      "drivetrains": ["rwd"], "trans": ["6mt"], "transNote": "auto/DCT option not sourced this session",
+      "hp": 320, "torque": 332, "torqueNote": "450 N·m (Wikipedia N55B30 235 kW row lists 135is), converted. US figure not sourced.",
+      "t060": 4.6, "t60130": null, "et": 13.3, "trap": 107,
+      "sources": [
+        { "what": "C&D 2013 135is 6M 4.6 / 13.3 @ 107", "url": "https://www.0-60specs.com/bmw/135i-0-60-times", "check": "F" },
+        { "what": "torque", "url": "https://en.wikipedia.org/wiki/BMW_N55", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "low-medium (1 test)", "et": "low-medium", "t60130": "none" }
+    },
+    {
+      "id": "bmw_e9x_335i_n55", "label": "335i (E9x, N55)", "years": "2011-2013", "chassis": "E90/E92/E93", "body": "sedan/coupe/convertible",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["6mt", "auto"],
+      "hp": 300, "torque": 300,
+      "t060": 4.8, "t60130": null, "et": 13.6, "trap": 106,
+      "sources": [
+        { "what": "hp/torque 300/300 for 2011 335i N55", "url": "https://8020automotive.com/bmw-335i-horsepower-torque/", "check": "S" },
+        { "what": "C&D 2011 sedan 6M 4.8 / 13.6 @ 106; C&D 2011 coupe 6M 5.0 / 13.7 @ 106", "url": "https://www.0-60specs.com/bmw/335i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "medium-high", "t060": "medium", "et": "medium", "t60130": "none" },
+      "notes": "0-60specs does not tag engine per row; 2011 E9x 335i sedan/coupe were N55 (335is stayed N54)."
+    },
+    {
+      "id": "bmw_f30_335i", "label": "335i (F30)", "years": "2012-2015", "chassis": "F30/F31/F34", "body": "sedan/wagon/GT",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["8at", "6mt"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia), converted",
+      "t060": 4.6, "t60130": null, "et": 13.3, "trap": 105,
+      "byDrivetrain": { "xdrive": { "t060": 4.4, "et": 13.0, "trap": 105.4, "src": "MT 2013 335i xDrive" } },
+      "sources": [
+        { "what": "C&D 2013 RWD 8A 4.6 / 13.3 @ 105; R&T 4.9 / 13.5; MT 2012 4.7 / 13.3; C&D 2015 xDrive 4.6 / 13.3 @ 105", "url": "https://www.0-60specs.com/bmw/335i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high (6+ tests)", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "bmw_f32_435i", "label": "435i", "years": "2014-2016", "chassis": "F32/F33/F36", "body": "coupe/convertible/Gran Coupe",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["8at", "6mt"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia), converted",
+      "t060": 4.9, "t60130": null, "et": 13.5, "trap": 105,
+      "byDrivetrain": { "xdrive": { "t060": 4.4, "et": 13.1, "trap": 107, "src": "C&D 2014 xDrive coupe" } },
+      "sources": [
+        { "what": "C&D 2015 Gran Coupe RWD 4.9 / 13.5 @ 105; C&D 2014 xDrive 4.4 / 13.1 @ 107; C&D 2014 6M 5.2 / 13.7 @ 105", "url": "https://www.0-60specs.com/bmw/435i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" },
+      "notes": "All 435i are EWG (4\" downpipe)."
+    },
+    {
+      "id": "bmw_f22_m235i", "label": "M235i", "years": "2014-2016", "chassis": "F22/F23", "body": "coupe/convertible",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["8at", "6mt"],
+      "hp": 320, "torque": null, "torqueNote": "Wikipedia gives no torque for N55B30O0. Not sourced.",
+      "t060": 4.3, "t60130": null, "et": 12.9, "trap": 109,
+      "byTrans": { "6mt": { "t060": 4.9, "et": 13.4, "trap": 106, "src": "C&D 2014/2015 6M" } },
+      "sources": [
+        { "what": "hp and C&D 2014 8A 4.3 / 12.9 @ 109; MT 4.4 / 13.0; C&D 2015 xDrive 4.5 / 13.2 @ 105", "url": "https://www.0-60specs.com/bmw/m235i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high (9 tests)", "et": "high", "t60130": "none" },
+      "notes": "0-60specs page also holds 2020+ M235i Gran Coupe (B48 four-cylinder) rows: exclude those."
+    },
+    {
+      "id": "bmw_f87_m2", "label": "M2", "years": "2016-2018", "chassis": "F87", "body": "coupe",
+      "drivetrains": ["rwd"], "trans": ["dct", "6mt"],
+      "hp": 365, "torque": 369, "torqueNote": "500 N·m (Wikipedia N55B30T0 272 kW variant), converted",
+      "t060": 4.0, "t60130": null, "et": 12.5, "trap": 113,
+      "byTrans": { "6mt": { "t060": 4.2, "et": 12.7, "trap": 113, "src": "C&D 2016 6M" } },
+      "sources": [
+        { "what": "C&D 2016 7A 4.0 / 12.5 @ 113; C&D 2017 7A 4.1 / 12.7 @ 110; R&T 2016 6M 4.2 / 12.7", "url": "https://www.0-60specs.com/bmw/m2-0-60-times", "check": "F" },
+        { "what": "torque", "url": "https://en.wikipedia.org/wiki/BMW_N55", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" },
+      "notes": "N55 M2 only. 2019+ M2 Competition/CS are S55: see bmw-s55.json."
+    },
+    {
+      "id": "bmw_f10_535i", "label": "535i (F10)", "years": "2011-2016", "chassis": "F10", "body": "sedan",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["8at", "6mt"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia), converted",
+      "t060": 5.4, "t60130": null, "et": 14.0, "trap": 100,
+      "sources": [
+        { "what": "C&D 2011 8A 5.4 / 14.0 @ 100; MT 2012 5.5 / 14.0; C&D 2014 xDrive 5.3 / 13.9 @ 100", "url": "https://www.0-60specs.com/bmw/535i-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "bmw_f25_x3_35i", "label": "X3 xDrive35i", "years": "2011-2017", "chassis": "F25", "body": "SUV",
+      "drivetrains": ["xdrive"], "trans": ["8at"],
+      "hp": 300, "torque": 295, "torqueNote": "400 N·m (Wikipedia), converted",
+      "t060": 5.3, "t60130": null, "et": 13.9, "trap": 100,
+      "sources": [
+        { "what": "C&D 2015 5.3 / 13.9 @ 100; MT 2011 5.6 / 14.2 @ 96.7; MotorWeek 2011 6.0 / 14.6", "url": "https://www.0-60specs.com/bmw/x3-m-0-60-times", "check": "F" }
+      ],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" }
+    }
+  ],
+
+  "slots": [
+    {
+      "id": "ecu_s1", "cat": "Engine", "name": "Stage 1 ECU Tune",
+      "desc": "Flash or piggyback. bootmod3 covers F-chassis only; MHD and COBB cover E-chassis N55 too.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["cai", "chargepipe"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "n55_bm3_s1", "brand": "bootmod3", "label": "N55 F-series licence, OTS Stage 1", "short": "bootmod3 S1",
+          "price": 595, "priceNote": "$595 licence incl. 1 OTS map; $50 map pack for all F-chassis OTS maps", "priceSeller": "bmwtuning.co guide", "priceCheck": "F",
+          "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-n55-bm3-f-chassis-tuning-guide/", "urlCheck": "F (guide page, not a shop page; bootmod3.com blocks fetches)",
+          "gain": { "hp": "330-340", "tq": "355-365", "unit": "whp/wtq total", "fuel": "93", "also91": "320-330 / 350-360", "alsoACN91": "315-325 / 345-355", "basis": "bmwtuning.co, EWG N55s on a Dynojet", "source": "https://bmwtuning.co/bmw-n55-bm3-f-chassis-tuning-guide/", "check": "F" },
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2", "bmw_f10_535i", "bmw_f25_x3_35i"], "chassis": "F" },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "n55_mhd_s1", "brand": "MHD", "label": "Super License N55 (F-series), OTS Stage 1", "short": "MHD S1",
+          "price": 595, "priceNote": "Manji 595; Speed Logic 570", "priceSeller": "Manji USA", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-n55", "urlCheck": "S (listed on mhdtuning.com homepage, F; page 429)",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2", "bmw_f10_535i", "bmw_f25_x3_35i"], "chassis": "F", "notes": "E-series N55 is a separate MHD product (https://mhdtuning.com/products/mhd-super-license-for-n55e, price not sourced)." },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "n55_cobb_ap", "brand": "COBB", "label": "Accessport V3 AP3-BMW-002 (N55)", "short": "COBB AP",
+          "price": 715, "priceNote": "Turner 715 (also seen 650)", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-183979-cobb-tuning-accessport-v3-135i-335i-n55-engine-2011", "urlCheck": "S (cobbtuning.com 403)",
+          "gain": { "hp": 56, "tq": null, "unit": "hp (basis not stated)", "fuel": "93", "also91": 32, "basis": "Turner listing (+32 hp 91 / +56 hp 93)", "source": "https://www.turnermotorsport.com/p-183979-cobb-tuning-accessport-v3-135i-335i-n55-engine-2011", "check": "S" },
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e9x_335i_n55"], "chassis": "E", "notes": "Turner title: '135i 335i (N55 Engine 2011)'. Later-year/F-chassis coverage not confirmed." },
+          "stages": ["stock", "s1", "s2"]
+        },
+        {
+          "id": "n55_jb4_f", "brand": "Burger Motorsports", "label": "JB4 Tuner, F-chassis N55", "short": "JB4",
+          "price": 529, "priceNote": "Speed Logic 529; BMP 559 (E-chassis N55 JB4)", "priceSeller": "Speed Logic", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://reach.dog/shop/speed-logic/products/f-chassis-n55-jb4", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "chassis": "F", "notes": "E-chassis N55 JB4 is a separate harness (Type B for mid-2012+ E-chassis per Turner). Off-road only per Burger terms." },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "cat": "Engine", "name": "Stage 2 ECU Tune",
+      "desc": "bm3 N55 Stage 2 = intake + FMIC. Stage 2+ (EWG cars only) adds a downpipe.",
+      "reusedFrom4T": true,
+      "requires": ["intercooler"], "recommends": ["cai", "downpipe", "chargepipe"], "conflicts": ["ecu_s1"],
+      "slotNote": "4.0T ecu_s2 requires downpipe+cai. The sourced N55 Stage 2 requires an FMIC instead; Stage 2+ adds the downpipe. 2 variants (maps ship in the licences).",
+      "variants": [
+        {
+          "id": "n55_bm3_s2", "brand": "bootmod3", "label": "OTS Stage 2 / 2+ (in N55 licence)", "short": "bootmod3 S2",
+          "price": 0, "priceNote": "Included in n55_bm3_s1 licence (+$50 map pack)", "priceCheck": "F",
+          "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-n55-bm3-f-chassis-tuning-guide/", "urlCheck": "F (guide)",
+          "gain": { "hp": "350-360", "tq": "380-400", "unit": "whp/wtq total", "fuel": "93", "alsoE30": "370-390 / 410-430", "stage2plusE30": "400-425 / 420-460 (EWG, adds downpipe)", "basis": "bmwtuning.co, Dynojet", "source": "https://bmwtuning.co/bmw-n55-bm3-f-chassis-tuning-guide/", "check": "F" },
+          "fit": { "models": ["as n55_bm3_s1"], "chassis": "F", "wastegate": "Stage 2+ EWG only" },
+          "stages": ["s2"]
+        },
+        {
+          "id": "n55_mhd_s2", "brand": "MHD", "label": "OTS Stage 2 (in Super License)", "short": "MHD S2",
+          "price": 0, "priceNote": "Included with n55_mhd_s1", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-n55", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["as n55_mhd_s1"] },
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "tcu_tune", "cat": "Drivetrain", "name": "TCU / ZF8 Transmission Tune",
+      "desc": "ZF 8HP shift software (F-chassis autos).",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "slotNote": "1 variant, no US price.",
+      "variants": [
+        {
+          "id": "n55_xhp", "brand": "xHP (xAutomotive)", "label": "TCU Flash, 8-speed F-series", "short": "xHP TCU",
+          "price": null, "priceLocal": { "amount": 350, "currency": "GBP", "seller": "DC Prestige (UK, workshop-install only)" }, "priceNote": "No US price for the F-series licence found", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://dcprestige.co.uk/products/xhp-8-speed-zf-8hp-transmission-tune", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f10_535i", "bmw_f25_x3_35i"], "trans": ["8at"] },
+          "stages": ["s1", "s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "cai", "cat": "Intake", "name": "Cold Air / High-Flow Intake",
+      "desc": "Recommended (not required) at Stage 1; part of bm3 Stage 2.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "slotNote": "No E-chassis N55 intake priced today.",
+      "variants": [
+        {
+          "id": "n55_eventuri", "brand": "Eventuri", "label": "Carbon Intake EVE-N55-CF-INT", "short": "Eventuri",
+          "price": 1475, "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-F30-335i_xDrive-N55_3.0L/Engine/Intake/11", "urlCheck": "S (ECS category)",
+          "gain": null,
+          "fit": { "models": ["F-chassis N55 (exact list not captured)"], "chassis": "F" },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_turner_carbon", "brand": "Turner Motorsport", "label": "Enclosed Carbon Intake (F30/F32/F22 N55)", "short": "Turner carbon",
+          "price": 900.59, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-568148-turner-motorsport-carbon-enclosed-intake-n55-m2-f30-335i/", "urlCheck": "S",
+          "gain": { "hp": 7, "tq": 14, "unit": "whp/wtq (Turner dyno)", "basis": "vendor claim", "source": "https://www.turnermotorsport.com/p-568148-turner-motorsport-carbon-enclosed-intake-n55-m2-f30-335i/", "check": "S" },
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "chassis": "F", "notes": "Listing text says 2012-2015 F30 335i incl. xDrive." },
+          "stages": ["stock", "s1", "s2"]
+        },
+        {
+          "id": "n55_afe_m2", "brand": "aFe", "label": "Cold Air Intake (F87 M2 N55)", "short": "aFe",
+          "price": 966.99, "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-F30-335i_xDrive-N55_3.0L/Engine/Performance/Intake/AFE/", "urlCheck": "S (ECS category)",
+          "gain": null,
+          "fit": { "models": ["bmw_f87_m2"], "notes": "ECS text describes an F87 M2 kit; confirm before showing for F30." },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "chargepipe", "cat": "Intake", "name": "Charge Pipe Upgrade",
+      "desc": "Replaces the factory plastic charge pipe.",
+      "newSlot": true,
+      "whyNew": "See bmw-s58.json.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_mishimoto_cp", "brand": "Mishimoto", "label": "Performance Charge Pipe Kit (N55, F-chassis)", "short": "Mishimoto",
+          "price": 314.96, "priceList": 349.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-charge-pipe-kit-bmw-n55-2011-2018.html", "urlCheck": "F",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2", "bmw_f25_x3_35i"], "notes": "Part MMICP-N55-11. Page lists F30, F25, F26, F20, F21, F22-F23-E82-E88 (2011-2018). Confirm the E82 entry against the separate E-chassis VRSF pipe." },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_vrsf_cp_e", "brand": "VRSF", "label": "Charge Pipe Upgrade (E82/E88/E90/E92 N54/N55)", "short": "VRSF",
+          "price": 179.99, "priceNote": "BMP 179.99 (V-band turbo-outlet kit); OEM-DV-flange version seen at 149.99/129.99", "priceSeller": "BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/vrsf-charge-pipe-upgrade-e82-e88-e90-e92-n54-n55", "urlCheck": "S (vrsf.com DNS failure today)",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e82_135is", "bmw_e9x_335i_n55"], "chassis": "E", "notes": "Separate SKU for 335d-tank / relocated-intake cars." },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_vrsf_cp_f", "brand": "VRSF", "label": "Charge Pipe Kit (F2x/F3x N55 RWD auto)", "short": "VRSF F",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.uspmotorsports.com/product/vrsf-charge-pipe-kit-for-f2xf3x-bmw-m2m135im235i335i435i-n55-rwd-auto-75559840", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "notes": "Title says RWD auto." },
+          "stages": ["s1", "s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "downpipe", "cat": "Exhaust", "name": "High-Flow Downpipe",
+      "desc": "Stage 2+ part on EWG cars. PWG cars (to ~07/2013) take 3.5\"; EWG cars and all M235i/435i/M2 take 4\".",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_arm_dp_f", "brand": "ARM Motorsports", "label": "N55 Catted Downpipe F3X 4\" EWG", "short": "ARM 4\"",
+          "price": 447, "priceList": 497, "priceSeller": "BMP Tuning (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/arm-motorsports-n55-catted-downpipe-f3x-4-ewg", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "wastegate": "EWG" },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "n55_vrsf_dp_f35", "brand": "VRSF", "label": "Catted Downpipe 3.5\" (F-chassis to 07/13)", "short": "VRSF 3.5\"",
+          "price": 479.99, "priceSeller": "BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/collections/vrsf/products/vrsf-catted-downpipe-f22-f23-f87-f30-f32-f33-f36-n55", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i"], "wastegate": "PWG", "notes": "Up to 07/13 build. Later cars need the 4\" version." },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "n55_vrsf_dp_e", "brand": "VRSF", "label": "High Flow Catted Downpipe (E8x/E9x N55)", "short": "VRSF E",
+          "price": 489.99, "priceSeller": "Turner (BMP same for 3.5\" ceramic version)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-585057-vrsf-high-flow-catted-downpipe/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e82_135is", "bmw_e9x_335i_n55"], "chassis": "E" },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "n55_ofs_dp_pwg", "brand": "OneFastShop", "label": "N55 PWG 3.5\" Catless Downpipe", "short": "OFS catless",
+          "price": 250, "priceSeller": "OneFastShop (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://onefastshop.com/products/n55-pwg-3-5-catless-downpipe-bmw-335i-m135i-2012-2013", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i"], "wastegate": "PWG", "notes": "Off-road only. PWG cars to 07/2013 only." },
+          "stages": ["s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "intercooler", "cat": "Intercooler", "name": "Front-Mount Intercooler",
+      "desc": "Air-to-air FMIC. Part of bm3 N55 Stage 2.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_mishimoto_ic_f", "brand": "Mishimoto", "label": "Intercooler, Silver (F22/F30 2012-2016) MMINT-F30-12SL", "short": "Mishimoto F",
+          "price": 419.97, "priceList": 599.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/intercooler-silver-fits-bmw-f22-30-2012-2016.html", "urlCheck": "F",
+          "gain": { "hp": 10, "tq": 8, "unit": "whp/wtq", "fuel": "stock tune", "basis": "Mishimoto test on a 2017 M2", "source": "https://www.mishimoto.com/intercooler-silver-fits-bmw-f22-30-2012-2016.html", "check": "F" },
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "notes": "F22/F23/F30/F31/F32/F33/F34/F87. F33 convertible and M2 need the core-support brace removed/modified." },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_wagner_evo1_f", "brand": "Wagner Tuning", "label": "EVO 1 Competition Intercooler 200001046", "short": "Wagner EVO1",
+          "price": 490, "priceNote": "Uro / MA Performance 490; BimmerWorld 550", "priceSeller": "UroTuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/wagner-tuning-competition-evo-1-fmic-bmw-f2x-f3x-n20-n55-200001046", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "chassis": "F" },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "n55_mishimoto_ic_e", "brand": "Mishimoto", "label": "Intercooler, Silver (335i/335xi/135i 2007-2013) MMINT-E90-07", "short": "Mishimoto E",
+          "price": 349.97, "priceList": 499.95, "priceSeller": "Mishimoto", "priceCheck": "F",
+          "buyUrl": "https://www.mishimoto.com/performance-intercooler-fits-bmw-335i-335xi-135i-2007-2013-silver.html", "urlCheck": "F",
+          "gain": { "hp": 20, "tq": null, "unit": "hp (basis not stated)", "basis": "Mishimoto '20+ hp'; IAT -35°F", "source": "https://www.mishimoto.com/performance-intercooler-fits-bmw-335i-335xi-135i-2007-2013-silver.html", "check": "F" },
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e82_135is", "bmw_e9x_335i_n55"], "chassis": "E", "notes": "Same part fits N54 (see n54_mishimoto_ic)." },
+          "stages": ["s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_wagner_evo2_e", "brand": "Wagner Tuning", "label": "EVO 2 Competition Intercooler Kit 200001044", "short": "Wagner EVO2",
+          "price": 850, "priceSale": 719.10, "priceSeller": "Turner 850; UroTuning sale 719.10", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-387864-wagner-evo-2-competition-intercooler-kit-bmw-e82-e90/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e82_135is", "bmw_e9x_335i_n55"], "chassis": "E", "notes": "Listed for E8x/E9x N54/N55." },
+          "stages": ["s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "turbo_upgrade", "cat": "Turbos", "name": "Turbo Upgrade",
+      "desc": "Stock-location single-turbo upgrade. PWG vs EWG SKUs differ.",
+      "reusedFrom4T": true,
+      "requires": ["downpipe"], "recommends": ["port_inj", "lpfp", "hpfp", "flex_fuel", "intercooler"], "conflicts": [],
+      "slotNote": "No ecu_custom slot yet.",
+      "variants": [
+        {
+          "id": "n55_pure_s2_ewg", "brand": "Pure Turbos", "label": "N55 Stage 2 Turbo Upgrade (EWG) PURE-N55-0004KT", "short": "Pure S2 EWG",
+          "price": 3114.99, "priceNote": "BimmerWorld F30 kit 2,499.99-3,294.99 by options", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-578281-n55-pure-stage-2-turbo-upgrade/", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "wastegate": "EWG" },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "n55_pure_s2_pwg", "brand": "Pure Turbos", "label": "N55 Stage 2 Turbo Upgrade (PWG)", "short": "Pure S2 PWG",
+          "price": 2906.99, "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-578278-n55-pure-stage-2-turbo-upgrade/", "urlCheck": "S",
+          "turboClass": "upgraded",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e9x_335i_n55", "bmw_f30_335i (early PWG)", "bmw_f25_x3_35i"], "wastegate": "PWG", "notes": "Turner's PWG page title names E70/71 F25/26; E-chassis fit to be confirmed." },
+          "stages": ["upgraded"]
+        },
+        {
+          "id": "n55_vtt_s1", "brand": "Vargas Turbo Technologies", "label": "N55 Stage 1 Turbo", "short": "VTT S1",
+          "price": 1254, "priceNote": "another listing 1,109.99-1,329.99", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/c-596-bmw-turbo-upgrades", "urlCheck": "S (category)",
+          "turboClass": "upgraded",
+          "gain": null,
+          "fit": { "models": ["N55 (chassis not captured)"] },
+          "stages": ["upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "port_inj", "cat": "Fueling", "name": "Port Injection",
+      "desc": "Port injectors on top of DI for E85 past the DI limit.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["lpfp", "flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_fuelit_pi_f", "brand": "Fuel-It!", "label": "F-Series N55 Port Injection FT-FI-FN55PI", "short": "Fuel-It PI",
+          "price": 1149.95, "priceSeller": "UroTuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bmw-f-series-n55-port-injection-ft-fi-fn55pi", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "chassis": "F", "notes": "Off-road use only per Turner's Fuel-It listing." },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n55_bmp_pi", "brand": "Black Market Parts", "label": "Port Injection Kit N54/N55 (750cc)", "short": "BMP PI",
+          "price": 689.99, "priceSeller": "BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/black-market-parts-port-injection-kit-n54-n55", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n55"], "chassis": "E", "notes": "Listed for E90 335i N54/N55. Needs a port-injection controller." },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n55_fuelit_diy_e", "brand": "Fuel-It!", "label": "N55 E-Series DIY Port Injection Kit FT-FI-N55DIY", "short": "Fuel-It DIY",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bmw-n55-e-series-diy-port-injection-kit-ft-fi-n55diy", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e82_135is", "bmw_e9x_335i_n55"], "chassis": "E" },
+          "stages": ["upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "meth", "cat": "Fueling", "name": "Water/Methanol Injection",
+      "desc": "Charge cooling and octane on pump gas. A common stand-alone step on N54/N55.",
+      "newSlot": true,
+      "whyNew": "On the 4.0T, meth is one variant inside port_inj (the AEM kit). On N54/N55 it is its own rung (run with or without port injection, often with a JB4), so a separate slot stops the planner treating meth and port injection as alternatives.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "slotNote": "1 N55 variant priced (the Snow kit is N54/N55).",
+      "variants": [
+        {
+          "id": "n55_snow_s2", "brand": "Snow Performance", "label": "Stage 2 Boost Cooler N54/N55 Direct Port Water Injection Kit", "short": "Snow Stage 2",
+          "price": 1503.90, "priceList": 2105.46, "priceSeller": "Coyote Direct / BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/sno-2169-brd", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["N54/N55 generally (model list not captured)"] },
+          "stages": ["s1", "s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "hpfp", "cat": "Fueling", "name": "High-Pressure Fuel Pump",
+      "desc": "DI pump upgrade for E-blends.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_dorch_ds15", "brand": "Dorch Engineering", "label": "N55 DS15 HPFP Upgrade", "short": "Dorch DS15",
+          "price": 919.20, "priceList": 1149, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
+          "buyUrl": "https://dorchengineering.com/product/n55-ds15-hpfp-upgrade", "urlCheck": "F (Dorch N55 category)",
+          "gain": null,
+          "fit": { "models": ["N55 (chassis list not captured)"] },
+          "stages": ["s2", "upgraded"]
+        },
+        {
+          "id": "n55_dorch_ds25", "brand": "Dorch Engineering", "label": "N55 DS25 HPFP Upgrade", "short": "Dorch DS25",
+          "price": 1444.15, "priceList": 1699, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
+          "buyUrl": "https://dorchengineering.com/product/n55-ds25-hpfp-upgrade", "urlCheck": "F",
+          "gain": null,
+          "fit": { "models": ["N55"] },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n55_dorch_ds3", "brand": "Dorch Engineering", "label": "N55 DS3 HPFP Upgrade", "short": "Dorch DS3",
+          "price": 1839.20, "priceList": 2299, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
+          "buyUrl": "https://dorchengineering.com/product/n55-ds3-hpfp-upgrade", "urlCheck": "F",
+          "gain": null,
+          "fit": { "models": ["N55"] },
+          "stages": ["big"]
+        },
+        {
+          "id": "n55_prw_gauntlet", "brand": "Precision Raceworks", "label": "N55 Gauntlet HPFP Upgrade 201-0423", "short": "PRW Gauntlet",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-precision-raceworks-parts/n55-gauntlet-hpfp-upgrade/201-0423~prw/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["N55"] },
+          "stages": ["s2", "upgraded"]
+        }
+      ]
+    },
+    {
+      "id": "lpfp", "cat": "Fueling", "name": "Low-Pressure (In-Tank) Fuel Pump",
+      "desc": "In-tank pump upgrade; first limit on E-blends.",
+      "newSlot": true,
+      "whyNew": "See bmw-s58.json.",
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_fuelit_s3_f", "brand": "Fuel-It!", "label": "F-Series N55 Walbro Stage 3 LPFP Upgrade FT-FF-WS3U", "short": "Fuel-It S3 F",
+          "price": 949.95, "priceNote": "Burger lists the F-chassis N55/N20 kit at 899.95", "priceSeller": "UroTuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://urotuning.com/products/bmw-f-series-n55-walbro-stage-3-lpfp-upgrade-ft-ff-ws3u", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "chassis": "F" },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n55_fuelit_s3_e", "brand": "Fuel-It!", "label": "E-Chassis Dual Walbro Stage 3 LPFP Upgrade (N54/N55)", "short": "Fuel-It S3 E",
+          "price": 999, "priceSeller": "Burger Motorsports (search text)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://burgertuning.com/products/fuel-it-bmw-e-chassis-dual-walbro-stage-3-lpfp-upgrade", "urlCheck": "S (429)",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e82_135is", "bmw_e9x_335i_n55"], "chassis": "E" },
+          "stages": ["upgraded", "big"]
+        },
+        {
+          "id": "n55_prw_s3_e", "brand": "Precision Raceworks", "label": "High Performance Fuel Pump Kit Stage 3 (E-Chassis N52/N54/N55) 601-0110", "short": "PRW S3 E",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-5216002-bmw-e9xe8x-bucketed-performance-fuel-pump-stage-3/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e82_135is", "bmw_e9x_335i_n55"], "chassis": "E" },
+          "stages": ["upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "flex_fuel", "cat": "Fueling", "name": "Flex Fuel / Ethanol Kit",
+      "desc": "Ethanol sensor for E-blend maps.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": ["lpfp", "hpfp"], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_fuelit_flex_f", "brand": "Fuel-It!", "label": "N55 F-Series Flex Fuel Kit FT-FK-N55F", "short": "Fuel-It flex F",
+          "price": 499.95, "priceSeller": "UroTuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/fuel-it-bmw-n55-f-series-flex-fuel-kit-ft-fk-n55f", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2"], "chassis": "F" },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n55_fuelit_flex_5", "brand": "Fuel-It!", "label": "Flex Fuel Kit N54/N55 5 Series (non BMS/FI PI)", "short": "Fuel-It flex 5",
+          "price": 464.99, "priceNote": "BMS/FI PI version 575.99", "priceSeller": "Turner", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-21242701-fuel-it-flex-fuel-kit-n54n55-5-series/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f10_535i"], "notes": "5 Series only per title." },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        },
+        {
+          "id": "n55_mhd_flex", "brand": "MHD", "label": "MHD FlexFuel Kit", "short": "MHD flex",
+          "price": null, "priceCheck": "none",
+          "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["N55 (fitment not captured)"] },
+          "stages": ["s1", "s2", "upgraded", "big"]
+        }
+      ]
+    },
+    {
+      "id": "catback", "cat": "Exhaust", "name": "Cat-Back Exhaust",
+      "desc": "Sound and weight.",
+      "reusedFrom4T": true,
+      "requires": [], "recommends": [], "conflicts": [],
+      "variants": [
+        {
+          "id": "n55_awe_touring_f30", "brand": "AWE", "label": "Touring Edition Cat-Back (F30 335i)", "short": "AWE Touring",
+          "price": 1606, "priceList": 2007.99, "priceNote": "another ECS page from 1,595", "priceSeller": "ECS Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-F30-335i-N55_3.0L/Exhaust/Performance/", "urlCheck": "S (ECS category)",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i"] },
+          "stages": ["stock", "s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_afe_xp_f30", "brand": "aFe", "label": "MACH Force-Xp 3\" 304SS Cat-Back (black tips)", "short": "aFe Force-Xp",
+          "price": 2238, "priceSeller": "BTR Car Customs / Aetheris (Turner back-ordered)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-557830-mach-force-xp-304-stainless-steel-cat-back-exhaust-system-wblack-tips-bmw-335i-f30-12-15-435i-f32f33-14-16-l6-30l-t-n55/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i"] },
+          "stages": ["stock", "s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_vrsf_cb_e", "brand": "VRSF", "label": "3.5\" Stainless Street Cat-Back (E90/E92 N54/N55 RWD)", "short": "VRSF 3.5\"",
+          "price": 879.99, "priceSeller": "Turner / BMP Tuning", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/collections/bmw/products/vrsf-3-5-catback-exhaust-e90-e92-n54-n55-rwd", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n55"], "drivetrains": ["rwd"] },
+          "stages": ["stock", "s1", "s2", "upgraded"]
+        },
+        {
+          "id": "n55_ecs_cb_e", "brand": "ECS Tuning", "label": "N54/N55 Cat-Back Exhaust (E90/E92 335)", "short": "ECS",
+          "price": 999.99, "priceList": 1105.99, "priceSeller": "Turner (sale)", "priceCheck": "S",
+          "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-30231261-n54n55-cat-back-exhaust/", "urlCheck": "S",
+          "gain": null,
+          "fit": { "models": ["bmw_e9x_335i_n55"] },
+          "stages": ["stock", "s1", "s2", "upgraded"]
+        }
+      ]
+    }
+  ],
+
+  "tuneGains": {
+    "stages": [
+      { "stage": "stock", "fuel": "-", "gain": "~270 whp typical stock F30 (dyno unstated)", "who": "Vivid Racing blog", "source": "https://vividracing.com/blog/how-tuning-a-f30-bmw-335i-truly-changes-the-driving-experience", "check": "S" },
+      { "stage": "s1", "fuel": "ACN91 / 91 / 93", "gain": "315-325 / 320-330 / 330-340 whp; 345-355 / 350-360 / 355-365 wtq", "who": "bootmod3 OTS, bmwtuning.co (EWG N55, Dynojet)", "source": "https://bmwtuning.co/bmw-n55-bm3-f-chassis-tuning-guide/", "check": "F" },
+      { "stage": "s2 (intake + FMIC)", "fuel": "91 / 93 / race / E30", "gain": "340-350 / 350-360 / 370-390 / 370-390 whp", "who": "same", "source": "same", "check": "F" },
+      { "stage": "s2+ (EWG, + downpipe)", "fuel": "race / E30", "gain": "400-420 / 400-425 whp", "who": "same", "source": "same", "check": "F" },
+      { "stage": "s1 (COBB)", "fuel": "91 / 93", "gain": "+32 hp / +56 hp", "who": "COBB via Turner listing", "source": "https://www.turnermotorsport.com/p-183979-cobb-tuning-accessport-v3-135i-335i-n55-engine-2011", "check": "S" }
+    ],
+    "ethanol": [
+      { "platform": "N55 F-chassis (bm3)", "from": "93", "to": "E30", "whp": "+20 to +30 whp at Stage 2 (350-360 → 370-390)", "evidence": "bmwtuning.co", "check": "F" }
+    ],
+    "otsVsCustomPeak": null,
+    "rollingAnchor": null,
+    "disclaimer": "Reference figures are vendor/third-party estimates, not guarantees."
+  },
+
+  "legalFlags": [
+    "Trademarks: BMW model names; no logos; 'BMW N55 board' naming per MP-1.",
+    "Catless downpipes (n55_ofs_dp_pwg) off-road only. Fuel-It F-series port injection listed 'off-road use only'. Burger JB4 off-road only.",
+    "COBB Accessport: 'Accessport' is a COBB trademark; label uses COBB's own product name."
+  ],
+  "gaps": [
+    "No owner-Dragy stock 60-130 for any N55 car.",
+    "xDrive loss not usable; RWD loss is a single blog generalisation.",
+    "M235i torque not sourced (Wikipedia blank). 135i N55 has no instrumented test row.",
+    "E-chassis bm3 does not exist; MHD E-series licence price not sourced.",
+    "Only 1 meth kit; F-chassis Stage 2 turbo options beyond Pure/VTT not researched."
+  ]
+}
