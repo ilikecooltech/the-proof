@@ -358,10 +358,16 @@ export const editMarkerFor = run =>
  * changes a measured value or adds a video to a claim; the SQL's status_of
  * then ignores video_url on that row, and so does the client. (The app never
  * writes evidence_kind itself, so a new row reads null.)
+ * BUG-092: that column is only trusted once the SQL is live (`sqlLive`, from
+ * VITE_VERIFIED_EDITS_SQL in App.jsx). loadRuns selects "*", and prod's runs
+ * may already have an evidence_kind column holding 'none' (or defaulting to
+ * it) that this SQL never wrote; read with the flag off, every video-verified
+ * run would show CLAIM with false words. Flag off: only the note marker's
+ * "nv" decides. Defaults to off, so a caller that forgets the flag is safe.
  */
-export function editStateFromRow(row, marker) {
+export function editStateFromRow(row, marker, { sqlLive = false } = {}) {
   const mismatch = row?.edited_after_ocr === true || !!marker?.mismatch;
-  const videoNotEvidence = row?.evidence_kind === "none" || !!marker?.videoNotEvidence;
+  const videoNotEvidence = (sqlLive && row?.evidence_kind === "none") || !!marker?.videoNotEvidence;
   const editedAt = row?.edited_at || marker?.at || null;
   return { mismatch, videoNotEvidence, editedAt, edits: marker?.log || [] };
 }

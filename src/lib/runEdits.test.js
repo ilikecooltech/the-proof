@@ -278,9 +278,58 @@ test("BUG-088: the flag is sticky; removing the link leaves a plain claim, re-ad
   const m = parseEditMarker(serializeEditMarker(editMarkerFor(removed)));
   assert.equal(m.videoNotEvidence, true);
   assert.equal(editStateFromRow({}, m).videoNotEvidence, true);
-  assert.equal(editStateFromRow({ evidence_kind: "none" }, null).videoNotEvidence, true);
-  assert.equal(editStateFromRow({ evidence_kind: null }, null).videoNotEvidence, false);
-  assert.equal(runStatus({ ...claimRun({ videoUrl: "https://v" }), ...editStateFromRow({ evidence_kind: "none" }, null) }), "unverified");
+  const LIVE = { sqlLive: true };
+  assert.equal(editStateFromRow({ evidence_kind: "none" }, null, LIVE).videoNotEvidence, true);
+  assert.equal(editStateFromRow({ evidence_kind: null }, null, LIVE).videoNotEvidence, false);
+  assert.equal(runStatus({ ...claimRun({ videoUrl: "https://v" }), ...editStateFromRow({ evidence_kind: "none" }, null, LIVE) }), "unverified");
+});
+
+// ── BUG-092: evidence_kind is only read once the SQL is live ───────────────
+test("BUG-092: flag off, a pre-existing evidence_kind = 'none' doesn't demote a video-verified run", () => {
+  const videoRun = claimRun({ videoUrl: "https://example.com/v" });
+  assert.equal(runStatus(videoRun), "verified", "fixture: a video run is verified");
+  const row = { evidence_kind: "none", edited_after_ocr: null, edited_at: null };
+  for (const opts of [undefined, {}, { sqlLive: false }]) {
+    const st = editStateFromRow(row, null, opts);
+    assert.equal(st.videoNotEvidence, false, `opts=${JSON.stringify(opts)}`);
+    const shown = { ...videoRun, ...st };
+    assert.equal(runStatus(shown), "verified");
+    assert.equal(shown.mismatch, false);
+    assert.equal(editedLabel(shown, NOW), "", "no 'Edited' label either");
+  }
+  // A brand-new video run read back from a table whose column defaults to 'none'.
+  assert.equal(runStatus({ ...videoRun, ...editStateFromRow({ evidence_kind: "none" }, null) }), "verified");
+});
+
+test("BUG-092: flag off, the note marker's nv still decides (BUG-088 keeps working)", () => {
+  const added = applyEdit(claimRun(), formOf(claimRun({ videoUrl: "https://example.com/x" })), AT).run;
+  const m = parseEditMarker(serializeEditMarker(editMarkerFor(added)));
+  for (const ek of [null, undefined, "none", "video"]) {
+    const st = editStateFromRow({ evidence_kind: ek }, m);
+    assert.equal(st.videoNotEvidence, true, `evidence_kind=${ek}`);
+    assert.equal(runStatus({ ...added, ...st }), "unverified");
+  }
+  // A marker without nv (a measured edit) never sets it on its own.
+  assert.equal(editStateFromRow({ evidence_kind: "none" }, { mismatch: true, at: AT, log: [] }).videoNotEvidence, false);
+});
+
+test("BUG-092: flag on, evidence_kind = 'none' behaves exactly as before", () => {
+  const videoRun = claimRun({ videoUrl: "https://example.com/v" });
+  const st = editStateFromRow({ evidence_kind: "none" }, null, { sqlLive: true });
+  assert.equal(st.videoNotEvidence, true);
+  assert.equal(runStatus({ ...videoRun, ...st }), "unverified");
+  assert.equal(editStateFromRow({ evidence_kind: "video" }, null, { sqlLive: true }).videoNotEvidence, false);
+  assert.equal(editStateFromRow({ evidence_kind: null }, { videoNotEvidence: true }, { sqlLive: true }).videoNotEvidence, true);
+  // The other columns don't depend on the flag (unchanged).
+  assert.equal(editStateFromRow({ edited_after_ocr: true }, null).mismatch, true);
+  assert.equal(editStateFromRow({ edited_after_ocr: true }, null, { sqlLive: true }).mismatch, true);
+});
+
+test("BUG-092: every editStateFromRow call in App.jsx passes the SQL flag", () => {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  const calls = app.match(/editStateFromRow\([^)]*\)/g) || [];
+  assert.equal(calls.length, 4);
+  for (const c of calls) assert.ok(c.includes("{ sqlLive: VERIFIED_EDITS_SQL }"), c);
 });
 
 test("BUG-088: an unflagged run writes the same marker as before (no nv key)", () => {

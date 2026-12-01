@@ -4322,7 +4322,7 @@ export default function TheProof() {
         return { id:r.id, date:r.date, type:r.run_type, time:timeVal, mph:r.mph,
           et8th:r.et8th, et:r.et, trap:r.trap, da:r.da, surface:r.surface,
           fuel:r.fuel, tires:r.tires, note, splits, tuneType, datalog, videoUrl:r.video_url,
-          ...editStateFromRow(r, edit) };
+          ...editStateFromRow(r, edit, { sqlLive: VERIFIED_EDITS_SQL }) };
       });
       // Sort client-side: most recent date first
       mapped.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
@@ -4384,7 +4384,7 @@ export default function TheProof() {
       (runRows || []).forEach(r => {
         const t = r.time_val != null ? r.time_val : (r.time != null ? r.time : null);
         const mapped = { type: r.run_type, time: t, et: r.et, trap: r.trap, mph: r.mph, fuel: r.fuel, da: r.da, date: r.date,
-          ...editStateFromRow(editById[r.id], null) };
+          ...editStateFromRow(editById[r.id], null, { sqlLive: VERIFIED_EDITS_SQL }) };
         (runsByUser[r.user_id] || (runsByUser[r.user_id] = [])).push(mapped);
       });
       const joined = (profs || [])
@@ -4915,7 +4915,7 @@ export default function TheProof() {
 
     const mapSaved = (saved) => {
       const unp = unpackNote(saved.note);
-      const editState = editStateFromRow(saved, unp.edit);
+      const editState = editStateFromRow(saved, unp.edit, { sqlLive: VERIFIED_EDITS_SQL });
       // Handle both column names time_val and time
       const savedTime = saved.time_val != null ? saved.time_val : (saved.time != null ? saved.time : r.time);
       return {
@@ -5116,7 +5116,7 @@ export default function TheProof() {
         const unp = unpackNote(saved.note);
         // The trigger may have downgraded more than the client knew (e.g. a
         // legacy row): the database's answer wins, and can only downgrade.
-        const db = editStateFromRow(saved, unp.edit);
+        const db = editStateFromRow(saved, unp.edit, { sqlLive: VERIFIED_EDITS_SQL });
         const merged = { ...next, mismatch: next.mismatch || db.mismatch,
           videoNotEvidence: next.videoNotEvidence || db.videoNotEvidence,
           editedAt: db.editedAt || next.editedAt };
