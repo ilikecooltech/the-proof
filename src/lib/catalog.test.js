@@ -47,3 +47,13 @@ test("S5/D14: xona_5657 is the XR5756, its label says so, and its board count ma
   assert.equal(fit[2].startsWith(`On ${rows.length} board cars · quickest ran ${quickest.toFixed(2)}s`), true, fit[2]);
   assert.ok(!/#\d/.test(fit[2]) && !/#\d/.test(v.notes) && !v.pros.some(p => /#\d/.test(p)), "no rank numbers in copy");
 });
+
+test("hidden-platform data: no torque map, a null price and a null stock hp add nothing and never become 0", () => {
+  const cat = catalogFor({ id: "t", catalog: [
+    { id: "chargepipe", variants: [{ id: "t_cp", brand: "X", label: "Pipe", price: null, buyUrl: "", hp: {} }] },
+    { id: "ecu_s1", variants: [{ id: "t_s1", brand: "X", label: "Tune", price: 500, buyUrl: "", hp: { m: 40 }, torque: { m: null } }] },
+  ] });
+  assert.deepEqual(cat.calcTotals({ chargepipe: "t_cp", ecu_s1: "t_s1" }, "m"), { hp: 40, torque: 0, cost: 500 });
+  assert.equal(cat.buildCrankTotal({ ecu_s1: "t_s1" }, "m", null), null, "no sourced stock hp: no total");
+  assert.equal(cat.buildCrankTotal({ ecu_s1: "t_s1" }, "m", 300), 340);
+});

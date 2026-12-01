@@ -7,15 +7,31 @@
 
 import { AUDI_40T } from "./audi-40t/index.js";
 
-// ── Second board (PX-1: S58 → B58 → 2.5T). Not added until plan phase 2 exits.
-// No S58 data lives in the repo before then; when it does, it is one folder,
-// `./bmw-s58/`, shaped like `./audi-40t/`, with `status: "beta"`:
-//
-// import { BMW_S58 } from "./bmw-s58/index.js";
-// id "bmw-s58", slug "s58", boardName "BMW S58 board", short "BMW S58",
-// drivetrains rwd + xdrive (two loss entries, both starting assumptions),
-// filters drivetrain / trans / chassis / fuel, turboClasses stock / upgraded / big.
+// ── Hidden platforms (DECISIONS.md, 2026-11-30) ─────────────────────────────
+// The top five BMW and Audi engine families are registered now, `status:
+// "hidden"`, each with its own parts library. Users see none of them: they are
+// not in PLATFORMS, so getPlatform(), livePlatforms() and anything rendered from
+// PLATFORMS never return one, and nothing in the app imports HIDDEN_PLATFORMS.
+// Each folder is generated from research JSON (npm run import:catalogs); its
+// catalog, fitment and reference gains sit behind a dynamic import() (plan
+// slice 10), so the 4.0T bundle doesn't carry them. A board goes beta only when
+// its data and the plan's gates are ready: that is when it moves into PLATFORMS.
+import { BMW_S58 } from "./bmw-s58/index.js";
+import { BMW_B58 } from "./bmw-b58/index.js";
+import { BMW_N55 } from "./bmw-n55/index.js";
+import { BMW_S55 } from "./bmw-s55/index.js";
+import { BMW_N54 } from "./bmw-n54/index.js";
+import { AUDI_20T } from "./audi-20t/index.js";
+import { AUDI_25T } from "./audi-25t/index.js";
+import { AUDI_30T_SC } from "./audi-30t-sc/index.js";
+import { AUDI_30T_EA839 } from "./audi-30t-ea839/index.js";
 
+export const HIDDEN_PLATFORMS = [
+  BMW_S58, BMW_B58, BMW_N55, BMW_S55, BMW_N54,
+  AUDI_20T, AUDI_25T, AUDI_30T_SC, AUDI_30T_EA839,
+];
+
+/** The boards the app can show (live or beta). Hidden platforms are never here. */
 export const PLATFORMS = [AUDI_40T];
 
 // The one platform the app shows. A constant until routing lands (plan §4.3).
@@ -45,6 +61,28 @@ export function aboutPlatformLine(p) {
 
 /** Platforms a visitor can pick (design §1.2). Beta boards are reachable by URL only. */
 export const livePlatforms = () => PLATFORMS.filter(p => p.status === "live");
+
+// Built on first use, not at import: nothing at module level may read
+// HIDDEN_PLATFORMS, or the bundler keeps all nine entries in the 4.0T bundle.
+const LOADED = new Map();
+
+/**
+ * Any registered platform, complete with catalog, variantFit and tuneGains. A
+ * live/beta board resolves to its getPlatform() entry; a hidden one loads its
+ * parts chunk first. For scripts, tests and a future beta switch: no
+ * user-facing code calls this today. Rejects on an unknown id.
+ */
+export function loadPlatform(id) {
+  if (BY_ID.has(id)) return Promise.resolve(BY_ID.get(id));
+  const h = HIDDEN_PLATFORMS.find(p => p.id === id);
+  if (!h) return Promise.reject(new Error(`Unknown platform: ${id}`));
+  if (!LOADED.has(id)) {
+    const p = h.loadParts().then(m => ({ ...h, catalog: m.SLOTS, variantFit: m.VARIANT_FIT, tuneGains: m.TUNE_GAINS }));
+    p.catch(() => LOADED.delete(id));          // a failed chunk load can be retried
+    LOADED.set(id, p);
+  }
+  return LOADED.get(id);
+}
 
 // ── "My car isn't listed" (design §1.4, plan §4.2) ──────────────────────────
 // The engine families a visitor can ask for; `platform_requested {family}`

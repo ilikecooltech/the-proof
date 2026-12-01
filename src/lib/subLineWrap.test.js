@@ -12,7 +12,7 @@ import { getPlatform } from "../platforms/index.js";
 import { partsSubLines, buildMapSubLines, partsSubLine, buildMapSubLine, namesOf } from "./partsRow.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const app = readFileSync(join(here, "../App.jsx"), "utf8");
+const app = readFileSync(join(here, "../App.jsx"), "utf8").replace(/\r\n/g, "\n");   // a CRLF (Windows) checkout reads like LF
 const staged = readFileSync(join(here, "../components/StagedParts.jsx"), "utf8");
 const subLine = readFileSync(join(here, "../components/SubLine.jsx"), "utf8");
 const css = cls => {
