@@ -19,7 +19,7 @@ export const BMW_S55 = {
   transmissions: [{ id: "6mt", label: "Manual" }, { id: "dct", label: "DCT" }],
   loss: { rwd: { pct: 0.1, fixedHp: 30, assumed: true, basis: "ASSUMPTION: the Audi 4.0T constants (10% + 30 hp, Mustang-dyno basis) until this drivetrain is calibrated" } },
   filters: [],
-  turboClasses: { upgraded: ["s55_pure_s2hf", "s55_pure_s2p", "s55_pure800"], big: [] },
+  turboClasses: { upgraded: ["s55_pure_s2hf", "s55_pure_s2p", "s55_pure800", "s55_pure700"], big: [] },
   models: MODELS,
   defaultModelId: null,
   setup: { years: [2015, 2016, 2017, 2018, 2019, 2020, 2021], stages: [{ id: "stock", label: "Stock", slot: null }, { id: "s1", label: "STG 1", slot: "ecu_s1" }, { id: "s2", label: "STG 2", slot: "ecu_s2" }], fuels: [{ id: "p91", label: "91/93" }, { id: "e30", label: "E30" }, { id: "e85", label: "E85" }] },

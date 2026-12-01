@@ -229,7 +229,7 @@
           "price": 0, "priceNote": "Included in n55_bm3_s1 licence (+$50 map pack)", "priceCheck": "F",
           "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-n55-bm3-f-chassis-tuning-guide/", "urlCheck": "F (guide)",
           "gain": { "hp": "350-360", "tq": "380-400", "unit": "whp/wtq total", "fuel": "93", "alsoE30": "370-390 / 410-430", "stage2plusE30": "400-425 / 420-460 (EWG, adds downpipe)", "basis": "bmwtuning.co, Dynojet", "source": "https://bmwtuning.co/bmw-n55-bm3-f-chassis-tuning-guide/", "check": "F" },
-          "fit": { "models": ["as n55_bm3_s1"], "chassis": "F", "wastegate": "Stage 2+ EWG only" },
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2", "bmw_f10_535i", "bmw_f25_x3_35i"], "chassis": "F", "wastegate": "Stage 2+ EWG only", "fitNote": "Same licence as n55_bm3_s1 (F-chassis). Stage 2+ maps need an EWG car." },
           "stages": ["s2"]
         },
         {
@@ -237,7 +237,7 @@
           "price": 0, "priceNote": "Included with n55_mhd_s1", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-n55", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["as n55_mhd_s1"] },
+          "fit": { "models": ["bmw_f30_335i", "bmw_f32_435i", "bmw_f22_m235i", "bmw_f87_m2", "bmw_f10_535i", "bmw_f25_x3_35i"], "chassis": "F", "fitNote": "Same F-series licence as n55_mhd_s1. E-chassis N55 is a separate MHD licence (not listed here)." },
           "stages": ["s2"]
         }
       ]
@@ -271,7 +271,7 @@
           "price": 1475, "priceSeller": "ECS Tuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-F30-335i_xDrive-N55_3.0L/Engine/Intake/11", "urlCheck": "S (ECS category)",
           "gain": null,
-          "fit": { "models": ["F-chassis N55 (exact list not captured)"], "chassis": "F" },
+          "fit": { "models": ["bmw_f30_335i"], "chassis": "F", "fitNote": "Seen only in ECS's F30 335i xDrive intake category. Other F-chassis N55 cars not confirmed, so left out." },
           "stages": ["s1", "s2", "upgraded"]
         },
         {
@@ -427,7 +427,7 @@
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-578278-n55-pure-stage-2-turbo-upgrade/", "urlCheck": "S",
           "turboClass": "upgraded",
           "gain": null,
-          "fit": { "models": ["bmw_e82_135i_n55", "bmw_e9x_335i_n55", "bmw_f30_335i (early PWG)", "bmw_f25_x3_35i"], "wastegate": "PWG", "notes": "Turner's PWG page title names E70/71 F25/26; E-chassis fit to be confirmed." },
+          "fit": { "models": ["bmw_f25_x3_35i"], "wastegate": "PWG", "fitNote": "Turner's PWG page title names E70/71 F25/26 only; of those, only F25 X3 35i is a model in this file. E82/E9x and early-PWG F30 cars not named on the listing, so left out.", "notes": "X5/X6 (E70/71) and X4 (F26) are not models in this file." },
           "stages": ["upgraded"]
         },
         {
@@ -436,7 +436,7 @@
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/c-596-bmw-turbo-upgrades", "urlCheck": "S (category)",
           "turboClass": "upgraded",
           "gain": null,
-          "fit": { "models": ["N55 (chassis not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: seen only in Turner's generic turbo-upgrades category as 'N55'; PWG/EWG and chassis not captured." },
           "stages": ["upgraded"]
         }
       ]
@@ -486,7 +486,7 @@
           "price": 1503.90, "priceList": 2105.46, "priceSeller": "Coyote Direct / BMP Tuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/sno-2169-brd", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["N54/N55 generally (model list not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: BMP says 'fits all N54/N55 engines' but retailer vehicle lists conflict (one shows 535i/740i, another X4/M2, another Z4/X6) and none lists E82/E9x. Can't pin without guessing." },
           "stages": ["s1", "s2", "upgraded"]
         }
       ]
@@ -502,7 +502,7 @@
           "price": 919.20, "priceList": 1149, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/n55-ds15-hpfp-upgrade", "urlCheck": "F (Dorch N55 category)",
           "gain": null,
-          "fit": { "models": ["N55 (chassis list not captured)"] },
+          "fit": { "models": ["bmw_f87_m2", "bmw_f22_m235i", "bmw_f30_335i", "bmw_f32_435i"], "fitNote": "Dorch page (fetched): F87 M2, F22 235i, F30 335i, F32 435i unrestricted; F10 535i, F25 X3 35i, E8x 135i, E9x 335i only 2013+ with OE Bosch HPFP. Those four rows span 2011-2017, so they are left out (no year-level fit in the app). Page also says 'not compatible with 2011-2012 N55 vehicles': 2012 F30 335i owners should check." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -510,7 +510,7 @@
           "price": 1444.15, "priceList": 1699, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/n55-ds25-hpfp-upgrade", "urlCheck": "F",
           "gain": null,
-          "fit": { "models": ["N55"] },
+          "fit": { "models": ["bmw_f87_m2", "bmw_f22_m235i", "bmw_f30_335i", "bmw_f32_435i"], "fitNote": "Dorch DS25 page (fetched): same fitment and 2013+ restrictions as n55_dorch_ds15; F10/F25/E8x/E9x rows left out for that reason." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -518,7 +518,7 @@
           "price": 1839.20, "priceList": 2299, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/n55-ds3-hpfp-upgrade", "urlCheck": "F",
           "gain": null,
-          "fit": { "models": ["N55"] },
+          "fit": { "models": ["bmw_f87_m2", "bmw_f22_m235i", "bmw_f30_335i", "bmw_f32_435i"], "fitNote": "Dorch DS3 page (fetched): same fitment and 2013+ restrictions as n55_dorch_ds15; F10/F25/E8x/E9x rows left out for that reason." },
           "stages": ["big"]
         },
         {
@@ -526,7 +526,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-precision-raceworks-parts/n55-gauntlet-hpfp-upgrade/201-0423~prw/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["N55"] },
+          "fit": { "models": [], "fitNote": "Left out: ECS listing names the N55 only; chassis/year list not captured (Dorch's N55 pumps show this matters: E-chassis and early cars differ)." },
           "stages": ["s2", "upgraded"]
         }
       ]
@@ -591,7 +591,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["N55 (fitment not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: MHD flex page not readable (429); fitment not captured." },
           "stages": ["s1", "s2", "upgraded", "big"]
         }
       ]

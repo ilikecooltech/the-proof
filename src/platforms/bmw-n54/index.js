@@ -19,7 +19,7 @@ export const BMW_N54 = {
   transmissions: [{ id: "6mt", label: "Manual" }, { id: "auto", label: "Auto (6-speed)" }, { id: "dct", label: "DCT (335is, Z4 35i/35is: 7-speed)" }],
   loss: { rwd: { pct: 0.2, fixedHp: 0, basis: "COBB's in-house dyno (type not stated in source)", reference: { label: "stock 2009 335i (COBB)", crank: 300, whp: 240 } }, xdrive: { pct: 0.21, fixedHp: 0, basis: "Mustang (ARM Motorsports)", reference: { label: "100% stock N54 335xi (ARM)", crank: 300, whp: 237 } } },
   filters: [],
-  turboClasses: { upgraded: ["n54_pure_s2", "n54_vtt_s1"], big: ["n54_vtt_gc"] },
+  turboClasses: { upgraded: ["n54_pure_s2", "n54_pure600", "n54_vtt_s1"], big: ["n54_vtt_gc"] },
   models: MODELS,
   defaultModelId: null,
   setup: { years: [2007, 2008, 2009, 2010, 2011, 2012, 2013], stages: [{ id: "stock", label: "Stock", slot: null }, { id: "s1", label: "STG 1", slot: "ecu_s1" }, { id: "s2", label: "STG 2", slot: "ecu_s2" }], fuels: [{ id: "p91", label: "91/93" }, { id: "e30", label: "E30" }, { id: "e85", label: "E85" }, { id: "meth", label: "Meth" }] },

@@ -19,44 +19,58 @@ export const SLOTS = [
   { id: "chargepipe", cat: "Intake", name: "Charge Pipe Upgrade", desc: "Replaces the factory plastic charge pipes.", requires: [], recommends: ["ecu_s1"], conflicts: [],
     variants: [
       { id: "s55_mishimoto_cp", brand: "Mishimoto", label: "Performance Charge Pipe Kit (F8X, color-matched) MMICP-F80-15C", short: "Mishimoto", price: 359.95, buyUrl: "https://www.mishimoto.com/performance-charge-pipe-kit-color-matched-fits-bmw-f8x-m3-m4-2015-2020.html", hp: {}, torque: {} },
+      { id: "s55_vrsf_cp", brand: "VRSF", label: "Billet Aluminum Charge Pipe Upgrade Kit", short: "VRSF", price: 299.99, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_er_cp", brand: "Evolution Racewerks", label: "Chargepipe Kit F8X M3/M4", short: "ER", price: 593.1, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_ams_cp", brand: "AMS Performance", label: "Billet Charge Pipes AMS.39.09.0001-1", short: "AMS", price: 674.95, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "downpipe", cat: "Exhaust", name: "High-Flow Downpipe", desc: "Stage 2 part (~15-20 whp per bmwtuning.co). Catless versions are off-road only.", requires: [], recommends: ["ecu_s2"], conflicts: [],
     variants: [
-      { id: "s55_arm_dp", brand: "ARM Motorsports", label: "S55 Catless Downpipes", short: "ARM catless", price: 600, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_vrsf_dp", brand: "VRSF", label: "S55 Catless Downpipes", short: "VRSF", price: 499.99, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_er_dp", brand: "Evolution Racewerks", label: "Racing Catless Downpipe (F87 M2C, F80, F82)", short: "ER catless", price: 1195, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "intercooler", cat: "Intercooler", name: "Charge-Air Cooler (top-mount)", desc: "S55 uses a top-mount water-to-air charge cooler.", requires: [], recommends: ["heat_exchanger"], conflicts: [],
     variants: [
+      { id: "s55_mishimoto_ic", brand: "Mishimoto", label: "Performance Intercooler MMINT-F80-15", short: "Mishimoto", price: 1770.99, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_csf_tm_cac", brand: "CSF", label: "Top Mount Dual-Pass Charge Air Cooler (F8X)", short: "CSF top-mount", price: null, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_csf_docrace_cac", brand: "CSF x DOC Race", label: "F8X Single Turbo Charge-Air-Cooler #8397", short: "CSF x DOC", price: 1500, buyUrl: "https://csfrace.com/products/8397-csf-x-docrace-f8x-m3-m4-m2-comp-s55-single-turbo-charge-air-cooler", hp: {}, torque: {} },
     ] },
   { id: "heat_exchanger", cat: "Intercooler", name: "Front Heat Exchanger", desc: "Bigger front radiator for the charge-cooling circuit.", requires: [], recommends: ["intercooler"], conflicts: [],
     variants: [
       { id: "s55_csf_hx", brand: "CSF", label: "Front Mount Heat Exchanger w/ rock guard #8075V", short: "CSF 8075", price: 699, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_mishimoto_hx", brand: "Mishimoto", label: "Performance Heat Exchanger MMHE-F80-15", short: "Mishimoto HX", price: 725.99, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_vrsf_hx", brand: "VRSF", label: "S55 Front Mount Heat Exchanger 10803020", short: "VRSF HX", price: 499.99, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "turbo_upgrade", cat: "Turbos", name: "Turbo Upgrade", desc: "Stock-location Pure ladder (Stage 2 HF → 2+ → Pure700/800). Do the crank hub first.", requires: ["downpipe", "crank_hub"], recommends: ["port_inj", "hpfp", "flex_fuel", "intercooler", "heat_exchanger"], conflicts: [],
     variants: [
       { id: "s55_pure_s2hf", brand: "Pure Turbos", label: "Pure Stage 2 HF (Hi-Flow)", short: "Pure S2 HF", price: 3995, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_pure_s2p", brand: "Pure Turbos", label: "Pure Stage 2+", short: "Pure S2+", price: 3994.99, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_pure800", brand: "Pure Turbos", label: "PURE800 (new housings, no core)", short: "Pure800", price: 3495, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_pure700", brand: "Pure Turbos", label: "NEW PURE700 (S55PURE700)", short: "Pure700", price: null, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "crank_hub", cat: "Engine", name: "Crank Hub Fix", desc: "Locks the crank hub so it cannot spin under high torque. Do it before big power.", requires: [], recommends: [], conflicts: [],
     variants: [
       { id: "s55_034_hub", brand: "034Motorsport", label: "1-Piece Pinned/Unpinned Crank Hub w/ Bolt Capture Plate (N55/S55)", short: "034 hub", price: 819, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_ssr_hub", brand: "SSR Performance", label: "Double-Keyed 4-Pin Crank Hub (S55)", short: "SSR hub", price: 949, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_vtt_hub", brand: "Vargas Turbo Technologies", label: "Spline Lock Crank Hub Kit VTT-CRANKHUB-6", short: "VTT hub", price: 986.99, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "port_inj", cat: "Fueling", name: "Port Injection", desc: "Port injectors on top of DI for E85 at high power.", requires: [], recommends: ["flex_fuel"], conflicts: [],
     variants: [
       { id: "s55_bmp_pi", brand: "Black Market Parts", label: "BMP S55 Port Injection (750cc) 601-0016", short: "BMP PI", price: 749.99, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_fuelit_pi", brand: "Fuel-It!", label: "S55 M2/M3/M4 Port Injection FT-FI-S55PI", short: "Fuel-It PI", price: 1239.95, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "hpfp", cat: "Fueling", name: "High-Pressure Fuel Pump", desc: "DI pump upgrade.", requires: [], recommends: ["flex_fuel"], conflicts: [],
     variants: [
       { id: "s55_dorch_lift", brand: "Dorch Engineering", label: "S55 Lift Kit – HPFP Upgrade", short: "Dorch lift kit", price: 1189.15, buyUrl: "https://dorchengineering.com/product/s55-lift-kit-hpfp-upgrade", hp: {}, torque: {} },
     ] },
+  { id: "flex_fuel", cat: "Fueling", name: "Flex Fuel / Ethanol Kit", desc: "Ethanol sensor for E-blend maps.", requires: [], recommends: ["hpfp"], conflicts: [],
+    variants: [
+      { id: "s55_fuelit_flex", brand: "Fuel-It!", label: "Flex Fuel Kit, F-Chassis S55 (non BMS/FI PI)", short: "Fuel-It flex", price: null, buyUrl: "", hp: {}, torque: {} },
+    ] },
   { id: "catback", cat: "Exhaust", name: "Cat-Back / Axle-Back Exhaust", desc: "Sound and weight.", requires: [], recommends: [], conflicts: [],
     variants: [
       { id: "s55_awe_sp", brand: "AWE", label: "SwitchPath Cat-Back (102mm silver tips)", short: "AWE SwitchPath", price: 2775, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_awe_track", brand: "AWE", label: "Track Edition Cat-Back (102mm silver tips)", short: "AWE Track", price: 1960, buyUrl: "", hp: {}, torque: {} },
+      { id: "s55_milltek_cb", brand: "Milltek", label: "Sport Cat-Back (F8X M3/M4)", short: "Milltek", price: 2967.99, buyUrl: "", hp: {}, torque: {} },
       { id: "s55_akra_slipon", brand: "Akrapovič", label: "Slip-On Line (Titanium), rear section only", short: "Akrapovič", price: 4961.82, buyUrl: "", hp: {}, torque: {} },
     ] },
 ];

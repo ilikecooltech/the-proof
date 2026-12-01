@@ -175,7 +175,7 @@
           "price": 395, "priceNote": "regular 395; sale 375; ~317-395 across sellers", "priceSeller": "BimmerNetwork / reach.dog", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-n54", "urlCheck": "S (listed on mhdtuning.com homepage, F; page 429)",
           "gain": null,
-          "fit": { "models": ["all N54 models in this file"] },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m", "bmw_e60_535i", "bmw_e89_z4_35i"], "fitNote": "MHD lists 'MHD Flasher E-Series N54' (homepage, fetched); every N54 car in this file is E-series." },
           "stages": ["stock", "s1", "s2", "upgraded"]
         }
       ]
@@ -192,7 +192,7 @@
           "price": 0, "priceNote": "Included with n54_cobb_ap", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.cobbtuning.com/bmw-n54-power-gains/", "urlCheck": "S",
           "gain": { "hp": 30, "tq": 23, "unit": "whp/wtq over the Stage 1 map", "basis": "COBB blog, Mustang dyno; ModBargains: Stage 2 + FMIC 51% hp / 55% tq over stock", "source": "https://www.cobbtuning.com/bmw-n54-power-gains/", "check": "S" },
-          "fit": { "models": ["as n54_cobb_ap"] },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m", "bmw_e60_535i", "bmw_e89_z4_35i"], "fitNote": "Map ships on the same Accessport as n54_cobb_ap (Turner title: 135i, 1M, 335i, 535i, Z4 35i/is N54)." },
           "stages": ["s2"]
         },
         {
@@ -200,7 +200,7 @@
           "price": 0, "priceNote": "Included with n54_mhd", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-n54", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["all N54 models in this file"] },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m", "bmw_e60_535i", "bmw_e89_z4_35i"], "fitNote": "Same licence as n54_mhd." },
           "stages": ["s2"]
         }
       ]
@@ -242,7 +242,7 @@
           "price": null, "priceNote": "ECS shows it back-ordered, no price", "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-E90-335i-N54_3.0L/Engine/Intake/Performance/", "urlCheck": "S (category)",
           "gain": null,
-          "fit": { "models": ["N54 (list not captured)"] },
+          "fit": { "models": ["bmw_e9x_335i_n54"], "fitNote": "Seen only in ECS's E90 335i N54 intake category; other N54 cars not confirmed, so left out." },
           "stages": ["stock", "s1", "s2"]
         }
       ]
@@ -366,7 +366,7 @@
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-E93/c-596-bmw-turbo-upgrades", "urlCheck": "S (category)",
           "turboClass": "upgraded",
           "gain": null,
-          "fit": { "models": ["N54 (list not captured)"] },
+          "fit": { "models": ["bmw_e9x_335i_n54"], "fitNote": "Seen only in Turner's E93 turbo-upgrade category (E93 is part of the E9x 335i row); other N54 cars not confirmed, so left out." },
           "stages": ["upgraded"]
         },
         {
@@ -384,7 +384,7 @@
           "buyUrl": "", "candidateUrl": "https://www.vividracing.com/-p-155987574.html", "urlCheck": "S",
           "turboClass": "upgraded",
           "gain": null, "gainNote": "Vivid: stock to 675 whp range.",
-          "fit": { "models": ["N54"] },
+          "fit": { "models": [], "fitNote": "Left out: Vivid listing says 'N54' only; chassis list not captured." },
           "stages": ["upgraded"]
         },
         {
@@ -393,7 +393,7 @@
           "buyUrl": "", "candidateUrl": "https://drifthq.com/products/vtt-n54-gc-2-0-stock-location-turbocharger-kit-fits-all-n54-models", "urlCheck": "S",
           "turboClass": "big",
           "gain": null,
-          "fit": { "models": ["all N54 models in this file"], "notes": "Listing: fits all N54 models. Single-turbo conversion in the stock location: proposed 'big'." },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m", "bmw_e60_535i", "bmw_e89_z4_35i"], "fitNote": "DriftHQ title: 'fits all N54 models'.", "notes": "Listing: fits all N54 models. Single-turbo conversion in the stock location: proposed 'big'." },
           "stages": ["big"]
         }
       ]
@@ -410,7 +410,7 @@
           "price": 389, "priceSeller": "UroTuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://urotuning.com/products/burger-motorsports-meth-kit", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["N54"], "notes": "JB4-controlled." },
+          "fit": { "models": [], "fitNote": "Left out: UroTuning listing says 'N54' only; chassis list not captured.", "notes": "JB4-controlled." },
           "stages": ["s1", "s2", "upgraded", "big"]
         },
         {
@@ -418,7 +418,7 @@
           "price": 1503.90, "priceList": 2105.46, "priceSeller": "Coyote Direct / BMP Tuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/sno-2169-brd", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["N54/N55 generally"] },
+          "fit": { "models": [], "fitNote": "Left out: BMP says 'fits all N54/N55 engines' but retailer vehicle lists conflict (535i/740i vs X4/M2 vs Z4/X6) and none lists E82/E9x." },
           "stages": ["s1", "s2", "upgraded", "big"]
         }
       ]
@@ -434,7 +434,7 @@
           "price": 449.95, "priceSeller": "UroTuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bmw-n54-diy-port-injection-ft-fi-n54diy", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["N54"], "notes": "Must run a port-injection controller." },
+          "fit": { "models": [], "fitNote": "Left out: UroTuning listing says 'N54' only; chassis list not captured.", "notes": "Must run a port-injection controller." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -450,7 +450,7 @@
           "price": 959.99, "priceSeller": "ECS Tuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/BMW-E90-335i-N54_3.0L/Engine/Fuel/Injectors/2", "urlCheck": "S (category)",
           "gain": null,
-          "fit": { "models": ["N54"] },
+          "fit": { "models": ["bmw_e9x_335i_n54"], "fitNote": "Seen only in ECS's E90 335i N54 injector category; other N54 cars not confirmed, so left out." },
           "stages": ["big"]
         }
       ]
@@ -475,7 +475,7 @@
           "price": 999, "priceSeller": "Burger Motorsports (search text)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://burgertuning.com/products/fuel-it-bmw-e-chassis-dual-walbro-stage-3-lpfp-upgrade", "urlCheck": "S (429)",
           "gain": null,
-          "fit": { "models": ["E-chassis N54/N55"] },
+          "fit": { "models": ["bmw_e82_135i", "bmw_e9x_335i_n54", "bmw_e92_335is", "bmw_e82_1m"], "fitNote": "Burger title: 'Fuel-it BMW E Chassis Dual Walbro Stage 3 LPFP' for N54/N55. Mapped to the E8x/E9x cars; E60 535i and E89 Z4 left out because in-tank pumps are tank-specific and those chassis aren't named." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -508,7 +508,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["N54 (fitment not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: MHD flex page not readable (429); fitment not captured." },
           "stages": ["s1", "s2", "upgraded", "big"]
         }
       ]
