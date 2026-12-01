@@ -1,0 +1,157 @@
+// ── CAR PHOTOS: PURE RULES ───────────────────────────────────────────────────
+// Everything here is plain JS with no DOM, so the node --test suite can pin it.
+// The browser-only half (decode → canvas → JPEG) is reencodePhoto.js; the
+// Supabase Storage calls are carPhotosApi.js.
+//
+// Storage design (eng/car-photos-storage.sql): private bucket `car-photos`,
+// object path `{auth.uid()}/{timestamp}-{random}.jpg`. The folder name is what
+// the RLS policies check, so the path builder below is load-bearing.
+
+export const CAR_PHOTO_BUCKET   = "car-photos";
+export const MAX_CAR_PHOTOS     = 3;
+export const MAX_INPUT_BYTES    = 20 * 1024 * 1024;  // refuse before decoding
+export const MAX_UPLOAD_BYTES   = 1024 * 1024;       // = the bucket's file_size_limit
+export const TARGET_UPLOAD_BYTES = 500 * 1024;       // what the quality ladder aims for
+export const LONG_EDGE          = 1600;
+export const QUALITY_LADDER     = [0.82, 0.72, 0.62, 0.5];
+export const SIGNED_URL_SECONDS = 60 * 60;
+
+// Types we accept. HEIC/HEIF only get through if the browser can decode them
+// (Safari can; most others can't), which reencodePhoto finds out by trying.
+const ACCEPTED_TYPES = new Set(["image/jpeg", "image/jpg", "image/pjpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
+const ACCEPTED_EXT   = /\.(jpe?g|png|webp|heic|heif)$/i;
+
+export const HEIC_TYPE = /^image\/hei[cf]$|\.hei[cf]$/i;
+
+// File-like check BEFORE any decoding: { ok: true } or { ok: false, message }.
+// Some platforms hand over an empty `type` (HEIC on Windows, some Android
+// pickers), so the extension is the fallback, never the only check.
+export function checkPhotoFile(file) {
+  if (!file) return { ok: false, message: "No photo was picked." };
+  const type = String(file.type || "").toLowerCase();
+  const name = String(file.name || "");
+  const typeOk = type ? ACCEPTED_TYPES.has(type) : ACCEPTED_EXT.test(name);
+  if (!typeOk) {
+    return { ok: false, message: "That file isn't a photo we can use. Pick a JPEG, PNG, WebP or HEIC image." };
+  }
+  if (!(file.size > 0)) return { ok: false, message: "That photo is empty. Try picking it again." };
+  if (file.size > MAX_INPUT_BYTES) {
+    return { ok: false, message: "That photo is over 20 MB. Pick a smaller one." };
+  }
+  return { ok: true };
+}
+
+// Scale (w, h) so the long edge is at most `max`. Never upscales.
+export function fitLongEdge(w, h, max = LONG_EDGE) {
+  if (!(w > 0) || !(h > 0)) throw new Error("image has no size");
+  const long = Math.max(w, h);
+  if (long <= max) return { width: Math.round(w), height: Math.round(h) };
+  const k = max / long;
+  return { width: Math.max(1, Math.round(w * k)), height: Math.max(1, Math.round(h * k)) };
+}
+
+// `{uid}/{timestamp}-{random}.jpg`. The uid must be a single path segment, or
+// the RLS folder check would be looking at the wrong thing.
+export function photoPath(uid, now = Date.now(), rand = randomToken()) {
+  const id = String(uid || "");
+  if (!id || /[/\\]/.test(id) || id === "." || id === "..") throw new Error("photoPath needs a signed-in user id");
+  const r = String(rand).replace(/[^a-z0-9]/gi, "").slice(0, 16) || "x";
+  return `${id}/${Math.floor(now)}-${r}.jpg`;
+}
+
+export function randomToken() {
+  const c = globalThis.crypto;
+  if (c?.getRandomValues) {
+    const b = c.getRandomValues(new Uint8Array(6));
+    return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+  }
+  return Math.random().toString(36).slice(2, 14);
+}
+
+// The cap the UI enforces (the insert policy enforces it again server-side).
+export const canAddPhoto = count => count < MAX_CAR_PHOTOS;
+export const slotsLeft   = count => Math.max(0, MAX_CAR_PHOTOS - count);
+
+// Storage `list()` rows → the photos we show, oldest first (the timestamp
+// prefix makes name order = upload order). Ignores anything that isn't one of
+// ours, e.g. the `.emptyFolderPlaceholder` the dashboard creates.
+export function photosFromList(uid, rows) {
+  return (rows || [])
+    .filter(r => r && /^\d+-[a-z0-9]+\.jpg$/i.test(r.name || ""))
+    .map(r => ({ path: `${uid}/${r.name}`, name: r.name }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+    .slice(0, MAX_CAR_PHOTOS);
+}
+
+export function photoAlt(year, carLabel, n) {
+  return `${[year, carLabel].filter(Boolean).join(" ")} photo ${n}`.trim();
+}
+
+// ── JPEG METADATA ───────────────────────────────────────────────────────────
+// Canvas re-encoding already drops EXIF in every browser we know of. This is
+// the belt to that braces: walk the JPEG's marker segments and drop every APPn
+// except APP0 (JFIF) and APP14 (Adobe colour transform), plus COM comments.
+// EXIF, GPS, XMP, IPTC and maker notes all live in APP1/APP13, so none survive.
+
+const SOI = 0xd8, SOS = 0xda, EOI = 0xd9, COM = 0xfe;
+const isApp = m => m >= 0xe0 && m <= 0xef;
+
+export function isJpeg(bytes) {
+  return !!bytes && bytes.length > 3 && bytes[0] === 0xff && bytes[1] === SOI && bytes[2] === 0xff;
+}
+
+// [{ marker, start, end }] for each header segment up to (not including) SOS.
+export function jpegSegments(bytes) {
+  if (!isJpeg(bytes)) throw new Error("not a JPEG");
+  const out = [];
+  let i = 2;
+  while (i < bytes.length) {
+    if (bytes[i] !== 0xff) throw new Error(`bad JPEG marker at ${i}`);
+    let m = bytes[i + 1];
+    while (m === 0xff) { i++; m = bytes[i + 1]; }       // fill bytes
+    if (m === SOS || m === EOI) { out.push({ marker: m, start: i, end: bytes.length }); break; }
+    if (m >= 0xd0 && m <= 0xd7) { i += 2; continue; }   // RSTn: no length
+    if (i + 3 >= bytes.length) throw new Error("truncated JPEG");
+    const len = (bytes[i + 2] << 8) | bytes[i + 3];
+    if (len < 2 || i + 2 + len > bytes.length) throw new Error("truncated JPEG segment");
+    out.push({ marker: m, start: i, end: i + 2 + len });
+    i += 2 + len;
+  }
+  return out;
+}
+
+const segText = (bytes, s, n) => String.fromCharCode(...bytes.subarray(s.start + 4, Math.min(s.end, s.start + 4 + n)));
+
+export function hasExif(bytes) {
+  return jpegSegments(bytes).some(s => s.marker === 0xe1 && segText(bytes, s, 6) === "Exif\0\0");
+}
+
+// Any APP1 Exif block whose IFD0 carries the GPSInfo pointer tag (0x8825).
+export function hasGps(bytes) {
+  for (const s of jpegSegments(bytes)) {
+    if (s.marker !== 0xe1 || segText(bytes, s, 6) !== "Exif\0\0") continue;
+    const tiff = bytes.subarray(s.start + 10, s.end);
+    const le = tiff[0] === 0x49;
+    const u16 = o => (le ? tiff[o] | (tiff[o + 1] << 8) : (tiff[o] << 8) | tiff[o + 1]);
+    const u32 = o => (le ? (tiff[o] | (tiff[o + 1] << 8) | (tiff[o + 2] << 16)) + tiff[o + 3] * 2 ** 24
+                         : tiff[o] * 2 ** 24 + ((tiff[o + 1] << 16) | (tiff[o + 2] << 8) | tiff[o + 3]));
+    const ifd = u32(4);
+    const n = u16(ifd);
+    for (let k = 0; k < n; k++) if (u16(ifd + 2 + k * 12) === 0x8825) return true;
+  }
+  return false;
+}
+
+export function stripJpegMetadata(bytes) {
+  const segs = jpegSegments(bytes);
+  const keep = [bytes.subarray(0, 2)];
+  for (const s of segs) {
+    const drop = (isApp(s.marker) && s.marker !== 0xe0 && s.marker !== 0xee) || s.marker === COM;
+    if (!drop) keep.push(bytes.subarray(s.start, s.end));
+  }
+  const total = keep.reduce((n, b) => n + b.length, 0);
+  const out = new Uint8Array(total);
+  let o = 0;
+  for (const b of keep) { out.set(b, o); o += b.length; }
+  return out;
+}

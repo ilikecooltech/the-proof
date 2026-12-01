@@ -1,0 +1,203 @@
+// node --test — car photos: file checks, re-encode rules, EXIF/GPS removal,
+// object paths and the 3-photo cap.
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  checkPhotoFile, fitLongEdge, photoPath, canAddPhoto, slotsLeft, photosFromList, photoAlt,
+  isJpeg, jpegSegments, hasExif, hasGps, stripJpegMetadata,
+  MAX_CAR_PHOTOS, MAX_INPUT_BYTES, MAX_UPLOAD_BYTES, TARGET_UPLOAD_BYTES, LONG_EDGE, QUALITY_LADDER,
+} from "./carPhotos.js";
+import { reencodePhoto, PhotoError } from "./reencodePhoto.js";
+import { uploadCarPhoto, listCarPhotos } from "./carPhotosApi.js";
+
+// ── FIXTURE: a JPEG carrying EXIF with a GPS block ──────────────────────────
+// SOI · APP0 JFIF · APP1 Exif (IFD0 → GPSInfo → lat 51°30'N) · COM · APP13
+// (IPTC) · DQT · SOS + "scan" bytes · EOI. Not a decodable picture, but every
+// marker segment is well-formed, which is all the stripper and the checks read.
+function seg(marker, payload) {
+  const len = payload.length + 2;
+  return [0xff, marker, len >> 8, len & 0xff, ...payload];
+}
+const ascii = s => [...s].map(c => c.charCodeAt(0));
+function exifWithGps() {
+  // Big-endian TIFF. IFD0 at 8 has 1 entry: GPSInfo (0x8825, LONG) → 26.
+  const tiff = [
+    ...ascii("MM"), 0x00, 0x2a, 0, 0, 0, 8,
+    0, 1,                                   // IFD0: 1 entry
+    0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 26,
+    0, 0, 0, 0,                             // next IFD: none
+    // GPS IFD at 26: GPSLatitudeRef = "N"
+    0, 1,
+    0, 1, 0, 2, 0, 0, 0, 2, ascii("N")[0], 0, 0, 0,
+    0, 0, 0, 0,
+  ];
+  return seg(0xe1, [...ascii("Exif"), 0, 0, ...tiff]);
+}
+function fixtureJpeg({ exif = true } = {}) {
+  return new Uint8Array([
+    0xff, 0xd8,
+    ...seg(0xe0, [...ascii("JFIF"), 0, 1, 1, 0, 0, 1, 0, 1, 0, 0]),
+    ...(exif ? exifWithGps() : []),
+    ...seg(0xfe, ascii("shot on a phone at home")),
+    ...seg(0xed, ascii("Photoshop 3.0\0IPTC")),
+    ...seg(0xdb, new Array(65).fill(1)),
+    ...seg(0xda, [1, 1, 0, 0, 0x3f, 0]),
+    0x12, 0x34, 0xff, 0x00, 0x56,           // "scan data" with a stuffed FF00
+    0xff, 0xd9,
+  ]);
+}
+const bytesOf = n => { const b = fixtureJpeg({ exif: false }); const out = new Uint8Array(n); out.set(b); out.set([0xff, 0xd9], n - 2); return out; };
+
+test("the fixture really carries EXIF and GPS (so the next tests mean something)", () => {
+  const j = fixtureJpeg();
+  assert.ok(isJpeg(j));
+  assert.ok(hasExif(j));
+  assert.ok(hasGps(j));
+  assert.deepEqual(jpegSegments(j).map(s => s.marker), [0xe0, 0xe1, 0xfe, 0xed, 0xdb, 0xda]);
+});
+
+test("stripJpegMetadata drops EXIF/GPS, IPTC and comments, keeps JFIF, tables and scan data", () => {
+  const j = fixtureJpeg();
+  const out = stripJpegMetadata(j);
+  assert.ok(isJpeg(out));
+  assert.equal(hasExif(out), false);
+  assert.equal(hasGps(out), false);
+  assert.deepEqual(jpegSegments(out).map(s => s.marker), [0xe0, 0xdb, 0xda]);
+  const text = Buffer.from(out).toString("latin1");
+  for (const s of ["Exif", "shot on a phone", "Photoshop", "IPTC"]) assert.ok(!text.includes(s), `${s} gone`);
+  // The scan tail survives byte-for-byte, EOI included.
+  assert.deepEqual([...out.slice(-7)], [0x12, 0x34, 0xff, 0x00, 0x56, 0xff, 0xd9]);
+});
+
+test("checkPhotoFile: JPEG/PNG/WebP/HEIC in, everything else out, before decoding", () => {
+  const ok = (type, name = "a") => checkPhotoFile({ type, name, size: 1000 }).ok;
+  for (const t of ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]) assert.ok(ok(t), t);
+  for (const t of ["image/gif", "image/svg+xml", "application/pdf", "video/mp4", "text/html", "image/tiff"]) assert.equal(ok(t), false, t);
+  // Empty type falls back to the extension.
+  assert.ok(ok("", "IMG_0001.HEIC"));
+  assert.ok(ok("", "car.jpeg"));
+  assert.equal(ok("", "car.svg"), false);
+  assert.equal(ok("", "noext"), false);
+  assert.match(checkPhotoFile({ type: "application/pdf", name: "x.pdf", size: 10 }).message, /JPEG, PNG, WebP or HEIC/);
+});
+
+test("checkPhotoFile: over 20 MB and empty files are refused with a plain message", () => {
+  assert.equal(checkPhotoFile({ type: "image/jpeg", size: MAX_INPUT_BYTES }).ok, true);
+  const big = checkPhotoFile({ type: "image/jpeg", size: MAX_INPUT_BYTES + 1 });
+  assert.equal(big.ok, false);
+  assert.match(big.message, /over 20 MB/);
+  assert.equal(checkPhotoFile({ type: "image/jpeg", size: 0 }).ok, false);
+  assert.equal(checkPhotoFile(null).ok, false);
+});
+
+test("fitLongEdge: long edge ≤ 1600, aspect kept, never upscaled", () => {
+  assert.equal(LONG_EDGE, 1600);
+  assert.deepEqual(fitLongEdge(4032, 3024), { width: 1600, height: 1200 });
+  assert.deepEqual(fitLongEdge(3024, 4032), { width: 1200, height: 1600 });
+  assert.deepEqual(fitLongEdge(800, 600), { width: 800, height: 600 });
+  assert.deepEqual(fitLongEdge(10000, 10), { width: 1600, height: 2 });
+  assert.throws(() => fitLongEdge(0, 10));
+});
+
+test("photoPath: {uid}/{timestamp}-{random}.jpg, one folder level, refuses a missing or unsafe uid", () => {
+  const uid = "3f1c2b9a-1111-4222-8333-444455556666";
+  assert.equal(photoPath(uid, 1764460800000, "a1b2c3"), `${uid}/1764460800000-a1b2c3.jpg`);
+  assert.match(photoPath(uid), new RegExp(`^${uid}/\\d{13}-[0-9a-f]{12}\\.jpg$`));
+  assert.notEqual(photoPath(uid), photoPath(uid), "random part differs");
+  assert.equal(photoPath(uid, 1, "../../x").split("/").length, 2, "random part can't add folders");
+  for (const bad of [null, undefined, "", "a/b", "..", "a\\b"]) assert.throws(() => photoPath(bad), String(bad));
+});
+
+test("the 3-photo cap: canAddPhoto/slotsLeft, and upload refuses a 4th without calling Storage", async () => {
+  assert.equal(MAX_CAR_PHOTOS, 3);
+  assert.deepEqual([0, 1, 2, 3, 4].map(canAddPhoto), [true, true, true, false, false]);
+  assert.deepEqual([0, 2, 3, 5].map(slotsLeft), [3, 1, 0, 0]);
+  let calls = 0;
+  const sb = { storage: { from: () => ({ upload: async () => { calls++; return { error: null }; } }) } };
+  await assert.rejects(uploadCarPhoto(sb, "u1", new Uint8Array(1), 3), /up to 3 photos/);
+  assert.equal(calls, 0);
+  const path = await uploadCarPhoto(sb, "u1", new Uint8Array(1), 2);
+  assert.match(path, /^u1\/\d+-[0-9a-f]+\.jpg$/);
+  assert.equal(calls, 1);
+});
+
+test("photosFromList: only our files, oldest first, never more than 3", () => {
+  const rows = [
+    { name: ".emptyFolderPlaceholder" }, { name: "300-c.jpg" }, { name: "100-a.jpg" },
+    { name: "notes.txt" }, { name: "200-b.jpg" }, { name: "400-d.jpg" },
+  ];
+  assert.deepEqual(photosFromList("u", rows).map(p => p.path), ["u/100-a.jpg", "u/200-b.jpg", "u/300-c.jpg"]);
+  assert.deepEqual(photosFromList("u", null), []);
+});
+
+test("listCarPhotos signs each path and drops any photo without a URL", async () => {
+  const sb = { storage: { from: () => ({
+    list: async () => ({ data: [{ name: "2-b.jpg" }, { name: "1-a.jpg" }], error: null }),
+    createSignedUrls: async paths => ({ data: paths.map(p => (p.endsWith("2-b.jpg") ? { path: p, error: "nope", signedUrl: null } : { path: p, signedUrl: `https://x/${p}?token=t` })), error: null }),
+  }) } };
+  const out = await listCarPhotos(sb, "u");
+  assert.deepEqual(out.map(p => [p.path, p.url]), [["u/1-a.jpg", "https://x/u/1-a.jpg?token=t"]]);
+  assert.deepEqual(await listCarPhotos(sb, null), []);
+});
+
+test("photoAlt: '{year} {car} photo {n}'", () => {
+  assert.equal(photoAlt("2021", "RS3 Sportback", 2), "2021 RS3 Sportback photo 2");
+  assert.equal(photoAlt("", "S3", 1), "S3 photo 1");
+});
+
+// ── reencodePhoto with the browser parts faked ──────────────────────────────
+const fakeFile = (over = {}) => ({ type: "image/jpeg", name: "IMG_1.jpg", size: 3_000_000, ...over });
+const fakeDecode = (w = 4032, h = 3024) => async () => ({ width: w, height: h, close() { this.closed = true; } });
+const deps = (encodeAt, extra = {}) => ({
+  decode: fakeDecode(),
+  makeEncoder: (_d, width, height) => { extra.size = { width, height }; return async q => encodeAt(q); },
+  toBlob: bytes => ({ type: "image/jpeg", size: bytes.length, bytes }),
+  ...extra.over,
+});
+
+test("reencodePhoto: output is JPEG, resized to 1600, EXIF/GPS gone even if the encoder leaked it", async () => {
+  const seen = {};
+  const r = await reencodePhoto(fakeFile(), deps(() => fixtureJpeg(), seen));
+  assert.deepEqual(seen.size, { width: 1600, height: 1200 });
+  assert.equal(r.blob.type, "image/jpeg");
+  assert.ok(isJpeg(r.bytes));
+  assert.equal(hasExif(r.bytes), false);
+  assert.equal(hasGps(r.bytes), false);
+  assert.equal(r.quality, QUALITY_LADDER[0]);
+  assert.equal(QUALITY_LADDER[0], 0.82);
+});
+
+test("reencodePhoto: steps quality down until under 500 KB", async () => {
+  const sizes = { 0.82: 900_000, 0.72: 640_000, 0.62: 480_000, 0.5: 300_000 };
+  const tried = [];
+  const r = await reencodePhoto(fakeFile(), deps(q => { tried.push(q); return bytesOf(sizes[q]); }));
+  assert.deepEqual(tried, [0.82, 0.72, 0.62]);
+  assert.equal(r.quality, 0.62);
+  assert.ok(r.bytes.length <= TARGET_UPLOAD_BYTES);
+});
+
+test("reencodePhoto: accepts 500 KB–1 MB at the lowest quality, refuses anything over 1 MB", async () => {
+  const ok = await reencodePhoto(fakeFile(), deps(() => bytesOf(700_000)));
+  assert.equal(ok.quality, 0.5);
+  assert.ok(ok.bytes.length <= MAX_UPLOAD_BYTES);
+  await assert.rejects(reencodePhoto(fakeFile(), deps(() => bytesOf(MAX_UPLOAD_BYTES + 1000))),
+    e => e instanceof PhotoError && /too large/.test(e.message));
+});
+
+test("reencodePhoto: wrong type / over 20 MB never reach the decoder", async () => {
+  let decoded = 0;
+  const d = { decode: async () => { decoded++; throw new Error("should not run"); } };
+  await assert.rejects(reencodePhoto(fakeFile({ type: "image/gif", name: "x.gif" }), d), /JPEG, PNG, WebP or HEIC/);
+  await assert.rejects(reencodePhoto(fakeFile({ size: MAX_INPUT_BYTES + 1 }), d), /over 20 MB/);
+  assert.equal(decoded, 0);
+});
+
+test("reencodePhoto: a HEIC the browser can't decode gets a HEIC-specific message", async () => {
+  const d = { decode: async () => { throw new Error("no"); } };
+  await assert.rejects(reencodePhoto(fakeFile({ type: "image/heic", name: "IMG.HEIC" }), d), /can't open HEIC/);
+  await assert.rejects(reencodePhoto(fakeFile(), d), /couldn't open that photo/);
+});
+
+test("reencodePhoto: a non-JPEG from the encoder is refused", async () => {
+  await assert.rejects(reencodePhoto(fakeFile(), deps(() => new Uint8Array([0x89, 0x50, 0x4e, 0x47]))), PhotoError);
+});
