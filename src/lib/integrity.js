@@ -290,3 +290,14 @@ export function heldReason(verdict, { hp, range } = {}) {
   }
   return `${gap}s ${dir} than its own ${verdict.expected}s trap speed implies — verify units or attach a datalog`;
 }
+
+/**
+ * BUG-059: the Planner's example car from the board. It is the fastest RANKED
+ * row of a rankBoard() result: it has a 60-130 time, the board's own check
+ * passed and it isn't held. A row with no time, an unchecked row or a held row
+ * is never picked, so a missing time can't read as 0 and win.
+ */
+export function boardDonor(board) {
+  const top = (board?.ranked || []).find(j => asNumber(j.row?.t60130) != null);
+  return top ? { row: top.row, rank: top.rank, checked: !!top.verdict?.checked } : null;
+}

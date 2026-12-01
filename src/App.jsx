@@ -10,7 +10,7 @@ import {
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
   enablerMap, groupByStage,
 } from "./lib/stages.js";
-import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
+import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor, boardDonor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { lossModel, soleLoss, drivetrainOfModel } from "./lib/units.js";
@@ -1570,7 +1570,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .plan-change{margin-top:8px;min-height:44px;padding:0 14px;background:transparent;
   border:1px solid var(--line-control);border-radius:var(--r-row);color:var(--text-2);
   font-family:var(--font-mono);font-size:11.5px;cursor:pointer}
-.plan-donor{display:flex;align-items:center;gap:7px;margin-top:9px;padding:7px 9px;
+.plan-donor{display:flex;flex-wrap:wrap;align-items:center;gap:4px 7px;margin-top:9px;padding:7px 9px;
   background:var(--surface);border:1px solid var(--line-strong);border-radius:5px}
 .plan-donor-tag{font-family:var(--font-mono);font-size:10px;font-weight:600;letter-spacing:.1em;
   color:var(--text-2)}
@@ -3602,7 +3602,7 @@ function plannerRows(goalHp, installedMap, wishlistMap) {
 const GOAL_CHOICES = PLATFORM.goalPresets;
 
 function PlannerScreen({
-  goalHp, onSetGoal, model, currentHp, installedMap, wishlistMap, leaderboard,
+  goalHp, onSetGoal, model, currentHp, installedMap, wishlistMap, donor,
   nextRec, onOpenSlot, onSkipOrphans, onBack,
 }) {
   const [pickingGoal, setPickingGoal] = useState(false);
@@ -3612,9 +3612,8 @@ function PlannerScreen({
   const ceiling = endStage === "big_single" ? CEILINGS.single
     : endStage === "s3_hybrid" ? CEILINGS.hybrid : CEILINGS.daily;
 
-  // A leaderboard car that actually ran a spec at or past the goal — evidence
-  // the target is reachable, not a projection.
-  const donor = [...leaderboard].sort((a, b) => a.t60130 - b.t60130)[0] || null;
+  // BUG-059: the board's fastest ranked car (boardDonor), passed in from the
+  // same rankBoard() as Times → Leaderboard. Never a row with no time.
 
   // Only worth a [→] NEXT row if the recommendation is not already planned.
   const showNext = !!nextRec && !rows.some(r => r.slotId === nextRec.slot);
@@ -3648,9 +3647,14 @@ function PlannerScreen({
 
       {donor && (
         <div className="plan-donor">
-          <span className="plan-donor-tag">PROVEN DONOR</span>
+          {/* A sheet row is never "proven" (v4 §9.1): it says where it came
+              from (#N on the board) and wears the board's own SHEET chip. */}
+          <span className="plan-donor-tag">#{donor.rank} ON THE BOARD</span>
+          <SheetChip held={false} checked={donor.checked} />
           <span className="plan-donor-txt">
-            {donor.driver} · {donor.car} ran {donor.t60130}s on {donor.turbo} / {donor.fuel}
+            {[donor.row.driver, donor.row.car].filter(Boolean).join(" · ")} ran {donor.row.t60130}s
+            {[donor.row.turbo, donor.row.fuel].filter(v => v && v !== "Unknown").length > 0 &&
+              <> on {[donor.row.turbo, donor.row.fuel].filter(v => v && v !== "Unknown").join(" / ")}</>}
           </span>
         </div>
       )}
@@ -5347,7 +5351,7 @@ Fields to extract:
       currentHp={totalHp}
       installedMap={installedMap}
       wishlistMap={wishlistMap}
-      leaderboard={liveLeaderboard}
+      donor={boardDonor(boardAll)}
       nextRec={nextRec}
       onOpenSlot={goToSlot}
       onBack={()=>setGarageView("garage")}
@@ -5425,8 +5429,10 @@ Fields to extract:
     const classId = lbClassOf({ turbo: turboVariant ? `${turboVariant.brand} ${turboVariant.label}` : "" });
     const cls = LB_CLASSES.find(c => c.id === classId);
     const place = board.ranked.filter(x => Number(x.row.t60130) < t).length + 1;
-    return { tone: "ok", label: "WILL RANK",
-      text: `Datalog attached — enters the ${cls ? cls.label : "60–130"} board at #${place}.` };
+    // BUG-065 / D3 → A: user runs don't rank at launch. The run is pinned
+    // under the board, unranked, with the place it would take.
+    return { tone: "ok", label: "WOULD PLACE",
+      text: `Datalog attached — would place #${place} on the ${cls ? cls.label : "60–130"} board. Your run is pinned under the board, not ranked in it.` };
   }
 
   // ── TIMES · ONE COMPETITIVE SURFACE (#7d) ─────────────────────────
@@ -5802,7 +5808,8 @@ Fields to extract:
           </span>
           <span className="pfx-stat">
             <span className={`pfx-stat-val${myRank ? "" : " pfx-none"}`}>{myRank ? `#${myRank}` : "—"}</span>
-            <span className="pfx-stat-lbl">Rank</span>
+            {/* BUG-065 / D3 → A: user runs aren't ranked at launch. */}
+            <span className="pfx-stat-lbl">{myRank ? "Would place" : "Rank"}</span>
           </span>
           <span className="pfx-stat">
             <span className="pfx-stat-val">{numInst}</span>
@@ -6226,12 +6233,14 @@ Fields to extract:
         const place = boardAll.ranked.filter(x => Number(x.row.t60130) < mine).length + 1;
         return (
           <button type="button" className="lb-row lb-row-you">
-            <span className="lb-rank">{String(place).padStart(2, "0")}</span>
+            {/* BUG-065 / D3 → A: pinned and unranked. No rank number in the
+                rank column; the place it would take is said in words. */}
+            <span className="lb-rank lb-rank-notime" aria-hidden="true">—</span>
             <span className="lb-mid">
               <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
               <span className="lb-spec">
-                {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}
-                {gap != null ? ` · ${gap}s TO #${ahead.rank}` : " · FASTEST ON THE BOARD"}
+                {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()} · WOULD PLACE #{place}
+                {gap != null ? ` · ${gap}s TO #${ahead.rank}` : ""}
               </span>
             </span>
             <span className="lb-right">
