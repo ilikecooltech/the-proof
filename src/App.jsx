@@ -22,6 +22,7 @@ import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
+import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
 // The one board this app shows, from the platform registry (src/platforms).
@@ -3053,12 +3054,18 @@ function VariantCard({
       <div className={`vc-diff ${diffClass(v.difficulty)}`}>{v.difficulty}</div>
       {/* Outbound link to the vendor's own page — Proof.Build does not sell
           parts, so this is deliberately NOT labelled "Buy". */}
-      {v.buyUrl && (
-        <a className="vc-buy" href={v.buyUrl} target="_blank" rel="noopener noreferrer"
-          onClick={() => onTrackBuy(v)}>
-          View at vendor ↗
-        </a>
-      )}
+      {/* Every vendor link goes through lib/outboundLink.js: UTM tags always,
+          an affiliate id only once a program approves us and the switch is on
+          (D5: off at launch). `sponsored` only when it actually carries one. */}
+      {(() => {
+        const link = vendorLink(v, { platform: PLATFORM.id, slot: slot?.id, placement: "part_sheet" });
+        return link && (
+          <a className="vc-buy" href={link.href} target="_blank" rel={vendorRel(link)}
+            onClick={() => onTrackBuy(v, link)}>
+            View at vendor ↗
+          </a>
+        );
+      })()}
     </article>
   );
 }
@@ -6725,8 +6732,10 @@ Fields to extract:
             onToggleLike={toggleLike}
             onChoose={pick}
             onInstallFromWishlist={installFromWishlist}
-            onTrackBuy={v => track('affiliate_click', {
-              slot: slot.id, variant: v.id, brand: v.brand, price: v.price, url: v.buyUrl,
+            onTrackBuy={(v, link) => track("affiliate_click", {
+              slot: slot.id, variant: v.id, brand: v.brand, price: v.price,
+              vendor_domain: link.vendorDomain, placement: link.placement,
+              tagged: link.tagged, platform: PLATFORM.id,
             })}
             onClose={closeSheet}
             missing={selVarId ? missing : []}
