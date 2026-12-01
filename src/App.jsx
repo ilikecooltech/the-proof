@@ -5265,17 +5265,18 @@ Fields to extract:
     conflicts.forEach(c => allIssues.push({type:"conflict", msg:`${canonicalSlotName(slot)} conflicts with ${canonicalSlotName(getSlotById(c))||c}`}));
   });
 
-  // BUG-033: an unchecked 60-130 is a claim and never the Garage's best run.
-  const bestRun60130 = bestCountableRun(runs, myCheckCtx) || undefined;
-  // The verdict on the number the Garage would otherwise headline. A run does
-  // not have to be datalogged to be checked — a claim that the model cannot
-  // account for is exactly the case #7a exists to surface.
-  const bestRunVerdict = judgeMyRun(bestRun60130);
   // BUG-038: the only run that may headline as "your best" (Times hero,
   // Profile, share card, public page). Same predicate as your board row:
   // evidence (myProof) AND checked AND not held (judgeMyRun). A held run or a
   // claim never headlines; with no verified run the hero says so.
   const verifiedBest = bestVerifiedRun(runs, myCheckCtx, { isProven: r => myProof(r).proven, judge: judgeMyRun });
+  // BUG-033: an unchecked 60-130 is a claim and never the Garage's best run.
+  // BUG-081: nor is a mismatch, nor a claim faster than the verified best.
+  const bestRun60130 = bestCountableRun(runs, myCheckCtx, { verifiedBest, judge: judgeMyRun }) || undefined;
+  // The verdict on the number the Garage would otherwise headline. A run does
+  // not have to be datalogged to be checked — a claim that the model cannot
+  // account for is exactly the case #7a exists to surface.
+  const bestRunVerdict = judgeMyRun(bestRun60130);
   // Quarter-mile runs are never checked (judgeTime is 60-130 only), so they are
   // claims (Darrell, 2026-11-30): the tile shows the LATEST one, labelled a
   // claim, never a "best".
