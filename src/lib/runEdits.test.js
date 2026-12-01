@@ -6,6 +6,7 @@ import {
   datalogBaseline, changesSinceBaseline, parseEditMarker, serializeEditMarker,
   readEditMarker, editMarkerFor, editStateFromRow, historyLines, entriesFromRows,
   editedLabel, shortDate, e2Text, MEASURED_FIELDS, CONTEXT_FIELDS,
+  evidenceAddedBy, downgradingChanges, hasEvidence,
 } from "./runEdits.js";
 
 // Midday UTC so the local date is the same in every CI timezone.
@@ -232,4 +233,58 @@ test("E2 copy names what changed", () => {
     "You changed the time. It saves as a mismatch and won't count as verified.");
   assert.equal(e2Text([{ field: "time", measured: true }, { field: "mph", measured: true }, { field: "type", measured: true }, { field: "fuel", measured: false }]),
     "You changed the time, mph and run type. It saves as a mismatch and won't count as verified.");
+});
+
+// ── BUG-080: an edit never raises a run's status ───────────────────────────
+const claimRun = (extra = {}) => verifiedRun({ splits: {}, time: 9.6, mph: 130, ...extra });
+
+test("BUG-080: claim + new time + video link saves as a mismatch, never verified", () => {
+  const before = claimRun();
+  assert.equal(hasEvidence(before), false);
+  const out = applyEdit(before, formOf(claimRun({ time: 8.8, videoUrl: "https://example.com/x" })), AT);
+  assert.equal(out.statusBefore, "unverified");
+  assert.equal(out.statusAfter, "mismatch");
+  assert.equal(out.run.mismatch, true);
+  assert.equal(runStatus(out.run), "mismatch", "what's displayed");
+  for (const e of out.run.edits) { assert.equal(e.sb, "unverified"); assert.equal(e.sa, runStatus(out.run)); }
+});
+
+test("BUG-080: adding only a video link to a claim is a mismatch too, and dated", () => {
+  const out = applyEdit(claimRun(), formOf(claimRun({ videoUrl: "https://example.com/x" })), AT);
+  assert.equal(out.statusAfter, "mismatch");
+  assert.equal(out.run.editedAt, AT);
+  assert.equal(statusAfterEdit("unverified", [], true), "mismatch");
+  assert.equal(statusAfterEdit("unverified", [], false), "unverified");
+});
+
+test("BUG-080: history status always equals the displayed status", () => {
+  const cases = [
+    [verifiedRun(), verifiedRun({ fuel: "E40" })],
+    [verifiedRun(), verifiedRun({ time: 5.0 })],
+    [claimRun(), claimRun({ time: 9.0 })],
+    [claimRun(), claimRun({ videoUrl: "https://v" })],
+    [verifiedRun({ splits: {}, videoUrl: "https://v" }), verifiedRun({ splits: {}, videoUrl: "" })],
+    [verifiedRun({ splits: {}, videoUrl: "https://v" }), verifiedRun({ splits: {}, videoUrl: "https://w" })],
+  ];
+  const rank = { mismatch: 0, unverified: 1, verified: 2 };
+  for (const [b, a] of cases) {
+    const out = applyEdit(b, formOf(a), AT);
+    assert.equal(out.statusAfter, runStatus(out.run));
+    for (const e of out.run.edits) assert.equal(e.sa, runStatus(out.run));
+    if (out.statusBefore !== "verified") assert.ok(rank[out.statusAfter] <= rank[out.statusBefore], "never raised");
+  }
+});
+
+test("BUG-080: a verified run keeps its status when a video link is added or changed", () => {
+  assert.equal(applyEdit(verifiedRun(), formOf(verifiedRun({ videoUrl: "https://v" })), AT).statusAfter, "verified");
+  assert.equal(evidenceAddedBy(verifiedRun(), verifiedRun({ videoUrl: "https://v" })), false);
+});
+
+test("BUG-080: E2 warns before an edit adds a video link to a claim", () => {
+  const before = claimRun();
+  const ch = downgradingChanges(before, formOf(claimRun({ videoUrl: "https://example.com/x" })));
+  assert.deepEqual(ch.map(c => c.field), ["videoUrl"]);
+  assert.equal(e2Text(ch), "You added a video link. An edit can't verify a run, so it saves as a mismatch and won't count as verified.");
+  assert.deepEqual(downgradingChanges(before, formOf(claimRun({ time: 9.0 }))), [], "a claim's time edit doesn't warn");
+  assert.deepEqual(downgradingChanges(verifiedRun(), formOf(verifiedRun({ time: 5.0 }))).map(c => c.field), ["time"]);
 });

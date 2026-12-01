@@ -27,8 +27,8 @@ import { SubLine } from "./components/SubLine.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 import {
-  RUN_TYPES, MEASURED_FIELDS, diffRun, measuredChanges, runStatus, applyEdit, applyOcrRead, datalogBaseline,
-  changesSinceBaseline, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
+  RUN_TYPES, MEASURED_FIELDS, applyEdit, applyOcrRead, datalogBaseline,
+  changesSinceBaseline, downgradingChanges, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
   historyLines, entriesFromRows, editedLabel, PUBLIC_EDIT_VISIBILITY, E2_LABEL, e2Text, MISMATCH_LABEL, MISMATCH_WORDS,
 } from "./lib/runEdits.js";
 
@@ -5756,7 +5756,7 @@ Fields to extract:
   // vs what the screenshot/datalog read when logging a new one).
   const editingRun = editingRunId ? runs.find(r => r.id === editingRunId) || null : null;
   const formChanges = !runFormOpen ? []
-    : editingRun ? (runStatus(editingRun) === "verified" ? measuredChanges(diffRun(editingRun, runForm)) : [])
+    : editingRun ? downgradingChanges(editingRun, runForm)   // BUG-080: also evidence an edit adds
     : changesSinceBaseline(runForm.baseline, runForm);
   const willMismatch = formChanges.length > 0;
 

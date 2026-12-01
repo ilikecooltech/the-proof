@@ -100,15 +100,48 @@ export function runStatus(run) {
   return hasEvidence(run) ? "verified" : "unverified";
 }
 
+/** Evidence fields, as the edit form and the diff name them. */
+const EVIDENCE_FIELDS = ["videoUrl", "splits", "datalog"];
+
 /**
- * Status after a save. Rule 1: a measured change on a verified run → mismatch.
- * Rule 2 (before S4): changing it back does NOT restore verified; mismatch
- * stays mismatch. An unverified run stays unverified.
+ * True when an edit attaches evidence to a run that had none (BUG-080). In S1
+ * the only route in the form is a video link; video is supporting only (D2),
+ * so it must never turn a claim into a verified run.
  */
-export function statusAfterEdit(statusBefore, diff) {
+export function evidenceAddedBy(before, after) {
+  return !hasEvidence(before) && hasEvidence(after);
+}
+
+/**
+ * Status after a save. An edit can lower a run's status, never raise it.
+ * Rule 1: a measured change on a verified run → mismatch.
+ * Rule 2 (before S4): changing it back does NOT restore verified; mismatch
+ * stays mismatch.
+ * BUG-080: evidence added to an unverified run by an edit → mismatch (the
+ * trigger does the same: SQL T6 for splits, video_url too).
+ * Otherwise an unverified run stays unverified.
+ */
+export function statusAfterEdit(statusBefore, diff, evidenceAdded = false) {
   if (statusBefore === "mismatch") return "mismatch";
   if (statusBefore === "verified" && measuredChanges(diff).length > 0) return "mismatch";
+  if (statusBefore !== "verified" && evidenceAdded) return "mismatch";
   return statusBefore;
+}
+
+/**
+ * The changes in the form that would lower the run's status, for E2 (the
+ * pre-save warning). Measured changes on a verified run, or the evidence an
+ * edit adds to an unverified run (flagged `evidence: true`).
+ */
+export function downgradingChanges(before, form) {
+  const status = runStatus(before);
+  if (status === "verified") return measuredChanges(diffRun(before, form));
+  if (status === "unverified" && evidenceAddedBy(before, form)) {
+    return diffRun(before, form, EVIDENCE_FIELDS)
+      .filter(d => d.from === "" && d.to !== "")
+      .map(d => ({ ...d, evidence: true }));
+  }
+  return [];
 }
 
 // ── EVIDENCE BASELINE FOR A NEW RUN (BUG-005, BUG-006, BUG-026) ────────────
@@ -227,23 +260,29 @@ export function readEditMarker(note) {
 export function applyEdit(before, formRun, at) {
   const diff = diffRun(before, formRun);
   const statusBefore = runStatus(before);
-  const statusAfter = statusAfterEdit(statusBefore, diff);
-  if (!diff.length) return { run: before, diff, statusBefore, statusAfter };
+  if (!diff.length) return { run: before, diff, statusBefore, statusAfter: statusBefore };
+  const evidenceAdded = evidenceAddedBy(before, formRun);
+  const mismatch = statusAfterEdit(statusBefore, diff, evidenceAdded) === "mismatch";
+  const measured = measuredChanges(diff).length > 0;
+  const base = {
+    ...formRun,
+    id: before.id,
+    mismatch,
+    // "Edited {date}" is about the numbers (or evidence an edit added): a
+    // note or fuel fix doesn't set it.
+    editedAt: measured || (mismatch && evidenceAdded) ? at : (before.editedAt || null),
+  };
+  // The status the run will DISPLAY is the one history records (BUG-080).
+  // It can only be lower than before: removing the only video link of a
+  // video-verified run makes it unverified, and history says so.
+  const statusAfter = runStatus(base);
   const entries = diff.map(d => ({
     at, f: d.field,
     o: TEXT_ONLY.has(d.field) ? null : d.from,
     n: TEXT_ONLY.has(d.field) ? null : d.to,
     sb: statusBefore, sa: statusAfter,
   }));
-  const measured = measuredChanges(diff).length > 0;
-  const run = {
-    ...formRun,
-    id: before.id,
-    mismatch: statusAfter === "mismatch",
-    // "Edited {date}" is about the numbers: a note or fuel fix doesn't set it.
-    editedAt: measured ? at : (before.editedAt || null),
-    edits: [...(before.edits || []), ...entries].slice(-HISTORY_CAP),
-  };
+  const run = { ...base, edits: [...(before.edits || []), ...entries].slice(-HISTORY_CAP) };
   return { run, diff, statusBefore, statusAfter };
 }
 
@@ -323,6 +362,12 @@ export function editedLabel(run, now = new Date()) {
 /** The E2 pre-save warning (copy: spec §6 E2, adapted for S1; Theo owns it). */
 export const E2_LABEL = "▲ WILL LOSE VERIFIED";
 export function e2Text(changes) {
+  const added = (changes || []).filter(c => c.evidence);
+  if (added.length && !measuredChanges(changes).length) {
+    // BUG-080. Copy is Jun's placeholder; Theo owns it.
+    const what = [...new Set(added.map(c => fieldLabel(c.field)))].join(" and ");
+    return `You added a ${what}. An edit can't verify a run, so it saves as a mismatch and won't count as verified.`;
+  }
   const names = [...new Set(measuredChanges(changes).map(c => fieldLabel(c.field)))];
   const list = names.length <= 1 ? (names[0] || "a measured value")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
