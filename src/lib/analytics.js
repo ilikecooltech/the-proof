@@ -73,9 +73,11 @@ export function referrerDomain(referrer, ownHost = "") {
  */
 export function evidenceKind(run, { fromOcr = false } = {}) {
   if (!run) return "none";
+  // Verified-edits S1: a measured value changed after the evidence read it.
+  if (run.mismatch) return "none";
   if (run.datalog) return run.datalog.parsed ? "datalog" : "datalog_unverified";
   if (fromOcr) return "draggy_ocr";
-  if (run.videoUrl) return "video";
+  if (run.videoUrl && !run.videoNotEvidence) return "video";   // BUG-088
   return "none";
 }
 

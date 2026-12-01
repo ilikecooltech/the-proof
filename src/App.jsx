@@ -26,6 +26,12 @@ import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
+import {
+  RUN_TYPES, MEASURED_FIELDS, applyEdit, applyOcrRead, datalogBaseline,
+  changesSinceBaseline, downgradingChanges, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
+  historyLines, entriesFromRows, editedLabel, PUBLIC_EDIT_VISIBILITY, E2_LABEL, e2Text, MISMATCH_LABEL, MISMATCH_WORDS,
+  videoAddedBy, runStatus, VIDEO_CLAIM_E2_LABEL, VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, VIDEO_CLAIM_SAVED,
+} from "./lib/runEdits.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
 // The one board this app shows, from the platform registry (src/platforms).
@@ -94,6 +100,11 @@ const SURFACES = ["Street", "Prepped Strip", "Dragway", "Roll Race"];
 const SUPABASE_URL  = "https://bqvdudylkqwpyvhshewj.supabase.co";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+// BUG-083: verified-edits-s1.sql adds runs.edited_at / edited_after_ocr and
+// the run_edits table. Until it has run, reading them fails (404/400) and the
+// browser logs each failure as a console error. Off by default; Darrell sets
+// VITE_VERIFIED_EDITS_SQL=1 on a deploy once that database has the SQL.
+const VERIFIED_EDITS_SQL = import.meta.env.VITE_VERIFIED_EDITS_SQL === "1";
 if (AUTH_FRAGMENT) {
   sb.auth.setSession(AUTH_FRAGMENT).catch(err => console.error("Sign-in link could not be applied:", err?.message));
 }
@@ -1243,6 +1254,20 @@ button.hdr-slug{cursor:pointer}
 .run-del{position:absolute;top:10px;right:10px;background:transparent;border:none;color:var(--dim);font-size:16px;cursor:pointer;padding:2px 6px;line-height:1}
 .run-del:hover{color:var(--red)}
 .run-note{font-size:11px;color:var(--muted);font-weight:300;font-style:italic}
+/* ── VERIFIED EDITS S1 ── actions stack full-width (375 first), 44px floor */
+.run-actions{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.run-edit-btn,.run-del-full{width:100%;min-height:44px;padding:10px 14px;border-radius:6px;font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.run-edit-btn{background:transparent;border:1px solid var(--line-control);color:var(--text)}
+.run-del-full{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.run-del-full:hover{color:var(--red);border-color:var(--red)}
+.run-history-title{margin:12px 0 6px}
+.run-history{list-style:none;margin:0;padding:0;font-family:var(--font-mono);font-size:11px;line-height:1.6;color:var(--text-2);overflow-wrap:anywhere}
+.run-history li{padding:2px 0;border-bottom:1px solid var(--line)}
+.rf-title{margin-top:0}
+.rf-edit-evidence{margin:0 0 12px;font-family:var(--font-ui);font-size:13px;line-height:1.4;color:var(--text-2)}
+.rf-undo{width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line-control);border-radius:6px;background:transparent;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.06em;cursor:pointer}
+.rf-edit-error{margin-bottom:10px}
+.pub-edited{font-family:var(--font-mono);font-size:10px;color:var(--text-2);margin-top:2px;overflow-wrap:anywhere}
 /* ── DRAGGY UPLOAD ── */
 .draggy-upload-area{margin-bottom:12px}
 .draggy-btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:11px;border:1.5px dashed var(--action);border-radius:8px;background:rgba(255,106,22,.04);color:var(--action);font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .15s}
@@ -2155,6 +2180,14 @@ ul.bmap-plan{gap:5px}
 .rf-cons-muted .rf-cons-lbl{color:var(--text-3)}
 .rf-cons-txt{flex:1;font-family:var(--font-ui);font-weight:600;font-size:13px;color:var(--text-hi);
   text-wrap:pretty}
+/* BUG-084 (g): under 360px the label goes above the sentence (it left the
+   sentence an ~88px column at 320), and while a pre-save warning shows, the
+   two buttons stack (spec §6 E2). */
+@media (max-width:359px){
+  .rf-cons{flex-direction:column;gap:4px}
+  .rf-cons-txt{flex:none}
+  .rf-btns-stack{flex-direction:column}
+}
 .rf-claim{width:100%;min-height:44px;margin-top:2px;border:0;background:transparent;color:var(--text-3);
   font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
   cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -2711,7 +2744,17 @@ function runProof(run, { unchecked = false } = {}) {
   // An attached log file is the strongest evidence; Draggy-derived splits and a
   // slip/video remain evidence too, which is what the shipped runs carry.
   const hasDatalog = !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0);
-  const hasSlip    = !!run.videoUrl;
+  // BUG-088: a video link an edit added to a claim supports it, but isn't
+  // evidence (lib/runEdits.js videoAddedBy).
+  const hasSlip    = !!run.videoUrl && !run.videoNotEvidence;
+  const videoClaim = !!run.videoUrl && !!run.videoNotEvidence && !hasDatalog;
+  // Verified-edits S1: a measured value was changed after the evidence read
+  // it. The evidence stays attached but no longer proves this run, so it is a
+  // claim everywhere (never a best, never placed, never a share card).
+  if (run.mismatch) {
+    return { proven: false, hasDatalog, hasSlip, unchecked, mismatch: true,
+      label: MISMATCH_LABEL, words: MISMATCH_WORDS };
+  }
   const proven     = (hasDatalog || hasSlip) && !unchecked;
   return {
     proven, hasDatalog, hasSlip, unchecked,
@@ -2719,6 +2762,7 @@ function runProof(run, { unchecked = false } = {}) {
     // Spelled out because the glyph must never be the only signal.
     words: proven
       ? (hasDatalog ? "Verified by datalog" : "Verified by time slip")
+      : videoClaim ? VIDEO_CLAIM_WORDS
       : unchecked ? (run.type === "60-130"
         ? "Claim — we can't check this time for this car yet"
         : "Claim — only 60–130 runs are checked, so this run stays a claim")
@@ -3761,6 +3805,28 @@ function getInitials(name) {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
+// ── EDITED RUNS ON PUBLIC PAGES (decision VE-4, pending Darrell) ───────────
+// Visitors see "Edited {date}" plus the run's current status, never the
+// history (B, Priya's recommendation). PUBLIC_EDIT_VISIBILITY in
+// lib/runEdits.js switches it: "full_history" (A) also lists the edits,
+// "none" hides the line.
+function PublicEditNote({ run, ctx }) {
+  const edited = editedLabel(run);
+  if (!edited || PUBLIC_EDIT_VISIBILITY === "none") return null;
+  const p = runProof(run, { unchecked: isUncheckedRun(run, ctx) });
+  return (
+    <div className="pub-edited">
+      {edited} · <span aria-hidden="true"><GlyphText text={p.label} /></span>
+      <span className="sr-only">{p.words}</span>
+      {PUBLIC_EDIT_VISIBILITY === "full_history" && (run.edits || []).length > 0 && (
+        <ul className="run-history">
+          {historyLines(run.edits).map((line, i) => <li key={i}>{line}</li>)}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 // ── PUBLIC PAGE SHEET ──────────────────────────────────────────────────────
 // Bottom-sheet preview of a build's public profile page.
 // Opened by the owner (Profile → "Preview public page →") or community browsers
@@ -3850,6 +3916,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
                   <div className="pub-mod-brand">
                     {r.date}{r.fuel ? ` · ${r.fuel}` : ""}{r.da ? ` · DA: ${r.da}` : ""}
                   </div>
+                  <PublicEditNote run={r} ctx={pageCtx} />
                 </div>
               </div>
             ))
@@ -4042,6 +4109,15 @@ export default function TheProof() {
   });
   const [datalogError, setDatalogError] = useState("");
   const [runFormOpen, setRunFormOpen] = useState(false);
+  // Verified-edits S1: the run the form is editing (null = logging a new one),
+  // an edit-save failure (role="alert"), and the polite announcement after a
+  // save. dbHistory caches run_edits rows by run id once the SQL is live and
+  // the owner can read them (Phase B); until then History uses the note marker.
+  const [editingRunId, setEditingRunId] = useState(null);
+  const [editError, setEditError]       = useState("");
+  const [editAnnounce, setEditAnnounce] = useState("");
+  const [dbHistory, setDbHistory]       = useState({});
+  const runFormTitleRef = useRef(null);
   const [selectedRunId, setSelectedRunId] = useState(null);
   const [runSortKey,    setRunSortKey]    = useState("date");
   const [liveLeaderboard, setLiveLeaderboard] = useState(LEADERBOARD);
@@ -4240,12 +4316,13 @@ export default function TheProof() {
       const { data: runRows, error: runErr } = await sb.from("runs").select("*").eq("user_id", uid);
       if (runErr) { console.warn("Runs fetch error:", runErr); }
       const mapped = (runRows || []).map(r => {
-        const { note, splits, tuneType, datalog } = unpackNote(r.note || "");
+        const { note, splits, tuneType, datalog, edit } = unpackNote(r.note || "");
         // Handle both possible column names: time_val (new) and time (original schema)
         const timeVal = r.time_val != null ? r.time_val : (r.time != null ? r.time : null);
         return { id:r.id, date:r.date, type:r.run_type, time:timeVal, mph:r.mph,
           et8th:r.et8th, et:r.et, trap:r.trap, da:r.da, surface:r.surface,
-          fuel:r.fuel, tires:r.tires, note, splits, tuneType, datalog, videoUrl:r.video_url };
+          fuel:r.fuel, tires:r.tires, note, splits, tuneType, datalog, videoUrl:r.video_url,
+          ...editStateFromRow(r, edit, { sqlLive: VERIFIED_EDITS_SQL }) };
       });
       // Sort client-side: most recent date first
       mapped.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
@@ -4288,17 +4365,26 @@ export default function TheProof() {
       // profiles + builds are USING(true) RLS — all rows readable. runs adds each
       // owner's performance (best 60-130 + best trap); degrades gracefully to none
       // if the runs table isn't readable to this client.
-      const [{ data: profs }, { data: blds }, { data: runRows }] = await Promise.all([
+      const [{ data: profs }, { data: blds }, { data: runRows }, { data: editRows }] = await Promise.all([
         sb.from("profiles").select("user_id,name,car,year,color,tuner,note,public").not("name","is",null).neq("name","").eq("public",true),
         sb.from("builds").select("user_id,installed_map,updated_at"),
-        sb.from("runs").select("user_id,run_type,time_val,time,et,trap,mph,fuel,da,date"),
+        sb.from("runs").select("id,user_id,run_type,time_val,time,et,trap,mph,fuel,da,date"),
+        // Verified-edits S1: which runs were edited, from the trigger's own
+        // columns (never the owner-written note). BUG-083: before the SQL
+        // runs these columns don't exist, so don't ask (no failed request).
+        VERIFIED_EDITS_SQL
+          ? sb.from("runs").select("id,edited_at,edited_after_ocr").not("edited_at", "is", null)
+              .then(res => res, () => ({ data: null }))
+          : Promise.resolve({ data: null }),
       ]);
+      const editById = Object.fromEntries((editRows || []).map(e => [e.id, e]));
       const buildMap = Object.fromEntries((blds || []).map(b => [b.user_id, b]));
       // group each user's runs, mapped to the app's run shape (same as loadRuns)
       const runsByUser = {};
       (runRows || []).forEach(r => {
         const t = r.time_val != null ? r.time_val : (r.time != null ? r.time : null);
-        const mapped = { type: r.run_type, time: t, et: r.et, trap: r.trap, mph: r.mph, fuel: r.fuel, da: r.da, date: r.date };
+        const mapped = { type: r.run_type, time: t, et: r.et, trap: r.trap, mph: r.mph, fuel: r.fuel, da: r.da, date: r.date,
+          ...editStateFromRow(editById[r.id], null, { sqlLive: VERIFIED_EDITS_SQL }) };
         (runsByUser[r.user_id] || (runsByUser[r.user_id] = [])).push(mapped);
       });
       const joined = (profs || [])
@@ -4624,7 +4710,7 @@ export default function TheProof() {
   // Extra fields (splits, tuneType) are packed into the note text column since the
   // DB schema is fixed. Each marker lives on its own line so parsing one can't corrupt
   // another (splits JSON is single-line via JSON.stringify).
-  function packNote(note, splits, tuneType, datalog) {
+  function packNote(note, splits, tuneType, datalog, edit = null) {
     const parts = [];
     if (note) parts.push(escapeUserNote(note));   // typed text is never a marker (BUG-079)
     if (tuneType) parts.push('__tune__:' + tuneType);
@@ -4632,14 +4718,20 @@ export default function TheProof() {
     // Same marker mechanism as splits/tuneType: the schema and the write shape
     // stay exactly as they are (11 §6), and the evidence travels with the run.
     if (datalog) parts.push('__datalog__:' + JSON.stringify(datalog));
+    // Verified-edits S1: the run's edit state (mismatch + history), so an
+    // edited run stays a mismatch after a reload before the SQL runs.
+    const editLine = serializeEditMarker(edit);
+    if (editLine) parts.push(editLine);
     return parts.join('\n');
   }
   function unpackNote(raw) {
-    if (!raw) return { note:'', splits:{}, tuneType:'', datalog:null };
-    let splits = {}, tuneType = '', datalog = null;
+    if (!raw) return { note:'', splits:{}, tuneType:'', datalog:null, edit:null };
+    let splits = {}, tuneType = '', datalog = null, edit = null;
     const noteLines = [];
     for (const line of packedNoteLines(raw)) {   // only packNote's trailing markers count (BUG-079)
-      if (line.startsWith('__splits__:')) {
+      if (parseEditMarker(line)) {
+        edit = parseEditMarker(line);
+      } else if (line.startsWith('__splits__:')) {
         try { splits = JSON.parse(line.slice(11)); } catch { /* ignore malformed */ }
       } else if (line.startsWith('__tune__:')) {
         tuneType = line.slice(9);
@@ -4649,7 +4741,7 @@ export default function TheProof() {
         noteLines.push(unescapeNoteLine(line));
       }
     }
-    return { note: noteLines.join('\n').trim(), splits, tuneType, datalog };
+    return { note: noteLines.join('\n').trim(), splits, tuneType, datalog, edit };
   }
 
   // ── ATTACH A DATALOG (08 §Flow requirements) ────────────────────────────
@@ -4669,12 +4761,18 @@ export default function TheProof() {
         samples: parsed.samples ?? null,
         duration: parsed.duration ?? null,
       };
-      setRunForm(prev => ({
-        ...prev,
-        datalog: meta,
-        // Only overwrite what the log actually measured.
-        ...(parsed.ok ? { time: String(parsed.t60130), type: "60-130", splits: { ...prev.splits, ...parsed.splits } } : {}),
-      }));
+      setRunForm(prev => {
+        const next = {
+          ...prev,
+          datalog: meta,
+          // Only overwrite what the log actually measured.
+          ...(parsed.ok ? { time: String(parsed.t60130), type: "60-130", splits: { ...prev.splits, ...parsed.splits } } : {}),
+        };
+        // BUG-005: what the log read is now the baseline. Changing it before
+        // saving makes the run a mismatch, and the form says so first.
+        // BUG-082: on top of an earlier screenshot read, not instead of it.
+        return parsed.ok ? { ...next, baseline: datalogBaseline(next, prev.baseline || null) } : next;
+      });
       if (!parsed.ok) {
         setDatalogError(`Attached, but ${parsed.reason} — enter the time yourself.`);
       }
@@ -4720,6 +4818,14 @@ export default function TheProof() {
       datalog:  runForm.datalog || null,
       airTemp:  runForm.airTemp || "",
     };
+    // BUG-005/006/026: a measured value changed after the screenshot or
+    // datalog filled it saves as a mismatch (the form said so before save).
+    const sinceRead = changesSinceBaseline(runForm.baseline, runForm);
+    if (sinceRead.length) {
+      const at = new Date().toISOString();
+      r.mismatch = true;
+      r.edits = sinceRead.map(c => ({ at, f: c.field, o: c.from, n: c.to, sb: "verified", sa: "mismatch" }));
+    }
 
     // ── 2. UPDATE UI RIGHT NOW (no await) ────────────────────────────
     setRuns(prev => {
@@ -4755,7 +4861,7 @@ export default function TheProof() {
       car_model:   currentModel.id,
       evidence_kind:    evidence,
       from_ocr:         !!ocrRead,
-      edited_after_ocr: editedAfterOcr(r, ocrRead),
+      edited_after_ocr: !!r.mismatch || editedAfterOcr(r, ocrRead),
       platform:    PLATFORM.id,
       // R9: the run is slower than the model allows for this build (not held).
       slow_flag:   r.type === "60-130" && r.time != null ? !!verdict.slow : false,
@@ -4803,19 +4909,21 @@ export default function TheProof() {
       user_id:uid, date:r.date, run_type:r.type,
       time_val:r.time, mph:r.mph, et8th:r.et8th, et:r.et, trap:r.trap,
       da:r.da, surface:r.surface, fuel:r.fuel, tires:r.tires,
-      note: packNote(r.note, r.splits, r.tuneType, r.datalog),
+      note: packNote(r.note, r.splits, r.tuneType, r.datalog, editMarkerFor(r)),
       video_url:r.videoUrl
     };
 
     const mapSaved = (saved) => {
       const unp = unpackNote(saved.note);
+      const editState = editStateFromRow(saved, unp.edit, { sqlLive: VERIFIED_EDITS_SQL });
       // Handle both column names time_val and time
       const savedTime = saved.time_val != null ? saved.time_val : (saved.time != null ? saved.time : r.time);
       return {
         id:saved.id, date:saved.date, type:saved.run_type, time:savedTime,
         mph:saved.mph, et8th:saved.et8th, et:saved.et, trap:saved.trap, da:saved.da,
         surface:saved.surface, fuel:saved.fuel, tires:saved.tires,
-        note:unp.note, splits:unp.splits, tuneType:unp.tuneType, datalog:unp.datalog, videoUrl:saved.video_url
+        note:unp.note, splits:unp.splits, tuneType:unp.tuneType, datalog:unp.datalog, videoUrl:saved.video_url,
+        ...editState,
       };
     };
 
@@ -4846,6 +4954,186 @@ export default function TheProof() {
     if (!String(id).startsWith("temp_")) {
       sb.from("runs").delete().eq("id", id).catch(e => console.warn("Delete error:", e));
     }
+  }
+
+  // ── EDIT A RUN IN PLACE (verified-edits S1) ─────────────────────────────
+  // Same row, same id (an UPDATE, never delete + insert), so links stay put.
+  // A measured change on a verified run saves as a mismatch; the form says so
+  // before save (E2). The database trigger enforces the same rule for any
+  // writer once verified-edits-s1.sql has run; until then the note marker
+  // carries it.
+  const BLANK_RUN_FORM = {date:new Date().toISOString().slice(0,10),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""};
+  const str = v => (v == null ? "" : String(v));
+
+  function startEditRun(run) {
+    setEditError("");
+    setEditAnnounce("");
+    setDraggyImage(null);
+    setDraggyError("");
+    setDatalogError("");
+    ocrReadRef.current = null;
+    setRunForm({
+      date: run.date || "", type: run.type || "60-130",
+      time: str(run.time), mph: str(run.mph), et8th: str(run.et8th), et: str(run.et), trap: str(run.trap),
+      da: str(run.da), surface: run.surface || "Street", fuel: str(run.fuel), tires: str(run.tires),
+      note: str(run.note), videoUrl: str(run.videoUrl), splits: { ...(run.splits || {}) },
+      tuneType: run.tuneType || "", datalog: run.datalog || null, airTemp: str(run.airTemp),
+    });
+    setEditingRunId(run.id);
+    setRunFormOpen(true);
+    setActiveTab("times");
+    // Focus lands on the form's heading so keyboard and screen-reader users
+    // start at "Edit run", not wherever the button was.
+    requestAnimationFrame(() => runFormTitleRef.current?.focus());
+  }
+
+  // Cancel / close. An edit is discarded; a new-run draft is kept as before.
+  function closeRunForm() {
+    const wasEditing = editingRunId;
+    setRunFormOpen(false);
+    setEditError("");
+    if (wasEditing) {
+      setEditingRunId(null);
+      setRunForm({ ...BLANK_RUN_FORM });
+      requestAnimationFrame(() => document.getElementById(`edit-run-${wasEditing}`)?.focus());
+    }
+  }
+
+  // Put back what the warning lists: the measured values (vs the evidence or
+  // the saved run), or the video link an edit added to a claim (BUG-088).
+  function undoMeasuredChanges() {
+    const source = editingRunId
+      ? runs.find(r => r.id === editingRunId)
+      : runForm.baseline?.values;
+    if (!source) return;
+    const videoOnly = !willMismatch && videoClaimAdded;
+    const fields = videoOnly ? ["videoUrl"] : MEASURED_FIELDS;
+    setRunForm(prev => {
+      const next = { ...prev };
+      for (const f of fields) {
+        if (!(f in source)) continue;
+        next[f] = f === "splits" ? { ...(source.splits || {}) } : str(source[f]);
+      }
+      return next;
+    });
+    // The button removes itself: put focus on the field it restored.
+    if (videoOnly) requestAnimationFrame(() => document.getElementById(`${formUid}-video`)?.focus());
+  }
+
+  // History: run_edits rows once the owner can read them (needs the SQL and
+  // Phase B), else the note marker's log. Never public (VE-4).
+  // BUG-083: only asked for when the SQL is live AND someone is signed in
+  // (anon has no grant on run_edits, so asking would only log a 401).
+  function loadRunHistory(id) {
+    if (String(id).startsWith("temp_")) return;
+    if (!VERIFIED_EDITS_SQL || !authUser) return;
+    sb.from("run_edits")
+      .select("edited_at,field,old_value,new_value,status_before,status_after")
+      .eq("run_id", String(id))
+      .order("edited_at", { ascending: true })
+      .then(({ data, error }) => {
+        if (error || !data?.length) return;   // no table yet, or not readable: marker log
+        setDbHistory(prev => ({ ...prev, [id]: entriesFromRows(data) }));
+      }, () => {});
+  }
+  const historyFor = run => (dbHistory[run.id]?.length ? dbHistory[run.id] : run.edits) || [];
+
+  function saveRunEdit() {
+    const before = runs.find(r => r.id === editingRunId);
+    if (!before) { closeRunForm(); return; }
+    const toFloat = v => { const n = parseFloat(String(v).replace(/[^\d.-]/g,"")); return isNaN(n) ? null : n; };
+    const formRun = {
+      date: runForm.date, type: runForm.type,
+      time: toFloat(runForm.time), mph: toFloat(runForm.mph), et8th: toFloat(runForm.et8th),
+      et: toFloat(runForm.et), trap: toFloat(runForm.trap),
+      da: runForm.da, surface: runForm.surface, fuel: runForm.fuel, tires: runForm.tires,
+      note: runForm.note, splits: before.splits || {}, videoUrl: runForm.videoUrl,
+      tuneType: runForm.tuneType || "", datalog: before.datalog || null, airTemp: runForm.airTemp || "",
+    };
+    if (formRun.time == null && formRun.et == null && formRun.et8th == null) {
+      setEditError("Enter a time before saving.");
+      return;
+    }
+    const at = new Date().toISOString();
+    const { run: next, diff, statusBefore, statusAfter } = applyEdit(before, formRun, at);
+    setEditingRunId(null);
+    setRunFormOpen(false);
+    setRunForm({ ...BLANK_RUN_FORM });
+    setEditError("");
+    setSelectedRunId(before.id);
+    if (!diff.length) {
+      setEditAnnounce("No changes to save.");
+      requestAnimationFrame(() => document.getElementById(`edit-run-${before.id}`)?.focus());
+      return;
+    }
+    const byDate = list => list.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
+    setRuns(prev => byDate(prev.map(x => x.id === before.id ? next : x)));
+    const downgraded = statusAfter === "mismatch" && statusBefore !== "mismatch";
+    const videoClaim = !before.videoNotEvidence && next.videoNotEvidence && !!next.videoUrl;
+    const msg = downgraded ? "Changes saved. This run is now a mismatch."
+      : videoClaim ? VIDEO_CLAIM_SAVED
+      : "Changes saved.";
+    setSaveFeedback(msg);
+    setTimeout(() => setSaveFeedback(""), 3500);
+    setEditAnnounce(msg);
+    requestAnimationFrame(() => document.getElementById(`edit-run-${before.id}`)?.focus());
+
+    // Legacy columns only: the new ones (edited_at, edited_after_ocr, …) are
+    // written by the trigger, so this works the same before and after the SQL.
+    const uid = getUserId();
+    const payload = {
+      date: next.date, run_type: next.type,
+      time_val: next.time, mph: next.mph, et8th: next.et8th, et: next.et, trap: next.trap,
+      da: next.da, surface: next.surface, fuel: next.fuel, tires: next.tires,
+      note: packNote(next.note, next.splits, next.tuneType, next.datalog, editMarkerFor(next)),
+      video_url: next.videoUrl,
+    };
+    const update = body => sb.from("runs").update(body).eq("id", before.id).eq("user_id", uid).select();
+    const fail = () => {
+      // Put the run back exactly as it was and say so (role="alert").
+      setRuns(prev => byDate(prev.map(x => x.id === before.id ? before : x)));
+      setSaveFeedback("");
+      setEditAnnounce("");
+      setEditError("Couldn't save your changes, so the run is unchanged. Try again.");
+    };
+    update(payload)
+      .then(({ data, error }) => {
+        if (error && /time_val/.test(error.message || "")) {
+          const { time_val, ...rest } = payload;
+          return update({ ...rest, time: time_val });
+        }
+        return { data, error };
+      })
+      .then(({ data, error }) => {
+        // RLS that refuses an UPDATE returns no rows and no error: that's a
+        // failure too, not a silent success.
+        if (error || !data?.length) {
+          if (error) console.warn("Run edit save error:", error.message);
+          fail();
+          return;
+        }
+        const saved = data[0];
+        const unp = unpackNote(saved.note);
+        // The trigger may have downgraded more than the client knew (e.g. a
+        // legacy row): the database's answer wins, and can only downgrade.
+        const db = editStateFromRow(saved, unp.edit, { sqlLive: VERIFIED_EDITS_SQL });
+        const merged = { ...next, mismatch: next.mismatch || db.mismatch,
+          videoNotEvidence: next.videoNotEvidence || db.videoNotEvidence,
+          editedAt: db.editedAt || next.editedAt };
+        setRuns(prev => prev.map(x => x.id === before.id ? merged : x));
+        setDbHistory(prev => { const n = { ...prev }; delete n[before.id]; return n; });
+        loadRunHistory(before.id);
+        track("run_edited", {
+          fields_changed: diff.map(d => d.field),
+          status_before: statusBefore,
+          // The status the chip shows (BUG-088): a claim that gained a video
+          // is "unverified", as history records it.
+          status_after: runStatus(merged),
+          run_type: enumOr(next.type, RUN_TYPES),
+          platform: PLATFORM.id,
+        });
+      })
+      .catch(e => { console.warn("Run edit save error:", e); fail(); });
   }
 
   async function compressDraggyImage(file) {
@@ -4949,8 +5237,7 @@ Fields to extract:
 
       if (!parsed) throw Object.assign(new Error("Could not read timing data from image."), { code: "parse_failed" });
 
-      // Strip units from numeric fields (AI sometimes returns "5.03s", "130 mph")
-      const cleanNum = v => v != null ? String(v).replace(/[^\d.-]/g, "") : "";
+      // Units are stripped from numeric fields in applyOcrRead (lib/runEdits.js).
       // Sanitize splits object — keep only numeric values
       const cleanSplits = raw => {
         if (!raw || typeof raw !== "object") return {};
@@ -4963,21 +5250,14 @@ Fields to extract:
       };
 
       const splitsOut = cleanSplits(parsed.splits);
-      setRunForm(prev => ({
-        ...prev,
-        ...(parsed.type    && { type:    parsed.type }),
-        ...(parsed.time    && { time:    cleanNum(parsed.time) }),
-        ...(parsed.mph     && { mph:     cleanNum(parsed.mph) }),
-        ...(parsed.et8th   && { et8th:   cleanNum(parsed.et8th) }),
-        ...(parsed.et      && { et:      cleanNum(parsed.et) }),
-        ...(parsed.trap    && { trap:    cleanNum(parsed.trap) }),
-        ...(parsed.da      && { da:      String(parsed.da) }),
-        ...(parsed.date    && { date:    parsed.date }),
-        ...(parsed.fuel    && { fuel:    parsed.fuel }),
-        ...(parsed.surface && { surface: parsed.surface }),
-        ...(parsed.note    && { note:    parsed.note }),
-        splits: splitsOut,
-      }));
+      // BUG-006: every measured field is replaced by the read (a null time
+      // clears a typed one), so a run never mixes typed and read numbers.
+      // BUG-005/BUG-026: the read becomes the baseline; changing time, type or
+      // any other measured value before saving makes the run a mismatch.
+      setRunForm(prev => {
+        const { form, baseline } = applyOcrRead(prev, parsed);
+        return { ...form, baseline };
+      });
       ocrReadRef.current = { time: parsed.time ?? null, mph: parsed.mph ?? null };
       track("draggy_parsed", {
         success: true,
@@ -5020,17 +5300,24 @@ Fields to extract:
     conflicts.forEach(c => allIssues.push({type:"conflict", msg:`${canonicalSlotName(slot)} conflicts with ${canonicalSlotName(getSlotById(c))||c}`}));
   });
 
-  // BUG-033: an unchecked 60-130 is a claim and never the Garage's best run.
-  const bestRun60130 = bestCountableRun(runs, myCheckCtx) || undefined;
-  // The verdict on the number the Garage would otherwise headline. A run does
-  // not have to be datalogged to be checked — a claim that the model cannot
-  // account for is exactly the case #7a exists to surface.
-  const bestRunVerdict = judgeMyRun(bestRun60130);
   // BUG-038: the only run that may headline as "your best" (Times hero,
   // Profile, share card, public page). Same predicate as your board row:
   // evidence (myProof) AND checked AND not held (judgeMyRun). A held run or a
   // claim never headlines; with no verified run the hero says so.
   const verifiedBest = bestVerifiedRun(runs, myCheckCtx, { isProven: r => myProof(r).proven, judge: judgeMyRun });
+  // BUG-033: an unchecked 60-130 is a claim and never the Garage's best run.
+  // BUG-081: nor is a mismatch, nor a claim faster than the verified best.
+  const bestRun60130 = bestCountableRun(runs, myCheckCtx, { verifiedBest, judge: judgeMyRun }) || undefined;
+  // The verdict on the number the Garage would otherwise headline. A run does
+  // not have to be datalogged to be checked — a claim that the model cannot
+  // account for is exactly the case #7a exists to surface.
+  const bestRunVerdict = judgeMyRun(bestRun60130);
+  // BUG-091: the Garage 60–130 tile shows the verified best whenever there is
+  // one, so a held claim (which the Run log card may still lead with, flagged
+  // CHECK, per #7a) never hides a verified result. Without one, it's the
+  // same run and verdict as before.
+  const tileRun60130 = verifiedBest || bestRun60130;
+  const tileVerdict  = verifiedBest ? judgeMyRun(verifiedBest) : bestRunVerdict;
   // Quarter-mile runs are never checked (judgeTime is 60-130 only), so they are
   // claims (Darrell, 2026-11-30): the tile shows the LATEST one, labelled a
   // claim, never a "best".
@@ -5108,9 +5395,9 @@ Fields to extract:
         </button>
         <button type="button" className="run-toggle"
           aria-expanded={isOpen} aria-controls={`run-detail-${run.id}`}
-          onClick={()=>setSelectedRunId(isOpen?null:run.id)}>
+          onClick={()=>{ setSelectedRunId(isOpen?null:run.id); if (!isOpen) loadRunHistory(run.id); }}>
         <div className="run-top">
-          <span className="run-date">{run.date}</span>
+          <span className="run-date">{run.date}{run.editedAt ? ` · ${editedLabel(run)}` : ""}</span>
           <span className="run-proof-row">
             <span className="run-type">{run.type}</span>
             <span className={`proof-chip${held?" proof-held":proof.proven?" proof-log":" proof-claim"}`}>
@@ -5198,7 +5485,26 @@ Fields to extract:
                 📹 View Slip / Video
               </a>
             )}
-            <button className="run-del-full" onClick={()=>deleteRun(run.id)}>Delete Run</button>
+            {/* E5: the owner's edit history. Owner-only: this list only ever
+                shows your own runs, and public pages show just "Edited {date}"
+                (VE-4). */}
+            {historyFor(run).length > 0 && (
+              <>
+                <h4 className="splits-title run-history-title" id={`run-history-${run.id}`}>History</h4>
+                <ul className="run-history" aria-labelledby={`run-history-${run.id}`}>
+                  {historyLines(historyFor(run)).map((line, i) => <li key={i}>{line}</li>)}
+                </ul>
+              </>
+            )}
+            <div className="run-actions">
+              {/* E1. A run still saving (temp id) can't be edited yet. */}
+              {!String(run.id).startsWith("temp_") && (
+                <button type="button" className="run-edit-btn" id={`edit-run-${run.id}`}
+                  aria-label={`Edit run: ${run.type}, ${run.date}`}
+                  onClick={()=>startEditRun(run)}>Edit run</button>
+              )}
+              <button className="run-del-full" onClick={()=>deleteRun(run.id)}>Delete Run</button>
+            </div>
           </div>
         )}
       </div>
@@ -5256,11 +5562,11 @@ Fields to extract:
               read like a timeslip. */}
           <div className="gh-stat">
             <div className="gh-stat-lbl">60–130</div>
-            {bestRun60130 && !bestRunVerdict.held ? (
+            {tileRun60130 && !tileVerdict.held ? (
               <>
                 <div className="gh-stat-row">
-                  <span className={`gh-stat-val${myProof(bestRun60130).proven ? "" : " gh-claim"}`}>{bestRun60130.time}</span>
-                  {myProof(bestRun60130).proven
+                  <span className={`gh-stat-val${myProof(tileRun60130).proven ? "" : " gh-claim"}`}>{tileRun60130.time}</span>
+                  {myProof(tileRun60130).proven
                     ? <span className="gh-stat-sfx gh-verified"><Glyph kind="check" className="glyph-solo" /><span className="sr-only">proven</span></span>
                     : <span className="gh-stat-sfx">claim</span>}
                 </div>
@@ -5312,7 +5618,7 @@ Fields to extract:
         </div>
         {(() => {
           const notes = [
-            likely?.wide && !(bestRun60130 && !bestRunVerdict.held) && "Few real runs at this power yet",
+            likely?.wide && !(tileRun60130 && !tileVerdict.held) && "Few real runs at this power yet",
             !claimRun14 && likely?.none && "No sourced stock time yet for this model",
             !claimRun14 && likely && !likely.none && likely.et == null && "1/4 mile: not enough real runs at this power",
           ].filter(Boolean);
@@ -5488,11 +5794,31 @@ Fields to extract:
   // Computed from the form as it stands, against the same verified board and
   // the same plausibility band the rest of the app uses — so the promise made
   // here is the outcome that actually happens.
+  // Verified-edits S1: the run being edited, and the measured changes that
+  // would turn a verified run into a mismatch (vs the saved run when editing,
+  // vs what the screenshot/datalog read when logging a new one).
+  const editingRun = editingRunId ? runs.find(r => r.id === editingRunId) || null : null;
+  const formChanges = !runFormOpen ? []
+    : editingRun ? downgradingChanges(editingRun, runForm)   // BUG-080: also evidence an edit adds
+    : changesSinceBaseline(runForm.baseline, runForm);
+  const willMismatch = formChanges.length > 0;
+  // BUG-088: a video link added to a claim in an edit. Not a downgrade (it
+  // stays a claim), but the form says so before save, with an undo.
+  const videoClaimAdded = !!editingRun && !willMismatch && videoAddedBy(editingRun, runForm);
+
   function getRunConsequence() {
     if (!runFormOpen) return null;
     const t = parseFloat(String(runForm.time).replace(/[^\d.-]/g, ""));
     const isRoll = runForm.type === "60-130";
-    const proven = !!runForm.datalog || Object.keys(runForm.splits || {}).length > 0 || !!runForm.videoUrl;
+    // E2 comes first: no silent downgrade (spec rule 3).
+    if (willMismatch) return { tone: "claim", label: E2_LABEL, text: e2Text(formChanges) };
+    if (videoClaimAdded) return { tone: "claim", label: VIDEO_CLAIM_E2_LABEL, text: VIDEO_CLAIM_E2_TEXT };
+    if (editingRun?.mismatch) {
+      return { tone: "claim", label: MISMATCH_LABEL,
+        text: "A measured value was changed after it was verified, so this run stays a claim." };
+    }
+    const proven = !!runForm.datalog || Object.keys(runForm.splits || {}).length > 0
+      || (!!runForm.videoUrl && !editingRun?.videoNotEvidence);
 
     if (!Number.isFinite(t)) {
       return { tone: "muted", label: "NO TIME YET",
@@ -5557,6 +5883,10 @@ Fields to extract:
       {saveFeedback && (
         <div className="save-toast">{saveFeedback}</div>
       )}
+      {/* Verified-edits S1: the edit result is announced politely; a failed
+          save is an alert. Both regions stay mounted so they're announced. */}
+      <div className="sr-only" role="status" aria-live="polite">{editAnnounce}</div>
+      <div role="alert" className={editError ? "draggy-error rf-edit-error" : undefined}>{editError}</div>
 
       {timesSegments}
 
@@ -5609,7 +5939,7 @@ Fields to extract:
 
       {runFormOpen && (
         <div className="run-form">
-          <div className="rf-title">Log a Run</div>
+          <h3 className="rf-title" ref={runFormTitleRef} tabIndex={-1}>{editingRun ? "Edit run" : "Log a Run"}</h3>
           {/* Closed-course line (D13). Every run on the board should come from
               somewhere it was legal to make it. Shown before any field, so it
               is read before a time is entered, not after. Wording pending
@@ -5623,6 +5953,11 @@ Fields to extract:
               nothing is uploaded. Where the log contains the pull, the time
               and the splits come from it rather than from typing — which is
               the ingest-side answer to a mistyped 60–130 (09). */}
+          {editingRun ? (
+            <p className="rf-edit-evidence">
+              The screenshot and datalog on this run can't be changed here.
+            </p>
+          ) : (<>
           <h3 className="rf-h3">Datalog · required to rank</h3>
           <input type="file" id={`${formUid}-datalog`} className="sr-only"
             accept=".csv,.txt,.log,.tsv,text/csv,text/plain"
@@ -5675,6 +6010,7 @@ Fields to extract:
             )}
             {draggyError && <div className="draggy-error">{draggyError}</div>}
           </div>
+          </>)}
 
           <div className="rf-grid">
             <div className="rf-field">
@@ -5805,14 +6141,28 @@ Fields to extract:
             );
           })()}
 
-          <div className="rf-btns">
-            <button className="rf-save" onClick={addRun}>
-              {runForm.datalog || Object.keys(runForm.splits||{}).length ? "Submit run" : "Save run"}
+          <div className={`rf-btns${willMismatch || videoClaimAdded ? " rf-btns-stack" : ""}`}>
+            <button className="rf-save" onClick={editingRun ? saveRunEdit : addRun}>
+              {willMismatch ? "Save anyway"
+                : editingRun ? "Save changes"
+                : runForm.datalog || Object.keys(runForm.splits||{}).length ? "Submit run" : "Save run"}
             </button>
-            <button className="rf-cancel" onClick={()=>setRunFormOpen(false)}>Cancel</button>
+            <button className="rf-cancel" onClick={closeRunForm}>Cancel</button>
           </div>
+          {/* E2's way back: put the measured values back to what was verified,
+              or take the added video link off a claim (BUG-088). */}
+          {willMismatch && (
+            <button type="button" className="rf-undo" onClick={undoMeasuredChanges}>
+              Undo changes to {formChanges.length === 1 ? "this value" : "these values"}
+            </button>
+          )}
+          {videoClaimAdded && (
+            <button type="button" className="rf-undo" onClick={undoMeasuredChanges}>
+              Undo the video link
+            </button>
+          )}
           {/* The claim path exists and is labelled for what it is. */}
-          {!runForm.datalog && !Object.keys(runForm.splits||{}).length && !runForm.videoUrl && (
+          {!editingRun && !runForm.datalog && !Object.keys(runForm.splits||{}).length && !runForm.videoUrl && (
             <button className="rf-claim" onClick={addRun}>
               Save as claim — no datalog, no rank
             </button>
@@ -5836,7 +6186,7 @@ Fields to extract:
       {runCardsJSX}
 
       {/* #4c puts the CTA at the foot of the list, not above it. */}
-      <button className="tm-cta" onClick={()=>setRunFormOpen(v=>!v)}>
+      <button className="tm-cta" onClick={()=>{ if (runFormOpen) closeRunForm(); else { setEditError(""); setRunFormOpen(true); } }}>
         {runFormOpen ? "✕ Cancel" : "Log a run — attach datalog"}
       </button>
       </div>

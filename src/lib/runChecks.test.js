@@ -222,3 +222,29 @@ test("BUG-022: Builds leaderboard cards and trap tooltips use the board's derive
   assert.ok(/<SheetChip held=\{held\} checked=\{verdict\.checked\}/.test(cards));
   assert.ok(!/✓ PROVEN/.test(cards));
 });
+
+test("BUG-081: the Garage tile and Run log never lead with a mismatch or a claim above the verified best", () => {
+  const ctx = { platform: P, modelId: "rs7", installedMap: {}, board };
+  const isProven = r => !r.mismatch && (!!r.datalog || !!r.videoUrl);
+  const verified = withLog(9.24);
+  const mismatch = withLog(8.5, { id: "mm", mismatch: true });   // the gate repro: 8.92 edited to 8.50
+  const claim = { id: "c", type: "60-130", time: 8.6 };          // checked, no evidence
+  const held = withLog(4.3);                                      // #7a: surfaced with CHECK, not as a best
+  const vb = bestVerifiedRun([verified, mismatch, claim], ctx, { isProven });
+  assert.equal(vb, verified);
+  assert.equal(bestCountableRun([verified, mismatch, claim], ctx, { verifiedBest: vb }), verified);
+  // A mismatch never leads, even with nothing verified.
+  assert.equal(bestCountableRun([mismatch], ctx), null);
+  assert.equal(bestCountableRun([mismatch, claim], ctx), claim, "no verified run: the claim leads, labelled claim");
+  // A held run is still surfaced (CHECK + attach a datalog), as before.
+  assert.equal(bestCountableRun([verified, held, claim], ctx, { verifiedBest: verified }), held);
+  // The caller's judge is honoured.
+  assert.equal(bestCountableRun([verified, claim], ctx, { verifiedBest: verified, judge: r => ({ checked: true, held: r === claim }) }), claim);
+});
+
+test("BUG-081: App passes the verified best to the Garage pick", () => {
+  const here = dirname(fileURLToPath(import.meta.url));
+  const app = readFileSync(join(here, "../App.jsx"), "utf8");
+  assert.ok(app.includes("const bestRun60130 = bestCountableRun(runs, myCheckCtx, { verifiedBest, judge: judgeMyRun })"));
+  assert.ok(app.indexOf("const verifiedBest = bestVerifiedRun(") < app.indexOf("const bestRun60130 = bestCountableRun("));
+});
