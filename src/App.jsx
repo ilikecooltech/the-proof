@@ -1,6 +1,7 @@
 import { Component, useState, useEffect, useId, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import posthog from "posthog-js";
+import { scrubAuthTokens, scrubPosthogStorage } from "./lib/scrubAuthUrl.js";
 import { pickTunePair } from "./tuneCompare.js";
 import StagedParts from "./components/StagedParts.jsx";
 import { Glyph, GlyphText } from "./components/Glyph.jsx";
@@ -51,7 +52,16 @@ if (PH_KEY) {
     capture_pageleave: true,
     autocapture: false,          // manual events only — keeps data clean
     person_profiles: "identified_only",
+    // BUG-062: a magic-link landing URL carries the Supabase session (whose
+    // token holds the user's email) in its #fragment. Strip it from every
+    // event before it is sent, including the automatic $pageview.
+    before_send: scrubAuthTokens,
+    loaded: ph => scrubPosthogStorage(ph),
   });
+  // The $pageview above stores the landing URL in PostHog's cookie; scrub it
+  // again once that has happened.
+  scrubPosthogStorage(posthog);
+  setTimeout(() => scrubPosthogStorage(posthog), 0);
 }
 // Safe wrapper — no-ops if key not set (local dev without .env)
 const track = (event, props = {}) => { if (PH_KEY) posthog.capture(event, props); };
