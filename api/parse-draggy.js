@@ -12,14 +12,25 @@
 // is not a hard cap. The hard backstop is the Anthropic console spend limit
 // (DECISIONS D8). See outputs/team/eng/notes.md for the upgrade path.
 
+import Anthropic from '@anthropic-ai/sdk';
+
 export const config = {
   maxDuration: 30, // vision calls can take 15-20s
 };
 
 // ── Fixed request parameters (never taken from the client) ─────────────────
-const MODEL = 'claude-sonnet-4-5';
-const MAX_TOKENS = 1000;
-const UPSTREAM_TIMEOUT_MS = 25_000; // finish before Vercel's 30s maxDuration
+// Opus 5.5 reads small, dense Dragy screens best. Thinking can't be turned off
+// on it; `low` effort keeps a plain read fast and cheap. The prompt asks for
+// a short JSON object, so 2000 tokens leaves room for every split.
+// `fallbacks: "default"` lets the API retry on a fallback model if a safety
+// classifier declines the image (beta `server-side-fallback-2026-07-01`).
+export const MODEL = 'claude-opus-5-5';
+export const MAX_TOKENS = 2000;
+export const EFFORT = 'low';
+const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+// Finish before Vercel's 30s maxDuration. The env override exists only so the
+// contract test can exercise the timeout path quickly; production leaves it unset.
+const UPSTREAM_TIMEOUT_MS = Number(process.env.OCR_UPSTREAM_TIMEOUT_MS) || 25_000;
 
 export const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // decoded image size, 4 MB
 export const RATE_LIMIT_PER_MIN = 10;
@@ -216,39 +227,30 @@ export default async function handler(req, res) {
     return res.status(500).json({ error: 'Screenshot import is not configured.' });
   }
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+  const client = new Anthropic({ apiKey, timeout: UPSTREAM_TIMEOUT_MS, maxRetries: 1 });
   try {
-    const response = await fetch('https://api.anthropic.com/v1/messages', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'x-api-key': apiKey,
-        'anthropic-version': '2023-06-01',
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        max_tokens: MAX_TOKENS,
-        messages: [{
-          role: 'user',
-          content: [
-            { type: 'image', source: { type: 'base64', media_type: input.mediaType, data: input.image } },
-            { type: 'text', text: PROMPT },
-          ],
-        }],
-      }),
-      signal: controller.signal,
+    const data = await client.beta.messages.create({
+      model: MODEL,
+      max_tokens: MAX_TOKENS,
+      output_config: { effort: EFFORT },
+      betas: [FALLBACK_BETA],
+      fallbacks: 'default',
+      messages: [{
+        role: 'user',
+        content: [
+          { type: 'image', source: { type: 'base64', media_type: input.mediaType, data: input.image } },
+          { type: 'text', text: PROMPT },
+        ],
+      }],
     });
 
-    if (!response.ok) {
-      // Log the upstream detail server-side; never forward it to the caller.
-      const detail = await response.text().catch(() => '');
-      console.error(`parse-draggy: Anthropic ${response.status}`, detail.slice(0, 500));
-      const status = response.status === 429 || response.status === 529 ? 503 : 502;
-      return res.status(status).json({ error: 'The screenshot reader is unavailable right now. Try again, or enter the run by hand.' });
+    // The whole chain declined the image (not a Dragy screen, or a classifier
+    // false positive). Never forward the model's text; just say we can't read it.
+    if (data.stop_reason === 'refusal') {
+      console.error('parse-draggy: refusal', data.stop_details?.category ?? null);
+      return res.status(422).json({ error: 'Could not read timing data from image.' });
     }
 
-    const data = await response.json();
     const text = Array.isArray(data?.content)
       ? data.content.filter(b => b?.type === 'text').map(b => b.text).join('\n')
       : '';
@@ -258,14 +260,15 @@ export default async function handler(req, res) {
     }
     return res.status(200).json({ fields });
   } catch (error) {
-    const timedOut = error?.name === 'AbortError';
-    console.error('parse-draggy: upstream call failed', timedOut ? 'timeout' : error?.message);
-    return res.status(timedOut ? 504 : 502).json({
-      error: timedOut
-        ? 'Reading the screenshot took too long. Try again, or enter the run by hand.'
-        : 'The screenshot reader is unavailable right now. Try again, or enter the run by hand.',
+    // Log the upstream detail server-side; never forward it to the caller.
+    if (error instanceof Anthropic.APIConnectionTimeoutError) {
+      console.error('parse-draggy: upstream call failed', 'timeout');
+      return res.status(504).json({ error: 'Reading the screenshot took too long. Try again, or enter the run by hand.' });
+    }
+    const status = error instanceof Anthropic.APIError ? error.status : undefined;
+    console.error(`parse-draggy: Anthropic ${status ?? 'connection'} error`, String(error?.message || '').slice(0, 500));
+    return res.status(status === 429 || status === 529 ? 503 : 502).json({
+      error: 'The screenshot reader is unavailable right now. Try again, or enter the run by hand.',
     });
-  } finally {
-    clearTimeout(timer);
   }
 }

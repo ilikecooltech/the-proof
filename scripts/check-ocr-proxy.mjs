@@ -1,16 +1,24 @@
 // Contract test for api/parse-draggy.js (P0-01). No network: fetch is stubbed.
 // Run: node scripts/check-ocr-proxy.mjs
 import assert from "node:assert/strict";
+process.env.ANTHROPIC_API_KEY = "test-key-not-real";
+process.env.OCR_UPSTREAM_TIMEOUT_MS = "300"; // fast timeout path for the test
 const mod = await import(new URL("../api/parse-draggy.js", import.meta.url));
 const handler = mod.default;
 
-process.env.ANTHROPIC_API_KEY = "test-key-not-real";
+// The SDK calls globalThis.fetch; the stub answers with real Response objects.
+const jsonRes = (status, body) => new Response(JSON.stringify(body), {
+  status, headers: { "content-type": "application/json", "request-id": "req_test" } });
+const okMsg = (content, extra = {}) => jsonRes(200, {
+  id: "msg_x", type: "message", role: "assistant", model: "claude-opus-5-5",
+  stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 }, content, ...extra });
 let upstreamCalls = [];
-let upstreamReply = () => ({ ok: true, status: 200, json: async () => ({
-  id: "msg_x", model: "claude-sonnet-4-5", usage: { input_tokens: 1 },
-  content: [{ type: "text", text: '```json\n{"type":"60-130","time":"8.87s","mph":"130 mph","et8th":null,"et":null,"trap":null,"da":"-180ft","date":"2026-07-19","fuel":"E30","surface":"street","note":"ok","splits":{"60_70":"0.92s","60_130":8.87,"evil":"x"},"extra":"leak"}\n```' }],
-}) });
-globalThis.fetch = async (url, init) => { upstreamCalls.push({ url, body: JSON.parse(init.body) }); return upstreamReply(); };
+let upstreamReply = () => okMsg([{ type: "text", text: '```json\n{"type":"60-130","time":"8.87s","mph":"130 mph","et8th":null,"et":null,"trap":null,"da":"-180ft","date":"2026-07-19","fuel":"E30","surface":"street","note":"ok","splits":{"60_70":"0.92s","60_130":8.87,"evil":"x"},"extra":"leak"}\n```' }]);
+globalThis.fetch = async (url, init) => {
+  const headers = new Headers(init.headers);
+  upstreamCalls.push({ url: String(url), body: JSON.parse(init.body), beta: headers.get("anthropic-beta") });
+  return upstreamReply(init);
+};
 
 function call(body, { method = "POST", ip = "1.1.1.1", ct = "application/json" } = {}) {
   return new Promise(resolve => {
@@ -35,9 +43,13 @@ assert.equal(r.body.fields.surface, "Street");
 assert.deepEqual(r.body.fields.splits, { "60_70": 0.92, "60_130": 8.87 });
 assert.equal(r.body.fields.extra, undefined);
 const sent = upstreamCalls.at(-1).body;
-assert.equal(sent.model, "claude-sonnet-4-5"); assert.equal(sent.max_tokens, 1000);
+assert.equal(sent.model, "claude-opus-5-5"); assert.equal(sent.max_tokens, 2000);
+assert.deepEqual(sent.output_config, { effort: "low" });
+assert.equal(sent.fallbacks, "default"); assert.equal(sent.thinking, undefined);
+assert.ok(upstreamCalls.at(-1).beta.includes("server-side-fallback-2026-07-01"));
+assert.ok(upstreamCalls.at(-1).url.startsWith("https://api.anthropic.com/v1/messages"));
 assert.equal(sent.system, undefined); assert.equal(sent.messages.length, 1);
-console.log("ok happy path, fixed model/max_tokens, fields-only response");
+console.log("ok happy path, fixed model (Opus 5.5, low effort, fallbacks), fields-only response");
 
 // (1)/(2) client-supplied model/max_tokens/messages/system -> 400, no upstream call
 const before = upstreamCalls.length;
@@ -93,16 +105,24 @@ assert.equal(mod.rateLimited("9.9.9.9", 60_001), 0, "window rolls");
 console.log(`ok rate limit: ${mod.RATE_LIMIT_PER_MIN}/min/IP then 429 with Retry-After`);
 
 // (5) upstream errors are not forwarded
-upstreamReply = () => ({ ok: false, status: 400, text: async () => '{"error":{"message":"secret upstream detail"}}' });
+upstreamReply = () => jsonRes(400, { type: "error", error: { type: "invalid_request_error", message: "secret upstream detail" } });
 r = await call({ image: jpeg, mediaType: "image/jpeg" }, { ip: fresh() });
 assert.equal(r.status, 502); assert.ok(!JSON.stringify(r.body).includes("secret"));
-upstreamReply = () => ({ ok: true, status: 200, json: async () => ({ content: [{ type: "text", text: "I cannot read this." }] }) });
+upstreamReply = () => jsonRes(529, { type: "error", error: { type: "overloaded_error", message: "busy" } });
+r = await call({ image: jpeg, mediaType: "image/jpeg" }, { ip: fresh() });
+assert.equal(r.status, 503);
+upstreamReply = () => okMsg([{ type: "text", text: "I cannot read this." }]);
 r = await call({ image: jpeg, mediaType: "image/jpeg" }, { ip: fresh() });
 assert.equal(r.status, 422); assert.ok(!JSON.stringify(r.body).includes("cannot read this"));
-upstreamReply = () => { const e = new Error("aborted"); e.name = "AbortError"; throw e; };
+upstreamReply = () => okMsg([{ type: "text", text: "secret refusal text" }],
+  { stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: "x" } });
+r = await call({ image: jpeg, mediaType: "image/jpeg" }, { ip: fresh() });
+assert.equal(r.status, 422); assert.ok(!JSON.stringify(r.body).includes("secret"));
+upstreamReply = init => new Promise((_, reject) => init.signal.addEventListener("abort",
+  () => reject(Object.assign(new Error("aborted"), { name: "AbortError" }))));
 r = await call({ image: jpeg, mediaType: "image/jpeg" }, { ip: fresh() });
 assert.equal(r.status, 504);
 r = await call(undefined, { method: "GET", ip: fresh() });
 assert.equal(r.status, 405);
-console.log("ok upstream error / unparseable / timeout / GET handled without leaking");
+console.log("ok upstream error / overload / unparseable / refusal / timeout / GET handled without leaking");
 console.log("ALL PASS");
