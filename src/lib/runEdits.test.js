@@ -1,6 +1,9 @@
 // node --test: verified-edits S1. Editing a measured value drops verified.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   diffRun, normaliseField, runStatus, statusAfterEdit, applyEdit, applyOcrRead,
   datalogBaseline, changesSinceBaseline, parseEditMarker, serializeEditMarker,
@@ -309,4 +312,18 @@ test("BUG-082: a datalog alone still vouches only for type, time and splits", ()
   assert.deepEqual(b.fields, ["type", "time", "splits"]);
   assert.equal(changesSinceBaseline(b, { ...f, mph: "140" }).length, 0);
   assert.deepEqual(changesSinceBaseline(b, { ...f, time: "5.0" }).map(c => c.field), ["time"]);
+});
+
+// ── BUG-083: no new failed requests before the SQL / Phase B ───────────────
+test("BUG-083: run_edits and the edited_at columns are only asked for once the SQL is live", () => {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  assert.ok(app.includes('const VERIFIED_EDITS_SQL = import.meta.env.VITE_VERIFIED_EDITS_SQL === "1";'));
+  const hist = app.slice(app.indexOf("function loadRunHistory"), app.indexOf("const historyFor"));
+  assert.ok(hist.indexOf("if (!VERIFIED_EDITS_SQL || !authUser) return;") < hist.indexOf('sb.from("run_edits")'),
+    "history read only for a signed-in user, with the SQL live");
+  const runEditsCalls = app.split('sb.from("run_edits")').length - 1;
+  assert.equal(runEditsCalls, 1, "loadRunHistory is the only run_edits read");
+  const edited = app.indexOf('select("id,edited_at,edited_after_ocr")');
+  assert.ok(edited > 0 && /VERIFIED_EDITS_SQL\s*\?\s*sb\.from\("runs"\)\.$/.test(app.slice(0, edited)),
+    "the community edited_at read is behind the flag");
 });

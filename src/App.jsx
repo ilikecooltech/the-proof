@@ -99,6 +99,11 @@ const SURFACES = ["Street", "Prepped Strip", "Dragway", "Roll Race"];
 const SUPABASE_URL  = "https://bqvdudylkqwpyvhshewj.supabase.co";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+// BUG-083: verified-edits-s1.sql adds runs.edited_at / edited_after_ocr and
+// the run_edits table. Until it has run, reading them fails (404/400) and the
+// browser logs each failure as a console error. Off by default; Darrell sets
+// VITE_VERIFIED_EDITS_SQL=1 on a deploy once that database has the SQL.
+const VERIFIED_EDITS_SQL = import.meta.env.VITE_VERIFIED_EDITS_SQL === "1";
 if (AUTH_FRAGMENT) {
   sb.auth.setSession(AUTH_FRAGMENT).catch(err => console.error("Sign-in link could not be applied:", err?.message));
 }
@@ -4352,9 +4357,12 @@ export default function TheProof() {
         sb.from("builds").select("user_id,installed_map,updated_at"),
         sb.from("runs").select("id,user_id,run_type,time_val,time,et,trap,mph,fuel,da,date"),
         // Verified-edits S1: which runs were edited, from the trigger's own
-        // columns (never the owner-written note). Before the SQL runs these
-        // columns don't exist, the request errors, and nothing changes.
-        sb.from("runs").select("id,edited_at,edited_after_ocr").not("edited_at", "is", null),
+        // columns (never the owner-written note). BUG-083: before the SQL
+        // runs these columns don't exist, so don't ask (no failed request).
+        VERIFIED_EDITS_SQL
+          ? sb.from("runs").select("id,edited_at,edited_after_ocr").not("edited_at", "is", null)
+              .then(res => res, () => ({ data: null }))
+          : Promise.resolve({ data: null }),
       ]);
       const editById = Object.fromEntries((editRows || []).map(e => [e.id, e]));
       const buildMap = Object.fromEntries((blds || []).map(b => [b.user_id, b]));
@@ -4996,8 +5004,11 @@ export default function TheProof() {
 
   // History: run_edits rows once the owner can read them (needs the SQL and
   // Phase B), else the note marker's log. Never public (VE-4).
+  // BUG-083: only asked for when the SQL is live AND someone is signed in
+  // (anon has no grant on run_edits, so asking would only log a 401).
   function loadRunHistory(id) {
     if (String(id).startsWith("temp_")) return;
+    if (!VERIFIED_EDITS_SQL || !authUser) return;
     sb.from("run_edits")
       .select("edited_at,field,old_value,new_value,status_before,status_after")
       .eq("run_id", String(id))
