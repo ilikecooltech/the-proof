@@ -155,3 +155,29 @@ export function stripJpegMetadata(bytes) {
   for (const b of keep) { out.set(b, o); o += b.length; }
   return out;
 }
+
+// ── WHO CAN SEE THE PHOTOS ──────────────────────────────────────────────────
+// The read policy trusts public.car_photo_visibility, not profiles.public:
+// until Phase B anyone can overwrite a profiles row, but only the owner can
+// write their own visibility row (owner-only RLS). Private is the default
+// when there's no row. The Profile switch writes this row as well.
+export const CAR_PHOTO_VISIBILITY_TABLE = "car_photo_visibility";
+
+export function visibilityRow(uid, isPublic, now = new Date()) {
+  const id = String(uid || "");
+  if (!id) throw new Error("visibilityRow needs a signed-in user id");
+  return { user_id: id, is_public: isPublic === true, updated_at: now.toISOString() };
+}
+
+// ── FOCUS AFTER A REMOVE ────────────────────────────────────────────────────
+// Where keyboard focus goes once the list has reloaded after a remove:
+// "Add photo" if it's showing, else the photo that took the removed one's
+// place (or the one before it, if the last was removed), else the heading.
+export function focusAfterRemove({ removedIndex = 0, remaining = 0, canAdd = false } = {}) {
+  if (canAdd) return { kind: "add" };
+  if (remaining > 0) {
+    const i = Math.min(Math.max(0, Math.floor(removedIndex) || 0), remaining - 1);
+    return { kind: "remove", index: i };
+  }
+  return { kind: "heading" };
+}

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import "./CarPhotos.css";
-import { MAX_CAR_PHOTOS, canAddPhoto, photoAlt } from "../lib/carPhotos.js";
+import { MAX_CAR_PHOTOS, canAddPhoto, photoAlt, focusAfterRemove } from "../lib/carPhotos.js";
 import { reencodePhoto, PhotoError } from "../lib/reencodePhoto.js";
 import { listCarPhotos, uploadCarPhoto, removeCarPhoto } from "../lib/carPhotosApi.js";
 
@@ -14,21 +14,26 @@ import { listCarPhotos, uploadCarPhoto, removeCarPhoto } from "../lib/carPhotosA
 //                       Renders nothing at all when there are none.
 
 // Loads `uid`'s photos. `version` re-runs the load after an add or remove.
+// `loadedVersion` says which load the photos came from, so the editor can
+// wait for the reload that follows a remove before moving focus.
 function usePhotos(sb, uid, version) {
-  const [state, setState] = useState({ uid: null, photos: [], failed: false });
+  const [state, setState] = useState({ uid: null, version: -1, photos: [], failed: false });
   useEffect(() => {
     if (!uid) return undefined;
     let live = true;
     listCarPhotos(sb, uid)
-      .then(photos => { if (live) setState({ uid, photos, failed: false }); })
+      .then(photos => { if (live) setState({ uid, version, photos, failed: false }); })
       .catch(e => {
         console.warn("car photos: list failed", e);
-        if (live) setState({ uid, photos: [], failed: true });
+        if (live) setState({ uid, version, photos: [], failed: true });
       });
     return () => { live = false; };
   }, [sb, uid, version]);
   const current = state.uid === uid;
-  return { photos: current ? state.photos : [], loaded: current, failed: current && state.failed };
+  return {
+    photos: current ? state.photos : [], loaded: current, failed: current && state.failed,
+    loadedVersion: current ? state.version : -1,
+  };
 }
 
 const plainError = e =>
@@ -39,12 +44,15 @@ const plainError = e =>
     ? "That photo is too large. Try a different one."
   : "That didn't work. Check your connection and try again.";
 
-export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, onEvent, onSignIn }) {
+export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, visibilityFailed = false, onEvent, onSignIn }) {
   const uid = useId();
   const inputRef = useRef(null);
   const addRef = useRef(null);
+  const headingRef = useRef(null);
+  const gridRef = useRef(null);
+  const focusAfter = useRef(null);                 // { version, removedIndex } after a remove
   const [version, setVersion] = useState(0);
-  const { photos, loaded, failed } = usePhotos(sb, userId, version);
+  const { photos, loaded, failed, loadedVersion } = usePhotos(sb, userId, version);
   const [busy, setBusy] = useState(null);         // null | "preparing" | "uploading" | "removing"
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
@@ -52,6 +60,23 @@ export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, onEvent,
   const keepRef = useRef(null);
 
   useEffect(() => { if (confirming) keepRef.current?.focus(); }, [confirming]);
+
+  // BUG-073: the Remove button that had focus is gone, and "Add photo" only
+  // comes back once the list has reloaded. So move focus after that reload,
+  // not in doRemove itself.
+  useEffect(() => {
+    const pending = focusAfter.current;
+    if (!pending || busy || loadedVersion !== pending.version) return;
+    focusAfter.current = null;
+    const target = focusAfterRemove({
+      removedIndex: pending.removedIndex,
+      remaining: photos.length,
+      canAdd: !!addRef.current,
+    });
+    if (target.kind === "add") addRef.current?.focus();
+    else if (target.kind === "remove") gridRef.current?.querySelectorAll(".cph-remove")[target.index]?.focus();
+    else headingRef.current?.focus();
+  }, [busy, loadedVersion, photos.length]);
 
   if (!userId) {
     return (
@@ -92,14 +117,15 @@ export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, onEvent,
   }
 
   async function doRemove(path) {
+    const removedIndex = photos.findIndex(p => p.path === path);
     setError(""); setBusy("removing"); setStatus("Removing photo…");
     try {
       await removeCarPhoto(sb, path);
       onEvent?.("car_photo_removed", { count: Math.max(0, count - 1) });
       setStatus("Photo removed.");
       setConfirming(null);
-      setVersion(v => v + 1);
-      addRef.current?.focus();
+      focusAfter.current = { version: version + 1, removedIndex };
+      setVersion(version + 1);
     } catch (err) {
       console.warn("car photos: remove failed", err);
       setStatus("");
@@ -113,10 +139,10 @@ export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, onEvent,
 
   return (
     <section className="cph" aria-labelledby={`${uid}-h`}>
-      <h2 className="pfx-h2" id={`${uid}-h`}>
+      <h2 className="pfx-h2" id={`${uid}-h`} ref={headingRef} tabIndex={-1}>
         Car photos <span className="cph-count">{loaded ? `${count} of ${MAX_CAR_PHOTOS}` : ""}</span>
       </h2>
-      <ul className="cph-grid" aria-label="Your car photos">
+      <ul className="cph-grid" aria-label="Your car photos" ref={gridRef}>
         {photos.map((p, i) => (
           <li key={p.path} className="cph-tile">
             <img className="cph-img" src={p.url} alt={photoAlt(year, carLabel, i + 1)} decoding="async" />
@@ -158,6 +184,9 @@ export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, onEvent,
       {!loaded && <p className="cph-hint">Loading your photos…</p>}
       {failed && <p className="cph-err" role="alert">Your photos didn&rsquo;t load. Check your connection and reopen Profile.</p>}
       {error && <p className="cph-err" role="alert">{error}</p>}
+      {visibilityFailed && (
+        <p className="cph-err" role="alert">We couldn&rsquo;t update who can see your photos. Try the switch below again.</p>
+      )}
       {loaded && !failed && count >= MAX_CAR_PHOTOS && !busy && (
         <p className="cph-hint">That&rsquo;s {MAX_CAR_PHOTOS} photos, the most you can add. Remove one to add another.</p>
       )}

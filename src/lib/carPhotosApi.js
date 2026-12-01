@@ -2,12 +2,15 @@
 // Takes the app's client as an argument so this module never creates its own
 // (and the demo's stub works unchanged). Who may read or write what is decided
 // by the storage.objects policies in eng/car-photos-storage.sql, not here:
-// owners write their own folder, and anyone may read a folder whose profile is
-// public. A private folder lists as empty for everyone but its owner.
+// owners write their own folder, and anyone may read a folder whose owner's
+// car_photo_visibility row is public (written only by that owner, never
+// inferred from profiles.public). A private folder lists as empty for
+// everyone but its owner.
 
 import {
   CAR_PHOTO_BUCKET, MAX_CAR_PHOTOS, SIGNED_URL_SECONDS,
   photoPath, photosFromList, canAddPhoto,
+  CAR_PHOTO_VISIBILITY_TABLE, visibilityRow,
 } from "./carPhotos.js";
 
 // → [{ path, name, url }] oldest first, at most MAX_CAR_PHOTOS. Photos whose
@@ -40,4 +43,21 @@ export async function uploadCarPhoto(sb, uid, blob, currentCount) {
 export async function removeCarPhoto(sb, path) {
   const { error } = await sb.storage.from(CAR_PHOTO_BUCKET).remove([path]);
   if (error) throw error;
+}
+
+// Keeps the owner's photo visibility row in step with "Show my build
+// publicly". Never throws: a failure is logged and reported as false, so the
+// caller can say so, but nothing breaks render. No session → nothing to write
+// (the row is keyed to auth.uid()).
+export async function setPhotoVisibility(sb, uid, isPublic) {
+  if (!sb?.from || !uid) return false;
+  try {
+    const { error } = await sb.from(CAR_PHOTO_VISIBILITY_TABLE)
+      .upsert(visibilityRow(uid, isPublic), { onConflict: "user_id" });
+    if (error) throw error;
+    return true;
+  } catch (e) {
+    console.warn("car photos: visibility sync failed — photos keep their previous visibility:", e);
+    return false;
+  }
 }

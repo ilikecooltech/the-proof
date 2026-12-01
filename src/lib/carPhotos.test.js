@@ -4,11 +4,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   checkPhotoFile, fitLongEdge, photoPath, canAddPhoto, slotsLeft, photosFromList, photoAlt,
+  visibilityRow, focusAfterRemove, CAR_PHOTO_VISIBILITY_TABLE,
   isJpeg, jpegSegments, hasExif, hasGps, stripJpegMetadata,
   MAX_CAR_PHOTOS, MAX_INPUT_BYTES, MAX_UPLOAD_BYTES, TARGET_UPLOAD_BYTES, LONG_EDGE, QUALITY_LADDER,
 } from "./carPhotos.js";
 import { reencodePhoto, PhotoError } from "./reencodePhoto.js";
-import { uploadCarPhoto, listCarPhotos } from "./carPhotosApi.js";
+import { uploadCarPhoto, listCarPhotos, setPhotoVisibility } from "./carPhotosApi.js";
 
 // ── FIXTURE: a JPEG carrying EXIF with a GPS block ──────────────────────────
 // SOI · APP0 JFIF · APP1 Exif (IFD0 → GPSInfo → lat 51°30'N) · COM · APP13
@@ -200,4 +201,91 @@ test("reencodePhoto: a HEIC the browser can't decode gets a HEIC-specific messag
 
 test("reencodePhoto: a non-JPEG from the encoder is refused", async () => {
   await assert.rejects(reencodePhoto(fakeFile(), deps(() => new Uint8Array([0x89, 0x50, 0x4e, 0x47]))), PhotoError);
+});
+
+
+// ── PHOTO VISIBILITY SYNC (BUG-071) ─────────────────────────────────────────
+function fakeVisibilitySb(result) {
+  const calls = [];
+  return {
+    calls,
+    from(table) {
+      return {
+        upsert(row, opts) {
+          calls.push({ table, row, opts });
+          if (result instanceof Error) throw result;
+          return Promise.resolve(result);
+        },
+      };
+    },
+  };
+}
+const quietWarn = async fn => {
+  const orig = console.warn; const seen = [];
+  console.warn = (...a) => seen.push(a);
+  try { return { value: await fn(), seen }; } finally { console.warn = orig; }
+};
+
+test("visibilityRow: owner id, strict boolean, timestamp; needs an id", () => {
+  const now = new Date("2026-11-30T12:00:00Z");
+  assert.deepEqual(visibilityRow("u-1", true, now), { user_id: "u-1", is_public: true, updated_at: "2026-11-30T12:00:00.000Z" });
+  assert.equal(visibilityRow("u-1", false, now).is_public, false);
+  // Anything but literal true is private (the default).
+  assert.equal(visibilityRow("u-1", "true", now).is_public, false);
+  assert.equal(visibilityRow("u-1", undefined, now).is_public, false);
+  assert.throws(() => visibilityRow("", true));
+  assert.throws(() => visibilityRow(null, true));
+});
+
+test("setPhotoVisibility upserts the owner's own row on user_id", async () => {
+  const sb = fakeVisibilitySb({ error: null });
+  assert.equal(await setPhotoVisibility(sb, "u-1", true), true);
+  assert.equal(sb.calls.length, 1);
+  assert.equal(sb.calls[0].table, CAR_PHOTO_VISIBILITY_TABLE);
+  assert.equal(sb.calls[0].table, "car_photo_visibility");
+  assert.deepEqual(sb.calls[0].opts, { onConflict: "user_id" });
+  assert.equal(sb.calls[0].row.user_id, "u-1");
+  assert.equal(sb.calls[0].row.is_public, true);
+  assert.equal(await setPhotoVisibility(sb, "u-1", false), true);
+  assert.equal(sb.calls[1].row.is_public, false);
+});
+
+test("setPhotoVisibility: no session or no client → no write, false", async () => {
+  const sb = fakeVisibilitySb({ error: null });
+  assert.equal(await setPhotoVisibility(sb, null, true), false);
+  assert.equal(await setPhotoVisibility(sb, "", true), false);
+  assert.equal(await setPhotoVisibility(null, "u-1", true), false);
+  assert.equal(sb.calls.length, 0);
+});
+
+test("setPhotoVisibility never throws: an error result or a thrown error → false, logged", async () => {
+  const rls = await quietWarn(() => setPhotoVisibility(fakeVisibilitySb({ error: { message: "new row violates row-level security policy" } }), "u-1", true));
+  assert.equal(rls.value, false);
+  assert.equal(rls.seen.length, 1);
+  const thrown = await quietWarn(() => setPhotoVisibility(fakeVisibilitySb(new Error("offline")), "u-1", false));
+  assert.equal(thrown.value, false);
+  assert.equal(thrown.seen.length, 1);
+  const rejected = await quietWarn(() => setPhotoVisibility({ from: () => ({ upsert: () => Promise.reject(new Error("net")) }) }, "u-1", true));
+  assert.equal(rejected.value, false);
+});
+
+// ── FOCUS AFTER REMOVE (BUG-073) ────────────────────────────────────────────
+test("focusAfterRemove: Add photo first, whenever it's showing", () => {
+  assert.deepEqual(focusAfterRemove({ removedIndex: 2, remaining: 2, canAdd: true }), { kind: "add" });
+  assert.deepEqual(focusAfterRemove({ removedIndex: 0, remaining: 0, canAdd: true }), { kind: "add" });
+});
+
+test("focusAfterRemove: no Add → the next photo's Remove, else the previous one", () => {
+  // Removed the first of 3 (and something else filled the slot): the next one moved up to 0.
+  assert.deepEqual(focusAfterRemove({ removedIndex: 0, remaining: 3, canAdd: false }), { kind: "remove", index: 0 });
+  assert.deepEqual(focusAfterRemove({ removedIndex: 1, remaining: 2, canAdd: false }), { kind: "remove", index: 1 });
+  // Removed the last one: there's no next, so the previous.
+  assert.deepEqual(focusAfterRemove({ removedIndex: 2, remaining: 2, canAdd: false }), { kind: "remove", index: 1 });
+  // Index unknown (-1) → the first remaining.
+  assert.deepEqual(focusAfterRemove({ removedIndex: -1, remaining: 1, canAdd: false }), { kind: "remove", index: 0 });
+});
+
+test("focusAfterRemove: nothing left to focus (e.g. the reload failed) → the heading", () => {
+  assert.deepEqual(focusAfterRemove({ removedIndex: 0, remaining: 0, canAdd: false }), { kind: "heading" });
+  assert.deepEqual(focusAfterRemove(), { kind: "heading" });
 });

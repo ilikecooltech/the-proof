@@ -24,6 +24,7 @@ import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConseq
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { CarPhotosEditor, CarPhotoStrip } from "./components/CarPhotos.jsx";
+import { setPhotoVisibility } from "./lib/carPhotosApi.js";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 
@@ -4032,6 +4033,11 @@ export default function TheProof() {
   const [authSent, setAuthSent] = useState(false);
   const [authLoading, setAuthLoading] = useState(false);
   const [authUser, setAuthUser] = useState(null);
+  // Car photos are readable by others only via the owner's own
+  // car_photo_visibility row (BUG-071), written from the switch below.
+  const [photoVisibilityFailed, setPhotoVisibilityFailed] = useState(false);
+  // Writes queue one after another, so a quick on → off can't land as off → on.
+  const photoVisibilityQueue = useRef(Promise.resolve());
   const [runs, setRuns]             = useState([]);
   const [runForm, setRunForm]       = useState({
     date: new Date().toISOString().slice(0,10),
@@ -5919,7 +5925,7 @@ Fields to extract:
 
       {/* ── CAR PHOTOS ── signed-in owners only (storage is keyed to auth.uid()). */}
       <CarPhotosEditor sb={sb} userId={authUser?.id || null} year={profile.year} carLabel={currentModel.label}
-        isPublic={!!profile.public} onEvent={track}
+        isPublic={!!profile.public} visibilityFailed={photoVisibilityFailed} onEvent={track}
         onSignIn={() => {
           const el = document.getElementById(`${formUid}-pemail`) || document.querySelector(".pfx-acct");
           el?.scrollIntoView({ block: "center" }); el?.focus?.();
@@ -5943,6 +5949,16 @@ Fields to extract:
             const next = { ...profile, public: !profile.public };
             saveProfile(next);
             track("profile_public_toggled", { public: next.public });
+            // Only this explicit switch writes photo visibility. Never sync it
+            // from a loaded profiles row: until Phase B anyone can set
+            // profiles.public, and that must not expose anyone's photos.
+            if (authUser?.id) {
+              setPhotoVisibilityFailed(false);
+              const uid = authUser.id, want = next.public;
+              photoVisibilityQueue.current = photoVisibilityQueue.current
+                .then(() => setPhotoVisibility(sb, uid, want))
+                .then(ok => setPhotoVisibilityFailed(!ok));
+            }
           }}>
           <span className="pfx-row-body">
             <span className="pfx-row-name">Show my build publicly</span>
