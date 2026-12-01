@@ -2180,6 +2180,14 @@ ul.bmap-plan{gap:5px}
 .rf-cons-muted .rf-cons-lbl{color:var(--text-3)}
 .rf-cons-txt{flex:1;font-family:var(--font-ui);font-weight:600;font-size:13px;color:var(--text-hi);
   text-wrap:pretty}
+/* BUG-084 (g): under 360px the label goes above the sentence (it left the
+   sentence an ~88px column at 320), and while a pre-save warning shows, the
+   two buttons stack (spec §6 E2). */
+@media (max-width:359px){
+  .rf-cons{flex-direction:column;gap:4px}
+  .rf-cons-txt{flex:none}
+  .rf-btns-stack{flex-direction:column}
+}
 .rf-claim{width:100%;min-height:44px;margin-top:2px;border:0;background:transparent;color:var(--text-3);
   font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
   cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -6127,7 +6135,7 @@ Fields to extract:
             );
           })()}
 
-          <div className="rf-btns">
+          <div className={`rf-btns${willMismatch || videoClaimAdded ? " rf-btns-stack" : ""}`}>
             <button className="rf-save" onClick={editingRun ? saveRunEdit : addRun}>
               {willMismatch ? "Save anyway"
                 : editingRun ? "Save changes"
