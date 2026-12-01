@@ -12,6 +12,7 @@ import {
 } from "./lib/stages.js";
 import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
+import { escapeUserNote, unescapeNoteLine, packedNoteLines } from "./lib/noteMarkers.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { lossModel, soleLoss, drivetrainOfModel } from "./lib/units.js";
 import { curveFor } from "./lib/trapCurve.js";
@@ -4690,7 +4691,7 @@ export default function TheProof() {
   // another (splits JSON is single-line via JSON.stringify).
   function packNote(note, splits, tuneType, datalog, edit = null) {
     const parts = [];
-    if (note) parts.push(note);
+    if (note) parts.push(escapeUserNote(note));   // typed text is never a marker (BUG-079)
     if (tuneType) parts.push('__tune__:' + tuneType);
     if (splits && Object.keys(splits).length) parts.push('__splits__:' + JSON.stringify(splits));
     // Same marker mechanism as splits/tuneType: the schema and the write shape
@@ -4706,7 +4707,7 @@ export default function TheProof() {
     if (!raw) return { note:'', splits:{}, tuneType:'', datalog:null, edit:null };
     let splits = {}, tuneType = '', datalog = null, edit = null;
     const noteLines = [];
-    for (const line of String(raw).split('\n')) {
+    for (const line of packedNoteLines(raw)) {   // only packNote's trailing markers count (BUG-079)
       if (parseEditMarker(line)) {
         edit = parseEditMarker(line);
       } else if (line.startsWith('__splits__:')) {
@@ -4716,7 +4717,7 @@ export default function TheProof() {
       } else if (line.startsWith('__datalog__:')) {
         try { datalog = JSON.parse(line.slice(12)); } catch { /* ignore malformed */ }
       } else {
-        noteLines.push(line);
+        noteLines.push(unescapeNoteLine(line));
       }
     }
     return { note: noteLines.join('\n').trim(), splits, tuneType, datalog, edit };
