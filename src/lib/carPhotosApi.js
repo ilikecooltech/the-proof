@@ -45,6 +45,22 @@ export async function removeCarPhoto(sb, path) {
   if (error) throw error;
 }
 
+// Reads the caller's OWN visibility row (owner-only SELECT under RLS).
+// → { ok: true, isPublic } — no row means private — or { ok: false } on any
+// failure. Never throws, never writes.
+export async function readPhotoVisibility(sb, uid) {
+  if (!sb?.from || !uid) return { ok: false };
+  try {
+    const { data, error } = await sb.from(CAR_PHOTO_VISIBILITY_TABLE)
+      .select("is_public").eq("user_id", String(uid)).maybeSingle();
+    if (error) throw error;
+    return { ok: true, isPublic: data?.is_public === true };
+  } catch (e) {
+    console.warn("car photos: couldn't read photo visibility:", e);
+    return { ok: false };
+  }
+}
+
 // Keeps the owner's photo visibility row in step with "Show my build
 // publicly". Never throws: a failure is logged and reported as false, so the
 // caller can say so, but nothing breaks render. No session → nothing to write

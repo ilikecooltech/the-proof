@@ -5,11 +5,12 @@ import assert from "node:assert/strict";
 import {
   checkPhotoFile, fitLongEdge, photoPath, canAddPhoto, slotsLeft, photosFromList, photoAlt,
   visibilityRow, focusAfterRemove, CAR_PHOTO_VISIBILITY_TABLE,
+  initialPhotoVisibility, photoVisibilityReducer, photoVisibilityHint, previewPhotoState,
   isJpeg, jpegSegments, hasExif, hasGps, stripJpegMetadata,
   MAX_CAR_PHOTOS, MAX_INPUT_BYTES, MAX_UPLOAD_BYTES, TARGET_UPLOAD_BYTES, LONG_EDGE, QUALITY_LADDER,
 } from "./carPhotos.js";
 import { reencodePhoto, PhotoError } from "./reencodePhoto.js";
-import { uploadCarPhoto, listCarPhotos, setPhotoVisibility } from "./carPhotosApi.js";
+import { uploadCarPhoto, listCarPhotos, setPhotoVisibility, readPhotoVisibility } from "./carPhotosApi.js";
 
 // ── FIXTURE: a JPEG carrying EXIF with a GPS block ──────────────────────────
 // SOI · APP0 JFIF · APP1 Exif (IFD0 → GPSInfo → lat 51°30'N) · COM · APP13
@@ -267,6 +268,145 @@ test("setPhotoVisibility never throws: an error result or a thrown error → fal
   assert.equal(thrown.seen.length, 1);
   const rejected = await quietWarn(() => setPhotoVisibility({ from: () => ({ upsert: () => Promise.reject(new Error("net")) }) }, "u-1", true));
   assert.equal(rejected.value, false);
+});
+
+// ── WHAT THE OWNER IS TOLD (BUG-074) ────────────────────────────────────────
+const run = (actions, start = initialPhotoVisibility()) => actions.reduce(photoVisibilityReducer, start);
+const hintFor = (profilePublic, vis) => photoVisibilityHint({ profilePublic, vis });
+
+function fakeReadSb(result) {
+  const calls = [];
+  return {
+    calls,
+    from(table) {
+      const q = { table, cols: null, filters: [] };
+      calls.push(q);
+      return {
+        select(cols) { q.cols = cols; return this; },
+        eq(col, val) { q.filters.push([col, val]); return this; },
+        maybeSingle() {
+          if (result instanceof Error) return Promise.reject(result);
+          return Promise.resolve(result);
+        },
+        upsert() { q.wrote = true; throw new Error("a read must never write"); },
+      };
+    },
+  };
+}
+
+test("readPhotoVisibility reads only the caller's own row; no row = private", async () => {
+  const none = fakeReadSb({ data: null, error: null });
+  assert.deepEqual(await readPhotoVisibility(none, "u-1"), { ok: true, isPublic: false });
+  assert.equal(none.calls[0].table, "car_photo_visibility");
+  assert.equal(none.calls[0].cols, "is_public");
+  assert.deepEqual(none.calls[0].filters, [["user_id", "u-1"]]);
+  assert.equal(none.calls[0].wrote, undefined);
+  assert.deepEqual(await readPhotoVisibility(fakeReadSb({ data: { is_public: true }, error: null }), "u-1"), { ok: true, isPublic: true });
+  assert.deepEqual(await readPhotoVisibility(fakeReadSb({ data: { is_public: false }, error: null }), "u-1"), { ok: true, isPublic: false });
+  // Anything but literal true is private.
+  assert.deepEqual(await readPhotoVisibility(fakeReadSb({ data: { is_public: "true" }, error: null }), "u-1"), { ok: true, isPublic: false });
+});
+
+test("readPhotoVisibility never throws: error result, rejection or no session → { ok: false }", async () => {
+  const err = await quietWarn(() => readPhotoVisibility(fakeReadSb({ data: null, error: { message: "permission denied" } }), "u-1"));
+  assert.deepEqual(err.value, { ok: false });
+  assert.equal(err.seen.length, 1);
+  const rej = await quietWarn(() => readPhotoVisibility(fakeReadSb(new Error("offline")), "u-1"));
+  assert.deepEqual(rej.value, { ok: false });
+  const thrown = await quietWarn(() => readPhotoVisibility({ from: () => { throw new Error("boom"); } }, "u-1"));
+  assert.deepEqual(thrown.value, { ok: false });
+  assert.deepEqual(await readPhotoVisibility(fakeReadSb({ data: null, error: null }), null), { ok: false });
+  assert.deepEqual(await readPhotoVisibility(null, "u-1"), { ok: false });
+});
+
+test("hint: before the read answers, claim neither state", () => {
+  assert.deepEqual(hintFor(true, initialPhotoVisibility("u-1")), { kind: "checking", action: null });
+  assert.deepEqual(hintFor(true, run([{ type: "read_start", uid: "u-1" }])), { kind: "checking", action: null });
+  assert.deepEqual(hintFor(true, undefined), { kind: "checking", action: null });
+});
+
+test("hint: no row + public profile → hidden, with the Show them action (BUG-074 a)", () => {
+  const vis = run([{ type: "read_start", uid: "u-1" }, { type: "read_ok", uid: "u-1", since: 0, isPublic: false }]);
+  assert.equal(vis.status, "known");
+  assert.equal(vis.isPublic, false);
+  assert.deepEqual(hintFor(true, vis), { kind: "hidden", action: "show" });
+  // Same row, private profile: simply private, no action.
+  assert.deepEqual(hintFor(false, vis), { kind: "private", action: null });
+  assert.equal(previewPhotoState({ profilePublic: true, vis }), "hidden");
+  assert.equal(previewPhotoState({ profilePublic: false, vis }), "until-public");
+});
+
+test("hint: profiles.public alone never makes the hint say public", () => {
+  for (const vis of [initialPhotoVisibility("u-1"), run([{ type: "read_failed", uid: "u-1", since: 0 }]),
+    run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: false }])]) {
+    assert.notEqual(hintFor(true, vis).kind, "public");
+    assert.notEqual(previewPhotoState({ profilePublic: true, vis }), "show");
+  }
+});
+
+test("hint: a confirmed sync updates it; while in flight it claims nothing", () => {
+  const hidden = run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: false }]);
+  const inFlight = run([{ type: "sync_start", uid: "u-1" }], hidden);
+  assert.deepEqual(hintFor(true, inFlight), { kind: "checking", action: null });
+  const done = run([{ type: "sync_ok", uid: "u-1", isPublic: true, seq: 1 }], inFlight);
+  assert.equal(done.pending, 0);
+  assert.equal(done.failed, null);
+  assert.deepEqual(hintFor(true, done), { kind: "public", action: null });
+  assert.equal(previewPhotoState({ profilePublic: true, vis: done }), "show");
+  const priv = run([{ type: "sync_start", uid: "u-1" }, { type: "sync_ok", uid: "u-1", isPublic: false, seq: 2 }], done);
+  assert.deepEqual(hintFor(false, priv), { kind: "private", action: null });
+});
+
+test("hint: a failed sync keeps the last confirmed value (BUG-074 b)", () => {
+  const pub = run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: true }]);
+  // The switch goes off (profile now private) but the write fails.
+  const failed = run([{ type: "sync_start", uid: "u-1" }, { type: "sync_failed", uid: "u-1", source: "switch" }], pub);
+  assert.equal(failed.isPublic, true);
+  assert.equal(failed.failed, "switch");
+  // Never "Only you can see these" while the server still shows them.
+  assert.deepEqual(hintFor(false, failed), { kind: "exposed", action: "hide" });
+  assert.equal(previewPhotoState({ profilePublic: false, vis: failed }), "show");
+  // A failed "Show them" keeps it hidden and says which control failed.
+  const hid = run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: false },
+    { type: "sync_start", uid: "u-1" }, { type: "sync_failed", uid: "u-1", source: "show" }]);
+  assert.equal(hid.failed, "show");
+  assert.deepEqual(hintFor(true, hid), { kind: "hidden", action: "show" });
+  // A new attempt clears the failure.
+  assert.equal(run([{ type: "sync_start", uid: "u-1" }], hid).failed, null);
+});
+
+test("hint: a read failure claims neither state and offers no action", () => {
+  const vis = run([{ type: "read_start", uid: "u-1" }, { type: "read_failed", uid: "u-1", since: 0 }]);
+  assert.equal(vis.status, "error");
+  assert.equal(vis.isPublic, null);
+  assert.deepEqual(hintFor(true, vis), { kind: "unknown", action: null });
+  assert.deepEqual(hintFor(false, vis), { kind: "unknown", action: null });
+  assert.equal(previewPhotoState({ profilePublic: true, vis }), "unknown");
+  // A failed re-read keeps a value that was already confirmed.
+  const known = run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: true },
+    { type: "read_start", uid: "u-1" }, { type: "read_failed", uid: "u-1", since: 0 }]);
+  assert.deepEqual(hintFor(true, known), { kind: "public", action: null });
+});
+
+test("hint: a read that started before a confirmed write can't overwrite it", () => {
+  const vis = run([
+    { type: "read_start", uid: "u-1" },
+    { type: "sync_start", uid: "u-1" },
+    { type: "sync_ok", uid: "u-1", isPublic: true, seq: 1 },
+    { type: "read_ok", uid: "u-1", since: 0, isPublic: false },   // stale
+  ]);
+  assert.equal(vis.isPublic, true);
+  assert.equal(run([{ type: "read_ok", uid: "u-1", since: 1, isPublic: false }], vis).isPublic, false);
+});
+
+test("hint: results for another user are dropped; a new user's read starts clean", () => {
+  const a = run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: true }]);
+  assert.equal(run([{ type: "sync_ok", uid: "u-2", isPublic: false, seq: 5 }], a), a);
+  const b = run([{ type: "read_start", uid: "u-2" }], a);
+  assert.equal(b.uid, "u-2");
+  assert.equal(b.status, "loading");
+  assert.equal(b.isPublic, null);
+  assert.deepEqual(run([{ type: "reset", uid: null }], a), initialPhotoVisibility());
 });
 
 // ── FOCUS AFTER REMOVE (BUG-073) ────────────────────────────────────────────

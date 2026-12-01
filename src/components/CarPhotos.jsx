@@ -44,7 +44,31 @@ const plainError = e =>
     ? "That photo is too large. Try a different one."
   : "That didn't work. Check your connection and try again.";
 
-export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, visibilityFailed = false, onEvent, onSignIn }) {
+// What the owner is told about who can see their photos (BUG-074). `hint`
+// comes from photoVisibilityHint(): the server's visibility row, never
+// profiles.public. "checking" / "unknown" claim neither state.
+const HINT_TEXT = {
+  checking: "Checking who can see these…",
+  unknown: "We couldn’t check who can see these right now.",
+  public: "Anyone can see these on your public page.",
+  private: "Only you can see these until your build is public.",
+  hidden: "Your build is public, but your photos are hidden.",
+  exposed: "Your build is hidden, but your photos can still be seen.",
+};
+const ACTION = {
+  show: { label: "Show them", busy: "Showing…", done: "Your photos are now on your public page." },
+  hide: { label: "Hide them", busy: "Hiding…", done: "Your photos are hidden. Only you can see them." },
+};
+const VISIBILITY_FAILED = {
+  switch: "We couldn’t update who can see your photos. Try the switch below again.",
+  show: "We couldn’t show your photos. Try again.",
+  hide: "We couldn’t hide your photos. Try again.",
+};
+
+export function CarPhotosEditor({
+  sb, userId, year, carLabel, hint = { kind: "checking", action: null }, visibilityFailed = null,
+  onOpen, onSetVisibility, onEvent, onSignIn,
+}) {
   const uid = useId();
   const inputRef = useRef(null);
   const addRef = useRef(null);
@@ -58,8 +82,39 @@ export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, visibili
   const [status, setStatus] = useState("");
   const [confirming, setConfirming] = useState(null);   // photo path awaiting "Remove?"
   const keepRef = useRef(null);
+  const hintRef = useRef(null);
+  // The mismatch being fixed. Kept while the write is in flight, so the button
+  // (which has focus) stays put instead of flashing to "Checking…".
+  const [visBusy, setVisBusy] = useState(null);
+  const focusHint = useRef(false);
 
   useEffect(() => { if (confirming) keepRef.current?.focus(); }, [confirming]);
+
+  // Read the owner's own visibility row each time the editor opens (or the
+  // signed-in user changes). A read, never a write.
+  const onOpenRef = useRef(onOpen);
+  useEffect(() => { onOpenRef.current = onOpen; });
+  useEffect(() => { if (userId) onOpenRef.current?.(); }, [userId]);
+
+  // Once a fix is confirmed the button goes away; put focus on the line that
+  // replaced it (after that render, not before).
+  useEffect(() => {
+    if (!focusHint.current || visBusy || hint.action) return;
+    focusHint.current = false;
+    hintRef.current?.focus();
+  }, [visBusy, hint.action, hint.kind]);
+
+  async function doVisibility(h) {
+    if (visBusy || !onSetVisibility) return;
+    setVisBusy(h); setStatus("");
+    const ok = await onSetVisibility(h.action === "show");
+    if (ok) {
+      onEvent?.("car_photos_visibility_fixed", { public: h.action === "show" });
+      setStatus(ACTION[h.action].done);
+      focusHint.current = true;
+    }
+    setVisBusy(null);
+  }
 
   // BUG-073: the Remove button that had focus is gone, and "Add photo" only
   // comes back once the list has reloaded. So move focus after that reload,
@@ -136,6 +191,7 @@ export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, visibili
   }
 
   const confirmIdx = photos.findIndex(p => p.path === confirming);
+  const shownHint = visBusy || hint;
 
   return (
     <section className="cph" aria-labelledby={`${uid}-h`}>
@@ -185,30 +241,44 @@ export function CarPhotosEditor({ sb, userId, year, carLabel, isPublic, visibili
       {failed && <p className="cph-err" role="alert">Your photos didn&rsquo;t load. Check your connection and reopen Profile.</p>}
       {error && <p className="cph-err" role="alert">{error}</p>}
       {visibilityFailed && (
-        <p className="cph-err" role="alert">We couldn&rsquo;t update who can see your photos. Try the switch below again.</p>
+        <p className="cph-err" role="alert">{VISIBILITY_FAILED[visibilityFailed] || VISIBILITY_FAILED.switch}</p>
       )}
       {loaded && !failed && count >= MAX_CAR_PHOTOS && !busy && (
         <p className="cph-hint">That&rsquo;s {MAX_CAR_PHOTOS} photos, the most you can add. Remove one to add another.</p>
       )}
       <p className="cph-hint">Cover your plate if you&rsquo;d rather not show it.</p>
-      <p className="cph-hint">
-        {isPublic ? "Anyone can see these on your public page." : "Only you can see these until your build is public."}
-        {" "}We remove location data from every photo.
-      </p>
+      {shownHint.action && ACTION[shownHint.action] ? (
+        <div className="cph-vis">
+          <p className="cph-vis-q">{HINT_TEXT[shownHint.kind]}</p>
+          <button type="button" className="pfx-acct-cta cph-vis-cta" aria-disabled={!!visBusy || undefined}
+            onClick={() => doVisibility(shownHint)}>
+            {visBusy ? ACTION[shownHint.action].busy : ACTION[shownHint.action].label}
+          </button>
+        </div>
+      ) : (
+        <p className="cph-hint" ref={hintRef} tabIndex={-1}>{HINT_TEXT[hint.kind] || HINT_TEXT.unknown}</p>
+      )}
+      <p className="cph-hint">We remove location data from every photo.</p>
       <p className="sr-only" role="status" aria-live="polite">{status}</p>
     </section>
   );
 }
 
-// Read-only. `privateNote`: the owner previewing a private page sees a line
-// saying the photos are hidden from others, instead of the photos.
-export function CarPhotoStrip({ sb, ownerId, year, carLabel, privateNote = false }) {
+// Read-only. `state` (from previewPhotoState) is for the owner previewing
+// their own page: anything but "show" replaces the photos with a line saying
+// why visitors don't see them. Visitors' pages always use "show" — the server
+// already hides a private folder from them.
+export function CarPhotoStrip({ sb, ownerId, year, carLabel, state = "show" }) {
   const { photos } = usePhotos(sb, ownerId, 0);
   if (!ownerId || photos.length === 0) return null;
-  if (privateNote) {
+  if (state !== "show") {
+    const n = photos.length;
+    const these = n === 1 ? "Your photo" : `Your ${n} photos`;
     return (
       <p className="cph-strip-note">
-        Your {photos.length === 1 ? "photo shows" : `${photos.length} photos show`} here once your build is public.
+        {state === "until-public" ? `${these} ${n === 1 ? "shows" : "show"} here once your build is public.`
+          : state === "hidden" ? `${these} ${n === 1 ? "is" : "are"} hidden from visitors. Show ${n === 1 ? "it" : "them"} from Car photos in Profile.`
+          : `We couldn’t check whether visitors can see ${n === 1 ? "your photo" : "your photos"}.`}
       </p>
     );
   }

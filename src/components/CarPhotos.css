@@ -38,6 +38,14 @@
 .cph-hint{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--text-2);text-wrap:pretty}
 .cph-err{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--danger)}
 
+/* BUG-074: build and photos disagree about who can see them. One tap fixes it. */
+.cph-vis{margin-top:8px;padding:10px 12px;border:1px solid var(--line-strong);
+  border-radius:var(--r-card);background:var(--surface);display:flex;flex-wrap:wrap;
+  align-items:center;justify-content:space-between;gap:8px}
+.cph-vis-q{margin:0;font-size:12.5px;line-height:1.45;color:var(--text-hi);flex:1 1 160px;min-width:0;text-wrap:pretty}
+.cph-vis .cph-vis-cta{margin-top:0;flex:none}
+.cph-vis .cph-vis-cta[aria-disabled="true"]{cursor:default;color:var(--text-3)}
+
 .cph-signin{border:1px solid var(--line-strong);border-radius:var(--r-card);
   background:var(--surface);padding:11px 13px}
 .cph-signin-body{margin:0;font-size:12.5px;line-height:1.45;color:var(--text-2);text-wrap:pretty}

@@ -1,4 +1,4 @@
-import { Component, useState, useEffect, useId, useRef } from "react";
+import { Component, useState, useEffect, useId, useRef, useReducer } from "react";
 import { createClient } from "@supabase/supabase-js";
 import posthog from "posthog-js";
 import { scrubAuthTokens, scrubPosthogStorage, takeAuthFragment } from "./lib/scrubAuthUrl.js";
@@ -24,7 +24,8 @@ import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConseq
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { CarPhotosEditor, CarPhotoStrip } from "./components/CarPhotos.jsx";
-import { setPhotoVisibility } from "./lib/carPhotosApi.js";
+import { setPhotoVisibility, readPhotoVisibility } from "./lib/carPhotosApi.js";
+import { initialPhotoVisibility, photoVisibilityReducer, photoVisibilityHint, previewPhotoState } from "./lib/carPhotos.js";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 
@@ -3766,7 +3767,7 @@ function getInitials(name) {
 // Bottom-sheet preview of a build's public profile page.
 // Opened by the owner (Profile → "Preview public page →") or community browsers
 // (Board → Builds → tap a card).
-function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [], onLinkCopied, photoOwnerId = null, photosPrivate = false }) {
+function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [], onLinkCopied, photoOwnerId = null, photosState = "show" }) {
   const [pubTab, setPubTab] = useState("build");
   const dialogRef = useDialog(onClose);
   const uid = useId();
@@ -3807,7 +3808,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
             {profile.color ? ` · ${profile.color}` : ""}
           </div>
         </div>
-        <CarPhotoStrip sb={sb} ownerId={photoOwnerId} year={profile.year} carLabel={model.label} privateNote={photosPrivate} />
+        <CarPhotoStrip sb={sb} ownerId={photoOwnerId} year={profile.year} carLabel={model.label} state={photosState} />
         <div className="pub-stats-row">
           <div className="pub-stat-cell">
             <div className="pub-stat-val">{bestTime}</div>
@@ -4035,9 +4036,14 @@ export default function TheProof() {
   const [authUser, setAuthUser] = useState(null);
   // Car photos are readable by others only via the owner's own
   // car_photo_visibility row (BUG-071), written from the switch below.
-  const [photoVisibilityFailed, setPhotoVisibilityFailed] = useState(false);
+  // BUG-074: what the owner is told comes from that row (read on open, or a
+  // confirmed write), never from profiles.public. No row = private.
+  const [photoVis, dispatchPhotoVis] = useReducer(photoVisibilityReducer, null, () => initialPhotoVisibility());
   // Writes queue one after another, so a quick on → off can't land as off → on.
   const photoVisibilityQueue = useRef(Promise.resolve());
+  const photoVisibilitySeq = useRef(0);   // last write number; see photoVisibilityReducer
+  // Only ever show the current user's state (not the last user's, after a switch).
+  const myPhotoVis = photoVis.uid && photoVis.uid === (authUser?.id || null) ? photoVis : initialPhotoVisibility();
   const [runs, setRuns]             = useState([]);
   const [runForm, setRunForm]       = useState({
     date: new Date().toISOString().slice(0,10),
@@ -4527,8 +4533,37 @@ export default function TheProof() {
   // Builds. The /@handle visitor route (P0-02) fires it from its Found state.
   // referrer_domain is the page referrer's domain only, never a path.
   const pageReferrer = () => referrerDomain(document.referrer, window.location.hostname);
+  // Reads the signed-in owner's own visibility row. Never writes, never throws.
+  function refreshPhotoVisibility() {
+    const uid = authUser?.id;
+    if (!uid) return;
+    const since = photoVisibilitySeq.current;
+    dispatchPhotoVis({ type: "read_start", uid });
+    readPhotoVisibility(sb, uid).then(r => dispatchPhotoVis(r.ok
+      ? { type: "read_ok", uid, since, isPublic: r.isPublic }
+      : { type: "read_failed", uid, since }));
+  }
+  // Writes the owner's row; the hint changes only once the write is confirmed.
+  // `source` says which control asked, so a failure is reported next to it.
+  // → Promise<boolean>.
+  function syncPhotoVisibility(want, source) {
+    const uid = authUser?.id;
+    if (!uid) return Promise.resolve(false);
+    dispatchPhotoVis({ type: "sync_start", uid });
+    const p = photoVisibilityQueue.current
+      .then(() => setPhotoVisibility(sb, uid, want))
+      .then(ok => {
+        if (ok) dispatchPhotoVis({ type: "sync_ok", uid, isPublic: want, seq: ++photoVisibilitySeq.current });
+        else dispatchPhotoVis({ type: "sync_failed", uid, source });
+        return ok;
+      });
+    photoVisibilityQueue.current = p;
+    return p;
+  }
+
   function openOwnPublicPage(from) {
     setShowPublicPage(true);
+    refreshPhotoVisibility();
     track("public_profile_viewed", { is_owner: true, surface: "own_preview", from,
       state: "found", referrer_domain: pageReferrer(), platform: PLATFORM.id });
   }
@@ -5925,7 +5960,9 @@ Fields to extract:
 
       {/* ── CAR PHOTOS ── signed-in owners only (storage is keyed to auth.uid()). */}
       <CarPhotosEditor sb={sb} userId={authUser?.id || null} year={profile.year} carLabel={currentModel.label}
-        isPublic={!!profile.public} visibilityFailed={photoVisibilityFailed} onEvent={track}
+        hint={photoVisibilityHint({ profilePublic: !!profile.public, vis: myPhotoVis })}
+        visibilityFailed={myPhotoVis.failed} onOpen={refreshPhotoVisibility}
+        onSetVisibility={want => syncPhotoVisibility(want, want ? "show" : "hide")} onEvent={track}
         onSignIn={() => {
           const el = document.getElementById(`${formUid}-pemail`) || document.querySelector(".pfx-acct");
           el?.scrollIntoView({ block: "center" }); el?.focus?.();
@@ -5952,13 +5989,7 @@ Fields to extract:
             // Only this explicit switch writes photo visibility. Never sync it
             // from a loaded profiles row: until Phase B anyone can set
             // profiles.public, and that must not expose anyone's photos.
-            if (authUser?.id) {
-              setPhotoVisibilityFailed(false);
-              const uid = authUser.id, want = next.public;
-              photoVisibilityQueue.current = photoVisibilityQueue.current
-                .then(() => setPhotoVisibility(sb, uid, want))
-                .then(ok => setPhotoVisibilityFailed(!ok));
-            }
+            if (authUser?.id) syncPhotoVisibility(next.public, "switch");
           }}>
           <span className="pfx-row-body">
             <span className="pfx-row-name">Show my build publicly</span>
@@ -6916,7 +6947,7 @@ Fields to extract:
           runs={runs}
           board={liveLeaderboard}
           photoOwnerId={authUser?.id || null}
-          photosPrivate={!profile.public}
+          photosState={previewPhotoState({ profilePublic: !!profile.public, vis: myPhotoVis })}
           onClose={()=>setShowPublicPage(false)}
           onLinkCopied={()=>track("share_link_copied", { surface: "public_sheet", is_owner: true,
             has_verified_run: !!verifiedBest, has_build: numInst > 0 })}

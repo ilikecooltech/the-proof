@@ -169,6 +169,78 @@ export function visibilityRow(uid, isPublic, now = new Date()) {
   return { user_id: id, is_public: isPublic === true, updated_at: now.toISOString() };
 }
 
+// ── WHAT THE OWNER IS TOLD (BUG-074) ────────────────────────────────────────
+// The owner's hint follows the visibility row the server enforces, never
+// profiles.public. `isPublic` only ever holds a *confirmed* value: one read
+// from the owner's own row (no row = private), or a write that came back OK.
+// A failed write leaves it as it was. Nothing here writes or backfills a row.
+//
+// status: "idle" (not read yet) | "loading" | "known" | "error" (read failed)
+// pending: writes in flight. failed: which write last failed, or null.
+// confirmSeq: the sequence number of the last confirmed write. Reads carry
+// `since` (the latest write sequence when they started), so a read that began
+// before a write confirmed can't overwrite it with older data. Callers keep
+// one ever-increasing counter for `seq` / `since`.
+export function initialPhotoVisibility(uid = null) {
+  return { uid: uid || null, status: "idle", isPublic: null, pending: 0, failed: null, confirmSeq: 0 };
+}
+
+export function photoVisibilityReducer(state, action) {
+  let s = state || initialPhotoVisibility();
+  const a = action || {};
+  // A different (or no) signed-in user starts from nothing.
+  if (a.type === "reset") return initialPhotoVisibility(a.uid);
+  if (a.uid !== undefined && a.uid !== s.uid) {
+    // Results for someone else (e.g. after a sign-out) are dropped.
+    if (s.uid !== null && a.type !== "read_start") return s;
+    s = initialPhotoVisibility(a.uid);
+  }
+  switch (a.type) {
+    case "read_start":
+      // Re-reads keep showing the last confirmed value until they answer.
+      return s.status === "known" ? s : { ...s, status: "loading" };
+    case "read_ok":
+      if (a.since < s.confirmSeq) return s;            // a write confirmed meanwhile; it's newer
+      return { ...s, status: "known", isPublic: a.isPublic === true };
+    case "read_failed":
+      if (a.since < s.confirmSeq) return s;
+      // Keep a value we already confirmed; otherwise claim nothing.
+      return s.status === "known" ? s : { ...s, status: "error", isPublic: null };
+    case "sync_start":
+      return { ...s, pending: s.pending + 1, failed: null };
+    case "sync_ok":
+      return { ...s, pending: Math.max(0, s.pending - 1), status: "known", isPublic: a.isPublic === true,
+        confirmSeq: Number.isFinite(a.seq) ? a.seq : s.confirmSeq + 1 };
+    case "sync_failed":
+      return { ...s, pending: Math.max(0, s.pending - 1), failed: a.source || "switch" };
+    default:
+      return s;
+  }
+}
+
+// → { kind, action } for the owner's hint line.
+//   kind: "checking" | "unknown" | "public" | "private" | "hidden" (build
+//   public, photos not) | "exposed" (build hidden, photos still public)
+//   action: null | "show" | "hide" — the one-tap fix for a mismatch.
+export function photoVisibilityHint({ profilePublic, vis } = {}) {
+  const v = vis || initialPhotoVisibility();
+  if (v.pending > 0 || v.status === "loading" || v.status === "idle") return { kind: "checking", action: null };
+  if (v.status !== "known") return { kind: "unknown", action: null };
+  const pagePublic = profilePublic === true;
+  if (v.isPublic === true) return pagePublic ? { kind: "public", action: null } : { kind: "exposed", action: "hide" };
+  return pagePublic ? { kind: "hidden", action: "show" } : { kind: "private", action: null };
+}
+
+// The owner's preview of their public page: show the photos only when the row
+// is confirmed public; otherwise say why not, without guessing.
+//   → "show" | "until-public" | "hidden" | "unknown"
+export function previewPhotoState({ profilePublic, vis } = {}) {
+  const v = vis || initialPhotoVisibility();
+  if (v.status === "known" && v.isPublic === true) return "show";
+  if (v.status !== "known") return "unknown";
+  return profilePublic === true ? "hidden" : "until-public";
+}
+
 // ── FOCUS AFTER A REMOVE ────────────────────────────────────────────────────
 // Where keyboard focus goes once the list has reloaded after a remove:
 // "Add photo" if it's showing, else the photo that took the removed one's
