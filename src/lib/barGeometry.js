@@ -21,6 +21,10 @@ export const pctOfScale = (v, scaleTop) =>
 // case and every label a character wider.
 export const NARROWEST_TRACK_PX = 338;
 export const MONO_CH_PX = 6.4;
+// The Planner's bar at a 320px viewport (18px gutters, 284px track) is the
+// narrowest place the GOAL label appears; it is checked against NOW there.
+export const GOAL_TRACK_PX = 284;
+export const GOAL_GAP_PX = 8;
 export const MONO_CH_PCT = (MONO_CH_PX / NARROWEST_TRACK_PX) * 100;   // ≈1.89
 export const shareOf = (text, sizeRatio = 1) =>
   String(text).length * MONO_CH_PCT * sizeRatio + 2;
@@ -61,6 +65,19 @@ export function barLayout({
   const nowRight = nowAtLeft ? nowShare : fillPct;
   const overlaps = !hideTopEnd && !stackTop && nowRight > 100 - topShare;
 
+  // BUG-058: GOAL is centred on its tick and NOW ends at the fill, so a goal
+  // just above today's hp put the two labels 3px apart at 320 and they read as
+  // one ("569 WHP GOAL"). When they would come within GOAL_GAP_PX of each other
+  // on the narrowest Planner track, GOAL drops to the second label row.
+  let goalStack = false;
+  if (goalPct != null) {
+    const pxPct = 100 / GOAL_TRACK_PX;
+    const goalHalf = (4 * MONO_CH_PX / 2) * pxPct;            // "GOAL"
+    const gap = GOAL_GAP_PX * pxPct;
+    const nowLeft = nowRight - (nowShare - 2) / MONO_CH_PCT * MONO_CH_PX * pxPct;
+    goalStack = goalPct + goalHalf + gap > nowLeft && goalPct - goalHalf - gap < nowRight;
+  }
+
   return { fillPct, wishPct, ceilPct, goalPct, hasWish,
-           nowShare, topShare, ceilNearEdge, stackTop, nowAtLeft, overlaps };
+           nowShare, topShare, ceilNearEdge, stackTop, nowAtLeft, overlaps, goalStack };
 }

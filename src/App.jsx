@@ -661,7 +661,7 @@ function ProgressionBar({
   // would have under-reserved exactly where the labels are longest.
   const {
     fillPct, wishPct, ceilPct, goalPct, hasWish,
-    ceilNearEdge, stackTop, nowAtLeft,
+    ceilNearEdge, stackTop, nowAtLeft, goalStack,
   } = barLayout({
     hp, wishlistHp, ceilingHp: ceiling.hp, goalHp,
     scaleTop: HP_SCALE_TOP, nowLabel, hideTopEnd,
@@ -692,14 +692,14 @@ function ProgressionBar({
         {goalPct != null && <div className="pbar-tick pbar-tick-goal" style={{ left: `${goalPct}%` }} />}
       </div>
 
-      <div className={`pbar-labels${stackTop ? " pbar-labels-stacked" : ""}`}>
+      <div className={`pbar-labels${stackTop || goalStack ? " pbar-labels-stacked" : ""}`}>
         <span className={`pbar-now${nowAtLeft ? " pbar-now-left" : ""}`}
           style={nowAtLeft ? { left: 0 } : { left: `${fillPct}%` }}>{hp} {nowLabel}</span>
         {hasWish && (
           <span className={`pbar-wish-lbl${wishGain ? " pbar-wish-lbl-gain" : ""}`} style={{ left: `${wishPct}%` }}>{wishGain ? wishLabel : `${projected} ${wishLabel}`}</span>
         )}
         {goalPct != null && (
-          <span className="pbar-goal-lbl" style={{ left: `${goalPct}%` }}>GOAL</span>
+          <span className={`pbar-goal-lbl${goalStack ? " pbar-goal-lbl-low" : ""}`} style={{ left: `${goalPct}%` }}>GOAL</span>
         )}
         {/* Deliberately the quietest thing on the bar: a platform fact, not a to-do. */}
         {!hideTopEnd && (
@@ -1496,6 +1496,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
    meant to be the quietest thing on the bar. */
 .pbar-labels .pbar-top{right:0;left:auto;font-size:9px;color:var(--text-3)}
 .pbar-labels .pbar-top-clear{top:14px}
+.pbar-labels .pbar-goal-lbl-low{top:14px}
 
 /* ── ACTIVATION (#4b) ───────────────────────────────────────────────────────*/
 .act-hero{padding:11px 18px;border-bottom:1px solid var(--line)}
@@ -1717,6 +1718,8 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-stat{font-family:var(--font-mono);font-weight:600;font-size:22px;line-height:1;color:var(--text-hi);
   font-variant-numeric:tabular-nums}
 .cmt-stat-hp{color:var(--model)}
+.cmt-stat-held{color:var(--text-3)}
+.cmt-stat-unchecked{color:var(--text-2)}
 .cmt-unit{font-size:12px;font-weight:700;line-height:1;color:var(--text-3);margin-left:3px}
 .cmt-proven{font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--verify);
   border:1px solid var(--verify-bd);border-radius:var(--r-chip);padding:2px 6px;white-space:nowrap}
@@ -1781,7 +1784,9 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .plan-back{background:transparent;border:0;padding:0;margin-bottom:6px;min-height:44px;
   color:var(--text-3);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
   text-transform:uppercase;cursor:pointer}
-.plan-hero-row{display:flex;align-items:baseline;gap:9px;margin-top:2px}
+/* BUG-058: the row wraps, so on a narrow phone CHANGE GOAL drops to its own
+   line (still right-aligned by margin-left:auto) instead of running off-screen. */
+.plan-hero-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 9px;margin-top:2px}
 .plan-hero-unit{font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:.08em;
   text-transform:uppercase;color:var(--text-3);white-space:nowrap}
 /* BUG-057: the Planner's last card clears the bottom nav (24px), as the
@@ -6447,7 +6452,10 @@ Fields to extract:
                 <span className="cmt-stats">
                   {r.t60130 != null ? (
                     <>
-                      <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
+                      {/* BUG-050: the time wears the board's colours. A held
+                          time is greyed (--text-3), an unchecked sheet time is
+                          claim styling (--text-2); only a checked one is white. */}
+                      <span className={`cmt-stat${held ? " cmt-stat-held" : !verdict.checked ? " cmt-stat-unchecked" : ""}`}>{r.t60130}<span className="cmt-unit"> s</span></span>
                       {/* BUG-008: the same chip as the board. A sheet row is
                           never "proven": we hold no log for it (v4 §9.1). */}
                       <SheetChip held={held} checked={verdict.checked}
