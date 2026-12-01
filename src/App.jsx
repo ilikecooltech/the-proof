@@ -23,6 +23,8 @@ import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
+import { vendorLink, vendorRel } from "./lib/outboundLink.js";
+import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
 // The one board this app shows, from the platform registry (src/platforms).
@@ -49,8 +51,12 @@ const { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } = lossModel(soleLoss(PLATFORM
 // read it) and hand it to Supabase directly once the client exists, below.
 const AUTH_FRAGMENT = typeof window !== "undefined" ? takeAuthFragment(window) : null;
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
-if (PH_KEY) {
-  posthog.init(PH_KEY, {
+// First-touch attribution (P1-02 AC 5), read before anything can rewrite the
+// URL. Sent once per load as $set_once person properties, so the first
+// campaign that brought someone sticks and a later one never overwrites it.
+const FIRST_TOUCH = typeof window !== "undefined" ? firstTouchProps(window.location.search) : null;
+safeCall(posthog, PH_KEY, ph => {
+  ph.init(PH_KEY, {
     api_host: "https://us.i.posthog.com",
     capture_pageview: true,
     capture_pageleave: true,
@@ -62,13 +68,26 @@ if (PH_KEY) {
     before_send: scrubAuthTokens,
     loaded: ph => scrubPosthogStorage(ph),
   });
-  // The $pageview above stores the landing URL in PostHog's cookie; scrub it
-  // again once that has happened.
-  scrubPosthogStorage(posthog);
-  setTimeout(() => scrubPosthogStorage(posthog), 0);
-}
-// Safe wrapper — no-ops if key not set (local dev without .env)
-const track = (event, props = {}) => { if (PH_KEY) posthog.capture(event, props); };
+  // Slice 8: every event says which platform's app sent it.
+  ph.register({ platform: PLATFORM.id });
+  // BUG-062: the $pageview above stores the landing URL in PostHog's cookie;
+  // scrub it again once that has happened.
+  scrubPosthogStorage(ph);
+  setTimeout(() => scrubPosthogStorage(ph), 0);
+});
+// Safe wrapper: a no-op without a key (local dev, the demo build) and it never
+// throws. In dev it logs each event to the console instead, so the demo build
+// can show that an action fires its event exactly once.
+const track = makeTrack(posthog, {
+  enabled: !!PH_KEY,
+  debug: import.meta.env.DEV ? (event, props) => console.debug("[track]", event, props) : null,
+});
+// Magic-link landing: the session arrives in the URL. BUG-062 already took a
+// #fragment session out of the address bar above (AUTH_FRAGMENT), so count
+// that too; the regex still catches ?code= / token_hash links.
+const AUTH_REDIRECT_AT_LOAD = !!AUTH_FRAGMENT || (typeof window !== "undefined"
+  && /(?:^|[#&?])(?:access_token|code|token_hash)=/.test(window.location.hash + window.location.search));
+const SURFACES = ["Street", "Prepped Strip", "Dragway", "Roll Race"];
 
 // ── SUPABASE CLIENT ──────────────────────────────────────────────────────────
 const SUPABASE_URL  = "https://bqvdudylkqwpyvhshewj.supabase.co";
@@ -3077,12 +3096,18 @@ function VariantCard({
       <div className={`vc-diff ${diffClass(v.difficulty)}`}>{v.difficulty}</div>
       {/* Outbound link to the vendor's own page — Proof.Build does not sell
           parts, so this is deliberately NOT labelled "Buy". */}
-      {v.buyUrl && (
-        <a className="vc-buy" href={v.buyUrl} target="_blank" rel="noopener noreferrer"
-          onClick={() => onTrackBuy(v)}>
-          View at vendor ↗
-        </a>
-      )}
+      {/* Every vendor link goes through lib/outboundLink.js: UTM tags always,
+          an affiliate id only once a program approves us and the switch is on
+          (D5: off at launch). `sponsored` only when it actually carries one. */}
+      {(() => {
+        const link = vendorLink(v, { platform: PLATFORM.id, slot: slot?.id, placement: "part_sheet" });
+        return link && (
+          <a className="vc-buy" href={link.href} target="_blank" rel={vendorRel(link)}
+            onClick={() => onTrackBuy(v, link)}>
+            View at vendor ↗
+          </a>
+        );
+      })()}
     </article>
   );
 }
@@ -3743,7 +3768,7 @@ function getInitials(name) {
 // Bottom-sheet preview of a build's public profile page.
 // Opened by the owner (Profile → "Preview public page →") or community browsers
 // (Board → Builds → tap a card).
-function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [] }) {
+function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [], onLinkCopied }) {
   const [pubTab, setPubTab] = useState("build");
   const dialogRef = useDialog(onClose);
   const uid = useId();
@@ -3835,7 +3860,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
         </div>
         <div className="pub-footer">
           <div className="pub-flogo">PROOF<span style={{color:"var(--fill-neutral)"}}>.</span>BUILD</div>
-          <button className="pub-fcta" onClick={()=>{ try{navigator.clipboard?.writeText(slug);}catch{} }}>Copy link</button>
+          <button className="pub-fcta" onClick={()=>{ try{navigator.clipboard?.writeText(slug)?.then(() => onLinkCopied?.(), () => {});}catch{} }}>Copy link</button>
         </div>
       </div>
     </div>
@@ -4024,6 +4049,9 @@ export default function TheProof() {
   const [runSortKey,    setRunSortKey]    = useState("date");
   const [liveLeaderboard, setLiveLeaderboard] = useState(LEADERBOARD);
   const [draggyImage, setDraggyImage] = useState(null);   // base64 data URL
+  // What the last successful Draggy OCR read ({ time, mph }), so run_logged can
+  // say the run came from OCR and whether it was edited before saving.
+  const ocrReadRef = useRef(null);
   const [draggyParsing, setDraggyParsing] = useState(false);
   const [draggyError, setDraggyError] = useState("");
   // Times is one competitive surface with three segments (#7d).
@@ -4198,7 +4226,10 @@ export default function TheProof() {
     el.textContent = CSS;
     document.head.appendChild(el);
     // Identify user in PostHog so sessions are tied to the same person
-    if (PH_KEY) posthog.identify(getUserId());
+    safeCall(posthog, PH_KEY, ph => {
+      ph.identify(getUserId());
+      if (FIRST_TOUCH) ph.setPersonProperties({}, FIRST_TOUCH);   // $set_once
+    });
     track("app_loaded");
     return () => document.head.removeChild(el);
   }, []);
@@ -4486,6 +4517,23 @@ export default function TheProof() {
   }
   // #5b: the row opens a sheet rather than expanding in place.
   function openSheet(id) { setOpenSlot(id); track("part_sheet_opened", { slot: id }); }
+  // public_profile_viewed (P1-02) is fired by the action that opens a public
+  // page, never by a mount effect (StrictMode runs those twice). Today the
+  // public page is this sheet: your own preview, or a community build from
+  // Builds. The /@handle visitor route (P0-02) fires it from its Found state.
+  // referrer_domain is the page referrer's domain only, never a path.
+  const pageReferrer = () => referrerDomain(document.referrer, window.location.hostname);
+  function openOwnPublicPage(from) {
+    setShowPublicPage(true);
+    track("public_profile_viewed", { is_owner: true, surface: "own_preview", from,
+      state: "found", referrer_domain: pageReferrer(), platform: PLATFORM.id });
+  }
+  function openCommunityBuild(b) {
+    setViewedBuild(b);
+    const mine = !!b?.user_id && (b.user_id === authUser?.id || b.user_id === getUserId());
+    track("public_profile_viewed", { is_owner: mine, surface: "builds",
+      state: "found", referrer_domain: pageReferrer(), platform: PLATFORM.id });
+  }
   function closeSheet()  { setOpenSlot(null); }
   // Vehicle setup is a Garage sub-view reached from the visible "Edit car"
   // chips, so it is declared before the screens that reference it.
@@ -4524,6 +4572,22 @@ export default function TheProof() {
 
   useEffect(() => {
     const { data: { subscription } } = sb.auth.onAuthStateChange(async (event, session) => {
+      // signed_in fires once per real sign-in. Supabase also sends SIGNED_IN on
+      // tab focus and in every other open tab, and INITIAL_SESSION on each
+      // reload, so a sign-in is keyed on the session's last_sign_in_at: the
+      // first event to see a new one counts, on SIGNED_IN, or on the session a
+      // magic link lands with. INITIAL_SESSION otherwise only records the key.
+      if (session?.user) {
+        const key = `${session.user.id}:${session.user.last_sign_in_at || ""}`;
+        let seen = null;
+        try { seen = localStorage.getItem("proof-signin-seen"); } catch { /* private mode */ }
+        if (key !== seen) {
+          try { localStorage.setItem("proof-signin-seen", key); } catch { /* private mode */ }
+          if (event === "SIGNED_IN" || (event === "INITIAL_SESSION" && AUTH_REDIRECT_AT_LOAD)) {
+            track("signed_in", { method: "magic_link", platform: PLATFORM.id });
+          }
+        }
+      }
       if (session?.user) {
         setAuthUser(session.user);
         const { data } = await sb.from("profiles").select("*").eq("user_id", session.user.id).single();
@@ -4538,7 +4602,11 @@ export default function TheProof() {
     setAuthLoading(true);
     const { error } = await sb.auth.signInWithOtp({ email: authEmail, options: { emailRedirectTo: window.location.origin } });
     setAuthLoading(false);
-    if (!error) setAuthSent(true);
+    if (!error) {
+      setAuthSent(true);
+      // Never the address: only where the ask came from and whether there's data to keep.
+      track("sign_in_requested", { from: "profile", has_runs: runs.length > 0 });
+    }
   }
 
   async function saveProfile(updates) {
@@ -4670,6 +4738,10 @@ export default function TheProof() {
     const timeLabel = r.time != null ? `${r.time}s` : r.et != null ? `${r.et}s ET` : "Run";
     setSaveFeedback(`${timeLabel} logged ✓`);
     setTimeout(() => setSaveFeedback(""), 3500);
+    const ocrRead  = ocrReadRef.current;
+    ocrReadRef.current = null;
+    const evidence = evidenceKind(r, { fromOcr: !!ocrRead });
+    const verdict  = judgeMyRun(r);
     track("run_logged", {
       run_type:    r.type,
       time:        r.time,
@@ -4677,15 +4749,37 @@ export default function TheProof() {
       et:          r.et,
       et8th:       r.et8th,
       trap:        r.trap,
-      surface:     r.surface,
-      fuel:        r.fuel,
-      da:          r.da,
+      // Typed fields go out as enums or numbers, never the text (funnel.md §3).
+      surface:     enumOr(r.surface, SURFACES),
+      fuel:        fuelTag(r.fuel),
+      da:          daNumber(r.da),
       has_splits:  Object.keys(r.splits||{}).length > 0,
       has_video:   !!r.videoUrl,
       car_model:   currentModel.id,
+      evidence_kind:    evidence,
+      from_ocr:         !!ocrRead,
+      edited_after_ocr: editedAfterOcr(r, ocrRead),
+      platform:    PLATFORM.id,
       // R9: the run is slower than the model allows for this build (not held).
-      slow_flag:   r.type === "60-130" && r.time != null ? !!judgeMyRun(r).slow : false,
+      slow_flag:   r.type === "60-130" && r.time != null ? !!verdict.slow : false,
     });
+    // P1-02 under D3-A: "verified" is the app's own test, the same one that
+    // draws ✓ LOG (evidence attached, checked, not held). A run with evidence
+    // that the check holds is run_held. A claim fires neither: there is
+    // nothing to verify. At most one of the two per save.
+    if (myProof(r).proven && verdict.checked) {
+      if (verdict.held) {
+        track("run_held", {
+          evidence_kind: evidence, basis: verdict.basis, run_type: r.type,
+          delta_bucket: deltaBucket(verdict), platform: PLATFORM.id,
+        });
+      } else {
+        track("run_verified", {
+          evidence_kind: evidence, basis: verdict.basis, run_type: r.type,
+          platform: PLATFORM.id,
+        });
+      }
+    }
     // P1-10 metric: how often a verified 60-130 lands inside the likely range.
     // "Verified" is the app's own test today (evidence attached, not held).
     // Target 40–60% in range; no PII, only the build's bucket.
@@ -4701,6 +4795,7 @@ export default function TheProof() {
         in_range:   inShownRange(likely, actual),   // R3: the displayed bounds; raw p25/p75 above
         wide:       likely.wide,
         slow_flag:  !!judgeMyRun(r).slow,
+        platform:   PLATFORM.id,
       });
     }
 
@@ -4781,6 +4876,7 @@ export default function TheProof() {
   async function parseDraggyScreenshot(file) {
     setDraggyError("");
     setDraggyParsing(true);
+    ocrReadRef.current = null;
     try {
       // Compress first so we don't blow Vercel's 4.5MB body limit
       const base64 = await compressDraggyImage(file);
@@ -4840,7 +4936,9 @@ Fields to extract:
       // Propagate API-level errors with detail
       if (!response.ok || data?.error) {
         const msg = data?.error?.message || data?.error || `API error ${response.status}`;
-        throw new Error(msg);
+        throw Object.assign(new Error(msg), {
+          code: response.status >= 500 ? "http_5xx" : response.status >= 400 ? "http_4xx" : "api_error",
+        });
       }
 
       const raw = data?.content?.[0]?.text || "";
@@ -4852,7 +4950,7 @@ Fields to extract:
         parsed = match ? JSON.parse(match[0]) : null;
       }
 
-      if (!parsed) throw new Error("Could not read timing data from image.");
+      if (!parsed) throw Object.assign(new Error("Could not read timing data from image."), { code: "parse_failed" });
 
       // Strip units from numeric fields (AI sometimes returns "5.03s", "130 mph")
       const cleanNum = v => v != null ? String(v).replace(/[^\d.-]/g, "") : "";
@@ -4883,6 +4981,7 @@ Fields to extract:
         ...(parsed.note    && { note:    parsed.note }),
         splits: splitsOut,
       }));
+      ocrReadRef.current = { time: parsed.time ?? null, mph: parsed.mph ?? null };
       track("draggy_parsed", {
         success: true,
         run_type: parsed.type,
@@ -4891,7 +4990,9 @@ Fields to extract:
         has_da: !!parsed.da,
       });
     } catch(e) {
-      track("draggy_parsed", { success: false, error: e.message });
+      // An error code, never e.message: that is free text from the server.
+      track("draggy_parsed", { success: false, error_code: e?.code
+        || (e instanceof TypeError ? "network" : e instanceof SyntaxError ? "parse_failed" : "unknown") });
       setDraggyError(e.message || "Failed to parse screenshot. Fill in times manually.");
     } finally {
       setDraggyParsing(false);
@@ -5816,14 +5917,14 @@ Fields to extract:
             <span className="pfx-stat-lbl">{numInst === 1 ? "Mod" : "Mods"}</span>
           </span>
         </div>
-        <button type="button" className="pfx-share" onClick={() => setShowPublicPage(true)}>
+        <button type="button" className="pfx-share" onClick={() => openOwnPublicPage("share_card")}>
           Share my build card
         </button>
       </div>
 
       {/* ── PUBLIC PAGE ── */}
       <h2 className="pfx-h2">Public page</h2>
-      <button type="button" className="pfx-row" onClick={() => setShowPublicPage(true)}>
+      <button type="button" className="pfx-row" onClick={() => openOwnPublicPage("profile_row")}>
         <span className="pfx-row-body">
           <span className="pfx-row-name">theproof.build/@{handle}</span>
           <span className="pfx-row-sub">Preview what others see</span>
@@ -5890,7 +5991,14 @@ Fields to extract:
             // The home is theproof.build — proof.build (no "the") is a DIFFERENT
             // domain that nobody owns, so the old string copied a dead link.
             // Scheme included: a bare host doesn't autolink in most chat apps.
-            try { navigator.clipboard?.writeText(`https://theproof.build/@${handle}`); setSaveFeedback("Link copied ✓"); setTimeout(()=>setSaveFeedback(""), 2500); } catch { /* clipboard unavailable */ }
+            try {
+              // share_link_copied only once the clipboard write has succeeded.
+              navigator.clipboard?.writeText(`https://theproof.build/@${handle}`)?.then(
+                () => track("share_link_copied", { surface: "profile", is_owner: true,
+                  has_verified_run: !!verifiedBest, has_build: numInst > 0 }),
+                () => {});
+              setSaveFeedback("Link copied ✓"); setTimeout(()=>setSaveFeedback(""), 2500);
+            } catch { /* clipboard unavailable */ }
           }}>Copy link</button>
         )}
       </div>
@@ -6036,7 +6144,7 @@ Fields to extract:
         });
     clearActivationDismissal();
     setSetupDraft({ dirty: false, payload: null });
-    track("vehicle_setup_saved", { model, year, stage: stage.id, fuel, goal });
+    track("vehicle_setup_saved", { model, year, stage: stage.id, fuel, goal, platform: PLATFORM.id });
   }
 
   const setupScreen = (
@@ -6454,7 +6562,7 @@ Fields to extract:
           <CommunityBuildCard key={b.user_id || i} build={b}
             userCar={profile.car}
             nextRec={nextRec}
-            onView={()=>setViewedBuild(b)} />
+            onView={()=>openCommunityBuild(b)} />
         ))}
 
         {/* Same cars as the board. Rendered here so Builds can never claim a
@@ -6761,8 +6869,10 @@ Fields to extract:
             onToggleLike={toggleLike}
             onChoose={pick}
             onInstallFromWishlist={installFromWishlist}
-            onTrackBuy={v => track('affiliate_click', {
-              slot: slot.id, variant: v.id, brand: v.brand, price: v.price, url: v.buyUrl,
+            onTrackBuy={(v, link) => track("affiliate_click", {
+              slot: slot.id, variant: v.id, brand: v.brand, price: v.price,
+              vendor_domain: link.vendorDomain, placement: link.placement,
+              tagged: link.tagged, platform: PLATFORM.id,
             })}
             onClose={closeSheet}
             missing={selVarId ? missing : []}
@@ -6789,6 +6899,8 @@ Fields to extract:
           runs={runs}
           board={liveLeaderboard}
           onClose={()=>setShowPublicPage(false)}
+          onLinkCopied={()=>track("share_link_copied", { surface: "public_sheet", is_owner: true,
+            has_verified_run: !!verifiedBest, has_build: numInst > 0 })}
         />
       )}
 
@@ -6801,6 +6913,9 @@ Fields to extract:
           runs={viewedBuild.runs || []}
           board={liveLeaderboard}
           onClose={()=>setViewedBuild(null)}
+          onLinkCopied={()=>track("share_link_copied", { surface: "public_sheet", is_owner: false,
+            has_verified_run: viewedBuild.bestT60130 != null,
+            has_build: Object.values(viewedBuild.installed_map || {}).some(Boolean) })}
         />
       )}
 
