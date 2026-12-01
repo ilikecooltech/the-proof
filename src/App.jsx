@@ -1785,8 +1785,10 @@ details[open] .tc-table-toggle::before{content:'▾ '}
   color:var(--text-3);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
   text-transform:uppercase;cursor:pointer}
 /* BUG-058: the row wraps, so on a narrow phone CHANGE GOAL drops to its own
-   line (still right-aligned by margin-left:auto) instead of running off-screen. */
-.plan-hero-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 9px;margin-top:2px}
+   line (still right-aligned by margin-left:auto) instead of running off-screen.
+   BUG-061: 6px between items (was 9px) so at 375 the longest unit,
+   "whp · reliable daily", still fits on one row with the button. */
+.plan-hero-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-top:2px}
 .plan-hero-unit{font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:.08em;
   text-transform:uppercase;color:var(--text-3);white-space:nowrap}
 /* BUG-057: the Planner's last card clears the bottom nav (24px), as the
