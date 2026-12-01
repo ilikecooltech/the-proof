@@ -1,6 +1,7 @@
 import { Component, useState, useEffect, useId, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import posthog from "posthog-js";
+import { scrubAuthTokens, scrubPosthogStorage, takeAuthFragment } from "./lib/scrubAuthUrl.js";
 import { pickTunePair } from "./tuneCompare.js";
 import StagedParts from "./components/StagedParts.jsx";
 import { Glyph, GlyphText } from "./components/Glyph.jsx";
@@ -45,6 +46,10 @@ const { likelyTimes, partGain, swapGain } = timeModelFor(PLATFORM);
 const { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } = lossModel(soleLoss(PLATFORM));
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
+// BUG-062: a magic-link landing carries the Supabase session in the #fragment.
+// Take it out of the address bar before PostHog starts (so PostHog can never
+// read it) and hand it to Supabase directly once the client exists, below.
+const AUTH_FRAGMENT = typeof window !== "undefined" ? takeAuthFragment(window) : null;
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
 // First-touch attribution (P1-02 AC 5), read before anything can rewrite the
 // URL. Sent once per load as $set_once person properties, so the first
@@ -57,9 +62,18 @@ safeCall(posthog, PH_KEY, ph => {
     capture_pageleave: true,
     autocapture: false,          // manual events only — keeps data clean
     person_profiles: "identified_only",
+    // BUG-062: a magic-link landing URL carries the Supabase session (whose
+    // token holds the user's email) in its #fragment. Strip it from every
+    // event before it is sent, including the automatic $pageview.
+    before_send: scrubAuthTokens,
+    loaded: ph => scrubPosthogStorage(ph),
   });
   // Slice 8: every event says which platform's app sent it.
   ph.register({ platform: PLATFORM.id });
+  // BUG-062: the $pageview above stores the landing URL in PostHog's cookie;
+  // scrub it again once that has happened.
+  scrubPosthogStorage(ph);
+  setTimeout(() => scrubPosthogStorage(ph), 0);
 });
 // Safe wrapper: a no-op without a key (local dev, the demo build) and it never
 // throws. In dev it logs each event to the console instead, so the demo build
@@ -68,16 +82,20 @@ const track = makeTrack(posthog, {
   enabled: !!PH_KEY,
   debug: import.meta.env.DEV ? (event, props) => console.debug("[track]", event, props) : null,
 });
-// Magic-link landing: the session arrives in the URL. Read before the
-// Supabase client consumes it, so the first session event counts as a sign-in.
-const AUTH_REDIRECT_AT_LOAD = typeof window !== "undefined"
-  && /(?:^|[#&?])(?:access_token|code|token_hash)=/.test(window.location.hash + window.location.search);
+// Magic-link landing: the session arrives in the URL. BUG-062 already took a
+// #fragment session out of the address bar above (AUTH_FRAGMENT), so count
+// that too; the regex still catches ?code= / token_hash links.
+const AUTH_REDIRECT_AT_LOAD = !!AUTH_FRAGMENT || (typeof window !== "undefined"
+  && /(?:^|[#&?])(?:access_token|code|token_hash)=/.test(window.location.hash + window.location.search));
 const SURFACES = ["Street", "Prepped Strip", "Dragway", "Roll Race"];
 
 // ── SUPABASE CLIENT ──────────────────────────────────────────────────────────
 const SUPABASE_URL  = "https://bqvdudylkqwpyvhshewj.supabase.co";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+if (AUTH_FRAGMENT) {
+  sb.auth.setSession(AUTH_FRAGMENT).catch(err => console.error("Sign-in link could not be applied:", err?.message));
+}
 
 // ── SCREEN ERROR BOUNDARY ────────────────────────────────────────────────────
 // Without one of these, a single bad value anywhere in the tree unmounts the
@@ -679,7 +697,7 @@ function ProgressionBar({
   // would have under-reserved exactly where the labels are longest.
   const {
     fillPct, wishPct, ceilPct, goalPct, hasWish,
-    ceilNearEdge, stackTop, nowAtLeft,
+    ceilNearEdge, stackTop, nowAtLeft, goalStack,
   } = barLayout({
     hp, wishlistHp, ceilingHp: ceiling.hp, goalHp,
     scaleTop: HP_SCALE_TOP, nowLabel, hideTopEnd,
@@ -710,14 +728,14 @@ function ProgressionBar({
         {goalPct != null && <div className="pbar-tick pbar-tick-goal" style={{ left: `${goalPct}%` }} />}
       </div>
 
-      <div className={`pbar-labels${stackTop ? " pbar-labels-stacked" : ""}`}>
+      <div className={`pbar-labels${stackTop || goalStack ? " pbar-labels-stacked" : ""}`}>
         <span className={`pbar-now${nowAtLeft ? " pbar-now-left" : ""}`}
           style={nowAtLeft ? { left: 0 } : { left: `${fillPct}%` }}>{hp} {nowLabel}</span>
         {hasWish && (
           <span className={`pbar-wish-lbl${wishGain ? " pbar-wish-lbl-gain" : ""}`} style={{ left: `${wishPct}%` }}>{wishGain ? wishLabel : `${projected} ${wishLabel}`}</span>
         )}
         {goalPct != null && (
-          <span className="pbar-goal-lbl" style={{ left: `${goalPct}%` }}>GOAL</span>
+          <span className={`pbar-goal-lbl${goalStack ? " pbar-goal-lbl-low" : ""}`} style={{ left: `${goalPct}%` }}>GOAL</span>
         )}
         {/* Deliberately the quietest thing on the bar: a platform fact, not a to-do. */}
         {!hideTopEnd && (
@@ -1514,6 +1532,7 @@ details[open] .tc-table-toggle::before{content:'▾ '}
    meant to be the quietest thing on the bar. */
 .pbar-labels .pbar-top{right:0;left:auto;font-size:9px;color:var(--text-3)}
 .pbar-labels .pbar-top-clear{top:14px}
+.pbar-labels .pbar-goal-lbl-low{top:14px}
 
 /* ── ACTIVATION (#4b) ───────────────────────────────────────────────────────*/
 .act-hero{padding:11px 18px;border-bottom:1px solid var(--line)}
@@ -1735,6 +1754,8 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .cmt-stat{font-family:var(--font-mono);font-weight:600;font-size:22px;line-height:1;color:var(--text-hi);
   font-variant-numeric:tabular-nums}
 .cmt-stat-hp{color:var(--model)}
+.cmt-stat-held{color:var(--text-3)}
+.cmt-stat-unchecked{color:var(--text-2)}
 .cmt-unit{font-size:12px;font-weight:700;line-height:1;color:var(--text-3);margin-left:3px}
 .cmt-proven{font-family:var(--font-mono);font-size:10px;font-weight:600;color:var(--verify);
   border:1px solid var(--verify-bd);border-radius:var(--r-chip);padding:2px 6px;white-space:nowrap}
@@ -1799,7 +1820,11 @@ details[open] .tc-table-toggle::before{content:'▾ '}
 .plan-back{background:transparent;border:0;padding:0;margin-bottom:6px;min-height:44px;
   color:var(--text-3);font-family:var(--font-mono);font-size:11.5px;letter-spacing:.08em;
   text-transform:uppercase;cursor:pointer}
-.plan-hero-row{display:flex;align-items:baseline;gap:9px;margin-top:2px}
+/* BUG-058: the row wraps, so on a narrow phone CHANGE GOAL drops to its own
+   line (still right-aligned by margin-left:auto) instead of running off-screen.
+   BUG-061: 6px between items (was 9px) so at 375 the longest unit,
+   "whp · reliable daily", still fits on one row with the button. */
+.plan-hero-row{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px;margin-top:2px}
 .plan-hero-unit{font-family:var(--font-mono);font-size:11px;font-weight:400;letter-spacing:.08em;
   text-transform:uppercase;color:var(--text-3);white-space:nowrap}
 /* BUG-057: the Planner's last card clears the bottom nav (24px), as the
@@ -6554,7 +6579,10 @@ Fields to extract:
                 <span className="cmt-stats">
                   {r.t60130 != null ? (
                     <>
-                      <span className="cmt-stat">{r.t60130}<span className="cmt-unit"> s</span></span>
+                      {/* BUG-050: the time wears the board's colours. A held
+                          time is greyed (--text-3), an unchecked sheet time is
+                          claim styling (--text-2); only a checked one is white. */}
+                      <span className={`cmt-stat${held ? " cmt-stat-held" : !verdict.checked ? " cmt-stat-unchecked" : ""}`}>{r.t60130}<span className="cmt-unit"> s</span></span>
                       {/* BUG-008: the same chip as the board. A sheet row is
                           never "proven": we hold no log for it (v4 §9.1). */}
                       <SheetChip held={held} checked={verdict.checked}
