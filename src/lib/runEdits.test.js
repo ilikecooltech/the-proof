@@ -288,3 +288,25 @@ test("BUG-080: E2 warns before an edit adds a video link to a claim", () => {
   assert.deepEqual(downgradingChanges(before, formOf(claimRun({ time: 9.0 }))), [], "a claim's time edit doesn't warn");
   assert.deepEqual(downgradingChanges(verifiedRun(), formOf(verifiedRun({ time: 5.0 }))).map(c => c.field), ["time"]);
 });
+
+// ── BUG-082: a second evidence source adds to the first one's baseline ─────
+test("BUG-082: Dragy import, typed mph and time, then a datalog: mph is still a mismatch", () => {
+  const { form, baseline } = applyOcrRead(blankForm, { type: "60-130", time: "8.87", mph: "130.0", splits: { "60_130": 8.87, "60_70": 0.6 } });
+  const typed = { ...form, mph: "140", time: "8.10" };
+  assert.deepEqual(changesSinceBaseline(baseline, typed).map(c => c.field).sort(), ["mph", "time"]);
+  // What attachDatalog does: the log overwrites type/time and merges splits.
+  const afterLog = { ...typed, time: "8.75", type: "60-130", splits: { ...typed.splits, "60_130": 8.75 } };
+  const merged = datalogBaseline(afterLog, baseline);
+  assert.deepEqual(changesSinceBaseline(merged, afterLog).map(c => c.field), ["mph"], "E2 stays: the typed mph");
+  assert.equal(merged.values.mph, "130.0", "Undo puts the screenshot's mph back");
+  assert.equal(merged.values.time, "8.75");
+  assert.ok(merged.fields.includes("mph") && merged.fields.includes("time"));
+});
+
+test("BUG-082: a datalog alone still vouches only for type, time and splits", () => {
+  const f = { ...blankForm, time: "5.08", mph: "131", splits: { "60_130": 5.08 } };
+  const b = datalogBaseline(f);
+  assert.deepEqual(b.fields, ["type", "time", "splits"]);
+  assert.equal(changesSinceBaseline(b, { ...f, mph: "140" }).length, 0);
+  assert.deepEqual(changesSinceBaseline(b, { ...f, time: "5.0" }).map(c => c.field), ["time"]);
+});

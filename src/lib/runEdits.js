@@ -194,10 +194,23 @@ export function applyOcrRead(prevForm, parsed) {
   return { form, baseline: { source: "dragy", fields, values: pick(form, fields) } };
 }
 
-/** The baseline a parsed datalog vouches for (its 60-130 and splits). */
-export function datalogBaseline(form) {
-  const fields = ["type", "time", "splits"];
-  return { source: "datalog", fields, values: pick(form, fields) };
+/**
+ * The baseline a parsed datalog vouches for (its 60-130 and splits).
+ * BUG-082: attaching a datalog over an earlier read (a Dragy screenshot) adds
+ * to that baseline instead of replacing it. The log's own fields take its
+ * values; every field the screenshot read and the log didn't (mph, trap, ET…)
+ * is still compared against the screenshot, so a typed mph can't ride in as
+ * verified.
+ */
+export function datalogBaseline(form, prev = null) {
+  const own = ["type", "time", "splits"];
+  if (!prev) return { source: "datalog", fields: own, values: pick(form, own) };
+  const fields = [...new Set([...(prev.fields || []), ...own])];
+  return {
+    source: `${prev.source}+datalog`,
+    fields,
+    values: { ...(prev.values || {}), ...pick(form, own) },
+  };
 }
 
 function pick(obj, fields) {

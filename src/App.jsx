@@ -4749,7 +4749,8 @@ export default function TheProof() {
         };
         // BUG-005: what the log read is now the baseline. Changing it before
         // saving makes the run a mismatch, and the form says so first.
-        return parsed.ok ? { ...next, baseline: datalogBaseline(next) } : next;
+        // BUG-082: on top of an earlier screenshot read, not instead of it.
+        return parsed.ok ? { ...next, baseline: datalogBaseline(next, prev.baseline || null) } : next;
       });
       if (!parsed.ok) {
         setDatalogError(`Attached, but ${parsed.reason} — enter the time yourself.`);
