@@ -30,6 +30,7 @@ import {
   RUN_TYPES, MEASURED_FIELDS, applyEdit, applyOcrRead, datalogBaseline,
   changesSinceBaseline, downgradingChanges, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
   historyLines, entriesFromRows, editedLabel, PUBLIC_EDIT_VISIBILITY, E2_LABEL, e2Text, MISMATCH_LABEL, MISMATCH_WORDS,
+  videoAddedBy, runStatus, VIDEO_CLAIM_E2_LABEL, VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, VIDEO_CLAIM_SAVED,
 } from "./lib/runEdits.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
@@ -2735,7 +2736,10 @@ function runProof(run, { unchecked = false } = {}) {
   // An attached log file is the strongest evidence; Draggy-derived splits and a
   // slip/video remain evidence too, which is what the shipped runs carry.
   const hasDatalog = !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0);
-  const hasSlip    = !!run.videoUrl;
+  // BUG-088: a video link an edit added to a claim supports it, but isn't
+  // evidence (lib/runEdits.js videoAddedBy).
+  const hasSlip    = !!run.videoUrl && !run.videoNotEvidence;
+  const videoClaim = !!run.videoUrl && !!run.videoNotEvidence && !hasDatalog;
   // Verified-edits S1: a measured value was changed after the evidence read
   // it. The evidence stays attached but no longer proves this run, so it is a
   // claim everywhere (never a best, never placed, never a share card).
@@ -2750,6 +2754,7 @@ function runProof(run, { unchecked = false } = {}) {
     // Spelled out because the glyph must never be the only signal.
     words: proven
       ? (hasDatalog ? "Verified by datalog" : "Verified by time slip")
+      : videoClaim ? VIDEO_CLAIM_WORDS
       : unchecked ? (run.type === "60-130"
         ? "Claim — we can't check this time for this car yet"
         : "Claim — only 60–130 runs are checked, so this run stays a claim")
@@ -4986,20 +4991,25 @@ export default function TheProof() {
     }
   }
 
-  // Put the measured values back to what the evidence (or the saved run) says.
+  // Put back what the warning lists: the measured values (vs the evidence or
+  // the saved run), or the video link an edit added to a claim (BUG-088).
   function undoMeasuredChanges() {
     const source = editingRunId
       ? runs.find(r => r.id === editingRunId)
       : runForm.baseline?.values;
     if (!source) return;
+    const videoOnly = !willMismatch && videoClaimAdded;
+    const fields = videoOnly ? ["videoUrl"] : MEASURED_FIELDS;
     setRunForm(prev => {
       const next = { ...prev };
-      for (const f of MEASURED_FIELDS) {
+      for (const f of fields) {
         if (!(f in source)) continue;
         next[f] = f === "splits" ? { ...(source.splits || {}) } : str(source[f]);
       }
       return next;
     });
+    // The button removes itself: put focus on the field it restored.
+    if (videoOnly) requestAnimationFrame(() => document.getElementById(`${formUid}-video`)?.focus());
   }
 
   // History: run_edits rows once the owner can read them (needs the SQL and
@@ -5051,7 +5061,10 @@ export default function TheProof() {
     const byDate = list => list.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
     setRuns(prev => byDate(prev.map(x => x.id === before.id ? next : x)));
     const downgraded = statusAfter === "mismatch" && statusBefore !== "mismatch";
-    const msg = downgraded ? "Changes saved. This run is now a mismatch." : "Changes saved.";
+    const videoClaim = !before.videoNotEvidence && next.videoNotEvidence && !!next.videoUrl;
+    const msg = downgraded ? "Changes saved. This run is now a mismatch."
+      : videoClaim ? VIDEO_CLAIM_SAVED
+      : "Changes saved.";
     setSaveFeedback(msg);
     setTimeout(() => setSaveFeedback(""), 3500);
     setEditAnnounce(msg);
@@ -5096,15 +5109,18 @@ export default function TheProof() {
         // The trigger may have downgraded more than the client knew (e.g. a
         // legacy row): the database's answer wins, and can only downgrade.
         const db = editStateFromRow(saved, unp.edit);
-        setRuns(prev => prev.map(x => x.id === before.id
-          ? { ...next, mismatch: next.mismatch || db.mismatch, editedAt: db.editedAt || next.editedAt }
-          : x));
+        const merged = { ...next, mismatch: next.mismatch || db.mismatch,
+          videoNotEvidence: next.videoNotEvidence || db.videoNotEvidence,
+          editedAt: db.editedAt || next.editedAt };
+        setRuns(prev => prev.map(x => x.id === before.id ? merged : x));
         setDbHistory(prev => { const n = { ...prev }; delete n[before.id]; return n; });
         loadRunHistory(before.id);
         track("run_edited", {
           fields_changed: diff.map(d => d.field),
           status_before: statusBefore,
-          status_after: db.mismatch ? "mismatch" : statusAfter,
+          // The status the chip shows (BUG-088): a claim that gained a video
+          // is "unverified", as history records it.
+          status_after: runStatus(merged),
           run_type: enumOr(next.type, RUN_TYPES),
           platform: PLATFORM.id,
         });
@@ -5772,6 +5788,9 @@ Fields to extract:
     : editingRun ? downgradingChanges(editingRun, runForm)   // BUG-080: also evidence an edit adds
     : changesSinceBaseline(runForm.baseline, runForm);
   const willMismatch = formChanges.length > 0;
+  // BUG-088: a video link added to a claim in an edit. Not a downgrade (it
+  // stays a claim), but the form says so before save, with an undo.
+  const videoClaimAdded = !!editingRun && !willMismatch && videoAddedBy(editingRun, runForm);
 
   function getRunConsequence() {
     if (!runFormOpen) return null;
@@ -5779,11 +5798,13 @@ Fields to extract:
     const isRoll = runForm.type === "60-130";
     // E2 comes first: no silent downgrade (spec rule 3).
     if (willMismatch) return { tone: "claim", label: E2_LABEL, text: e2Text(formChanges) };
+    if (videoClaimAdded) return { tone: "claim", label: VIDEO_CLAIM_E2_LABEL, text: VIDEO_CLAIM_E2_TEXT };
     if (editingRun?.mismatch) {
       return { tone: "claim", label: MISMATCH_LABEL,
         text: "A measured value was changed after it was verified, so this run stays a claim." };
     }
-    const proven = !!runForm.datalog || Object.keys(runForm.splits || {}).length > 0 || !!runForm.videoUrl;
+    const proven = !!runForm.datalog || Object.keys(runForm.splits || {}).length > 0
+      || (!!runForm.videoUrl && !editingRun?.videoNotEvidence);
 
     if (!Number.isFinite(t)) {
       return { tone: "muted", label: "NO TIME YET",
@@ -6114,10 +6135,16 @@ Fields to extract:
             </button>
             <button className="rf-cancel" onClick={closeRunForm}>Cancel</button>
           </div>
-          {/* E2's way back: put the measured values back to what was verified. */}
+          {/* E2's way back: put the measured values back to what was verified,
+              or take the added video link off a claim (BUG-088). */}
           {willMismatch && (
             <button type="button" className="rf-undo" onClick={undoMeasuredChanges}>
               Undo changes to {formChanges.length === 1 ? "this value" : "these values"}
+            </button>
+          )}
+          {videoClaimAdded && (
+            <button type="button" className="rf-undo" onClick={undoMeasuredChanges}>
+              Undo the video link
             </button>
           )}
           {/* The claim path exists and is labelled for what it is. */}

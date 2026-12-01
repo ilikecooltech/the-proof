@@ -1,3 +1,5 @@
+import { packedNoteLines } from "./noteMarkers.js";
+
 // ── EDITING A RUN HONESTLY (verified-edits spec S1) ─────────────────────────
 // A run can now be edited in place. The rule this file exists to keep:
 // changing a MEASURED value on a verified run drops it to MISMATCH. It never
@@ -8,7 +10,10 @@
 //              the same test runProof() has always used) and nothing measured
 //              was changed after it was read. Plausibility (held/unchecked) is
 //              judged separately on top, as before.
-//   unverified no evidence attached.
+//   unverified no evidence attached. Also a run whose video link was added
+//              by an edit (BUG-088, Darrell's option b): video supports a run
+//              but can't verify it, so that run stays a claim, and the link
+//              never counts as evidence on it again (`videoNotEvidence`).
 //   mismatch   evidence was attached, but a measured value was changed after
 //              it was read. Counts as a claim everywhere: never a best, never
 //              placed, never on a share card.
@@ -87,10 +92,17 @@ export function diffRun(before, after, fields = [...MEASURED_FIELDS, ...CONTEXT_
 
 export const measuredChanges = diff => (diff || []).filter(d => d.measured);
 
-/** Evidence attached, by the same test runProof() has always used. */
+/** A datalog or Dragy splits attached (the evidence an edit can't add). */
+const hasLogEvidence = run =>
+  !!run && (!!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0));
+
+/**
+ * Evidence attached, by the same test runProof() has always used. BUG-088: a
+ * video link an edit added to a claim (`videoNotEvidence`) isn't evidence.
+ */
 export function hasEvidence(run) {
   if (!run) return false;
-  return !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0) || !!run.videoUrl;
+  return hasLogEvidence(run) || (!!run.videoUrl && !run.videoNotEvidence);
 }
 
 /** The run's stored status. Held/unchecked are separate and not decided here. */
@@ -100,16 +112,31 @@ export function runStatus(run) {
   return hasEvidence(run) ? "verified" : "unverified";
 }
 
-/** Evidence fields, as the edit form and the diff name them. */
-const EVIDENCE_FIELDS = ["videoUrl", "splits", "datalog"];
+/** Log evidence fields, as the diff names them. */
+const LOG_EVIDENCE_FIELDS = ["splits", "datalog"];
 
 /**
- * True when an edit attaches evidence to a run that had none (BUG-080). In S1
- * the only route in the form is a video link; video is supporting only (D2),
- * so it must never turn a claim into a verified run.
+ * True when an edit attaches a datalog or splits to a run that had no
+ * evidence (BUG-080). The edit form can't do this in S1 (the screenshot and
+ * datalog can't be changed there); a direct write can, and the SQL treats it
+ * the same way (mismatch, T6).
  */
 export function evidenceAddedBy(before, after) {
-  return !hasEvidence(before) && hasEvidence(after);
+  return !hasEvidence(before) && hasLogEvidence(after);
+}
+
+/**
+ * True when an edit adds a video link to a claim (BUG-080/BUG-088). Video
+ * supports a run but can't verify it, and an edit never raises a status: the
+ * run stays a claim (not a mismatch: nothing measured changed and it was
+ * never verified). A verified run that gains a video keeps its status
+ * (BUG-089), and a mismatch stays a mismatch.
+ */
+export function videoAddedBy(before, after) {
+  // Raw truthiness, the same test hasEvidence/runProof use (and the SQL's
+  // video_url <> ''): a link of "  " would otherwise slip in unflagged and
+  // read as evidence.
+  return runStatus(before) === "unverified" && !before?.videoUrl && !!after?.videoUrl;
 }
 
 /**
@@ -117,8 +144,9 @@ export function evidenceAddedBy(before, after) {
  * Rule 1: a measured change on a verified run → mismatch.
  * Rule 2 (before S4): changing it back does NOT restore verified; mismatch
  * stays mismatch.
- * BUG-080: evidence added to an unverified run by an edit → mismatch (the
- * trigger does the same: SQL T6 for splits, video_url too).
+ * BUG-080: a datalog or splits added to an unverified run by an edit →
+ * mismatch (the trigger does the same: SQL T6). A video link added to a
+ * claim is NOT `evidenceAdded`: the run stays unverified (BUG-088).
  * Otherwise an unverified run stays unverified.
  */
 export function statusAfterEdit(statusBefore, diff, evidenceAdded = false) {
@@ -130,14 +158,16 @@ export function statusAfterEdit(statusBefore, diff, evidenceAdded = false) {
 
 /**
  * The changes in the form that would lower the run's status, for E2 (the
- * pre-save warning). Measured changes on a verified run, or the evidence an
- * edit adds to an unverified run (flagged `evidence: true`).
+ * pre-save warning). Measured changes on a verified run, or a datalog or
+ * splits an edit adds to an unverified run (flagged `evidence: true`).
+ * A video link added to a claim doesn't lower anything: see videoAddedBy and
+ * VIDEO_CLAIM_* below (BUG-088).
  */
 export function downgradingChanges(before, form) {
   const status = runStatus(before);
   if (status === "verified") return measuredChanges(diffRun(before, form));
   if (status === "unverified" && evidenceAddedBy(before, form)) {
-    return diffRun(before, form, EVIDENCE_FIELDS)
+    return diffRun(before, form, LOG_EVIDENCE_FIELDS)
       .filter(d => d.from === "" && d.to !== "")
       .map(d => ({ ...d, evidence: true }));
   }
@@ -241,6 +271,7 @@ export function parseEditMarker(line) {
     if (!o || typeof o !== "object") return null;
     return {
       mismatch: o.mm === true,
+      videoNotEvidence: o.nv === true,
       at: typeof o.at === "string" ? o.at : null,
       log: Array.isArray(o.log) ? o.log.filter(e => e && typeof e === "object" && typeof e.f === "string") : [],
     };
@@ -248,21 +279,28 @@ export function parseEditMarker(line) {
 }
 
 export function serializeEditMarker(edit) {
-  if (!edit || (!edit.mismatch && !edit.at && !(edit.log || []).length)) return "";
+  if (!edit || (!edit.mismatch && !edit.videoNotEvidence && !edit.at && !(edit.log || []).length)) return "";
   return EDIT_MARKER + JSON.stringify({
     mm: !!edit.mismatch,
+    // BUG-088: only written when set, so existing markers are unchanged.
+    ...(edit.videoNotEvidence ? { nv: true } : {}),
     at: edit.at || null,
     log: (edit.log || []).slice(-HISTORY_CAP),
   });
 }
 
-/** Just the edit marker from a packed note (community rows, no splits parse). */
+/**
+ * Just the edit marker from a packed note (community rows, no splits parse).
+ * Same rule as unpackNote (BUG-079/BUG-087): only the trailing block of
+ * packed markers counts, and the last match wins.
+ */
 export function readEditMarker(note) {
-  for (const line of String(note || "").split("\n")) {
+  let found = null;
+  for (const line of packedNoteLines(note)) {
     const m = parseEditMarker(line);
-    if (m) return m;
+    if (m) found = m;
   }
-  return null;
+  return found;
 }
 
 /**
@@ -275,19 +313,25 @@ export function applyEdit(before, formRun, at) {
   const statusBefore = runStatus(before);
   if (!diff.length) return { run: before, diff, statusBefore, statusAfter: statusBefore };
   const evidenceAdded = evidenceAddedBy(before, formRun);
+  const videoAdded = videoAddedBy(before, formRun);
   const mismatch = statusAfterEdit(statusBefore, diff, evidenceAdded) === "mismatch";
   const measured = measuredChanges(diff).length > 0;
   const base = {
     ...formRun,
     id: before.id,
     mismatch,
+    // BUG-088: sticky. Removing the link later leaves a plain claim, and
+    // adding one again still can't verify the run (the SQL keeps
+    // evidence_kind = 'none' the same way).
+    videoNotEvidence: !!before.videoNotEvidence || videoAdded,
     // "Edited {date}" is about the numbers (or evidence an edit added): a
     // note or fuel fix doesn't set it.
-    editedAt: measured || (mismatch && evidenceAdded) ? at : (before.editedAt || null),
+    editedAt: measured || (mismatch && evidenceAdded) || videoAdded ? at : (before.editedAt || null),
   };
-  // The status the run will DISPLAY is the one history records (BUG-080).
-  // It can only be lower than before: removing the only video link of a
-  // video-verified run makes it unverified, and history says so.
+  // The status the run will DISPLAY is the one history records (BUG-080,
+  // BUG-088). It can only be lower than before: removing the only video link
+  // of a video-verified run makes it unverified, and history says so; a
+  // claim that gains a video stays "unverified" (CLAIM) in history too.
   const statusAfter = runStatus(base);
   const entries = diff.map(d => ({
     at, f: d.field,
@@ -301,18 +345,25 @@ export function applyEdit(before, formRun, at) {
 
 /** The marker to store for a run (null when it has never been edited). */
 export const editMarkerFor = run =>
-  run && (run.mismatch || run.editedAt || (run.edits || []).length)
-    ? { mismatch: !!run.mismatch, at: run.editedAt || null, log: run.edits || [] }
+  run && (run.mismatch || run.videoNotEvidence || run.editedAt || (run.edits || []).length)
+    ? { mismatch: !!run.mismatch, videoNotEvidence: !!run.videoNotEvidence,
+        at: run.editedAt || null, log: run.edits || [] }
     : null;
 
 /**
  * Edit fields from a DB row: the trigger's columns when they exist, else the
- * note marker. Either source can only make the run a mismatch.
+ * note marker. Either source can only make the run a mismatch, or take away
+ * a video link's weight as evidence.
+ * BUG-088: the trigger sets evidence_kind = 'none' on a client edit that
+ * changes a measured value or adds a video to a claim; the SQL's status_of
+ * then ignores video_url on that row, and so does the client. (The app never
+ * writes evidence_kind itself, so a new row reads null.)
  */
 export function editStateFromRow(row, marker) {
   const mismatch = row?.edited_after_ocr === true || !!marker?.mismatch;
+  const videoNotEvidence = row?.evidence_kind === "none" || !!marker?.videoNotEvidence;
   const editedAt = row?.edited_at || marker?.at || null;
-  return { mismatch, editedAt, edits: marker?.log || [] };
+  return { mismatch, videoNotEvidence, editedAt, edits: marker?.log || [] };
 }
 
 // ── DISPLAY ────────────────────────────────────────────────────────────────
@@ -386,6 +437,15 @@ export function e2Text(changes) {
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
   return `You changed the ${list}. It saves as a mismatch and won't count as verified.`;
 }
+
+// BUG-088 (Darrell: option b). A claim that gained a video link in an edit.
+// Placeholder copy, Jun; Theo owns it.
+export const VIDEO_CLAIM_E2_LABEL = "▲ STAYS A CLAIM";
+export const VIDEO_CLAIM_E2_TEXT =
+  "You added a video link. A video supports a run but can't verify it, and an edit can't verify a run, so this run stays a claim.";
+export const VIDEO_CLAIM_WORDS =
+  "Claim: a video link was added in an edit. Video supports a run but can't verify it";
+export const VIDEO_CLAIM_SAVED = "Changes saved. The video link doesn't verify this run, so it stays a claim.";
 
 export const MISMATCH_LABEL = "▲ MISMATCH";
 export const MISMATCH_WORDS = "Mismatch: a measured value was changed after it was verified, so it counts as a claim";

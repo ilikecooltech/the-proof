@@ -9,7 +9,8 @@ import {
   datalogBaseline, changesSinceBaseline, parseEditMarker, serializeEditMarker,
   readEditMarker, editMarkerFor, editStateFromRow, historyLines, entriesFromRows,
   editedLabel, shortDate, e2Text, MEASURED_FIELDS, CONTEXT_FIELDS,
-  evidenceAddedBy, downgradingChanges, hasEvidence,
+  evidenceAddedBy, downgradingChanges, hasEvidence, videoAddedBy,
+  VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS,
 } from "./runEdits.js";
 
 // Midday UTC so the local date is the same in every CI timezone.
@@ -241,23 +242,51 @@ test("E2 copy names what changed", () => {
 // ── BUG-080: an edit never raises a run's status ───────────────────────────
 const claimRun = (extra = {}) => verifiedRun({ splits: {}, time: 9.6, mph: 130, ...extra });
 
-test("BUG-080: claim + new time + video link saves as a mismatch, never verified", () => {
+test("BUG-080/088: claim + new time + video link stays a claim, never verified", () => {
   const before = claimRun();
   assert.equal(hasEvidence(before), false);
   const out = applyEdit(before, formOf(claimRun({ time: 8.8, videoUrl: "https://example.com/x" })), AT);
   assert.equal(out.statusBefore, "unverified");
-  assert.equal(out.statusAfter, "mismatch");
-  assert.equal(out.run.mismatch, true);
-  assert.equal(runStatus(out.run), "mismatch", "what's displayed");
+  assert.equal(out.statusAfter, "unverified", "a claim, not verified and not a mismatch");
+  assert.equal(out.run.mismatch, false);
+  assert.equal(out.run.videoNotEvidence, true);
+  assert.equal(hasEvidence(out.run), false, "the added video isn't evidence");
+  assert.equal(runStatus(out.run), "unverified", "what's displayed");
   for (const e of out.run.edits) { assert.equal(e.sb, "unverified"); assert.equal(e.sa, runStatus(out.run)); }
 });
 
-test("BUG-080: adding only a video link to a claim is a mismatch too, and dated", () => {
+test("BUG-088: adding only a video link to a claim keeps it a claim, dated, never a mismatch", () => {
   const out = applyEdit(claimRun(), formOf(claimRun({ videoUrl: "https://example.com/x" })), AT);
-  assert.equal(out.statusAfter, "mismatch");
+  assert.equal(out.statusAfter, "unverified");
+  assert.equal(out.run.mismatch, false);
+  assert.equal(out.run.videoNotEvidence, true);
   assert.equal(out.run.editedAt, AT);
-  assert.equal(statusAfterEdit("unverified", [], true), "mismatch");
+  assert.deepEqual(historyLines(out.run.edits, NOW), ["1 Dec · video link edited"], "no status change to report");
+  assert.equal(statusAfterEdit("unverified", [], true), "mismatch", "log evidence added by an edit still is");
   assert.equal(statusAfterEdit("unverified", [], false), "unverified");
+});
+
+test("BUG-088: the flag is sticky; removing the link leaves a plain claim, re-adding can't verify", () => {
+  const added = applyEdit(claimRun(), formOf(claimRun({ videoUrl: "https://example.com/x" })), AT).run;
+  const removed = applyEdit(added, formOf({ ...added, videoUrl: "" }), AT).run;
+  assert.equal(removed.videoNotEvidence, true);
+  assert.equal(runStatus(removed), "unverified");
+  assert.equal(removed.mismatch, false);
+  const readded = applyEdit(removed, formOf({ ...removed, videoUrl: "https://example.com/y" }), AT).run;
+  assert.equal(runStatus(readded), "unverified");
+  // It survives a reload through the note marker, and through the SQL column.
+  const m = parseEditMarker(serializeEditMarker(editMarkerFor(removed)));
+  assert.equal(m.videoNotEvidence, true);
+  assert.equal(editStateFromRow({}, m).videoNotEvidence, true);
+  assert.equal(editStateFromRow({ evidence_kind: "none" }, null).videoNotEvidence, true);
+  assert.equal(editStateFromRow({ evidence_kind: null }, null).videoNotEvidence, false);
+  assert.equal(runStatus({ ...claimRun({ videoUrl: "https://v" }), ...editStateFromRow({ evidence_kind: "none" }, null) }), "unverified");
+});
+
+test("BUG-088: an unflagged run writes the same marker as before (no nv key)", () => {
+  assert.ok(!serializeEditMarker({ mismatch: true, at: AT, log: [] }).includes('"nv"'));
+  assert.equal(serializeEditMarker(null), "");
+  assert.equal(serializeEditMarker({ videoNotEvidence: true }).startsWith("__edit__:"), true);
 });
 
 test("BUG-080: history status always equals the displayed status", () => {
@@ -266,6 +295,7 @@ test("BUG-080: history status always equals the displayed status", () => {
     [verifiedRun(), verifiedRun({ time: 5.0 })],
     [claimRun(), claimRun({ time: 9.0 })],
     [claimRun(), claimRun({ videoUrl: "https://v" })],
+    [claimRun(), claimRun({ videoUrl: "https://v", time: 8.8 })],
     [verifiedRun({ splits: {}, videoUrl: "https://v" }), verifiedRun({ splits: {}, videoUrl: "" })],
     [verifiedRun({ splits: {}, videoUrl: "https://v" }), verifiedRun({ splits: {}, videoUrl: "https://w" })],
   ];
@@ -278,18 +308,45 @@ test("BUG-080: history status always equals the displayed status", () => {
   }
 });
 
-test("BUG-080: a verified run keeps its status when a video link is added or changed", () => {
-  assert.equal(applyEdit(verifiedRun(), formOf(verifiedRun({ videoUrl: "https://v" })), AT).statusAfter, "verified");
+test("BUG-080/089: a verified run keeps its status when a video link is added or changed", () => {
+  const out = applyEdit(verifiedRun(), formOf(verifiedRun({ videoUrl: "https://v" })), AT);
+  assert.equal(out.statusAfter, "verified");
+  assert.equal(out.run.videoNotEvidence, false);
+  assert.equal(out.run.editedAt, null, "a context edit isn't dated");
   assert.equal(evidenceAddedBy(verifiedRun(), verifiedRun({ videoUrl: "https://v" })), false);
+  assert.equal(videoAddedBy(verifiedRun(), verifiedRun({ videoUrl: "https://v" })), false);
+  assert.deepEqual(downgradingChanges(verifiedRun(), formOf(verifiedRun({ videoUrl: "https://v" }))), [], "no E2");
+  const dl = verifiedRun({ splits: {}, datalog: { parsed: true } });
+  assert.equal(applyEdit(dl, formOf({ ...dl, videoUrl: "https://v" }), AT).statusAfter, "verified");
 });
 
-test("BUG-080: E2 warns before an edit adds a video link to a claim", () => {
+test("BUG-088: a video added to a claim isn't a downgrade; E2 copy never says it was verified", () => {
   const before = claimRun();
-  const ch = downgradingChanges(before, formOf(claimRun({ videoUrl: "https://example.com/x" })));
-  assert.deepEqual(ch.map(c => c.field), ["videoUrl"]);
-  assert.equal(e2Text(ch), "You added a video link. An edit can't verify a run, so it saves as a mismatch and won't count as verified.");
+  const form = formOf(claimRun({ videoUrl: "https://example.com/x" }));
+  assert.deepEqual(downgradingChanges(before, form), [], "not E2's 'will lose verified'");
+  assert.equal(videoAddedBy(before, form), true);
+  // "  " is truthy to runProof, so it's flagged too: it can never verify.
+  const blank = applyEdit(before, formOf(claimRun({ videoUrl: "  " })), AT).run;
+  assert.equal(runStatus(blank), "unverified");
+  assert.equal(videoAddedBy(claimRun({ mismatch: true }), form), false, "a mismatch stays a mismatch");
+  assert.ok(!/lose verified|was verified|mismatch/i.test(VIDEO_CLAIM_E2_TEXT), VIDEO_CLAIM_E2_TEXT);
+  assert.ok(!/was verified|changed after/i.test(VIDEO_CLAIM_WORDS));
   assert.deepEqual(downgradingChanges(before, formOf(claimRun({ time: 9.0 }))), [], "a claim's time edit doesn't warn");
   assert.deepEqual(downgradingChanges(verifiedRun(), formOf(verifiedRun({ time: 5.0 }))).map(c => c.field), ["time"]);
+});
+
+test("BUG-080: splits added to a claim by a direct write still read as a mismatch", () => {
+  const out = applyEdit(claimRun(), { ...formOf(claimRun()), splits: { "60_130": 8.1 } }, AT);
+  assert.equal(out.statusAfter, "mismatch");
+  assert.deepEqual(downgradingChanges(claimRun(), { ...formOf(claimRun()), splits: { "60_130": 8.1 } }).map(c => c.field), ["splits"]);
+});
+
+test("BUG-087: readEditMarker trusts only the trailing block, last match wins", () => {
+  const typed = '__edit__:{"mm":false,"at":null,"log":[]}';
+  const real = serializeEditMarker({ mismatch: true, at: AT, log: [] });
+  assert.equal(readEditMarker(`${real}\nuser text`), null, "a marker above user text is text");
+  assert.equal(readEditMarker(`note\n${typed}\n${real}`).mismatch, true, "last match");
+  assert.equal(readEditMarker(`note\n${real}\n${typed}`).mismatch, false, "last match, either way");
 });
 
 // ── BUG-082: a second evidence source adds to the first one's baseline ─────
