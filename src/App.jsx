@@ -5312,6 +5312,12 @@ Fields to extract:
   // not have to be datalogged to be checked — a claim that the model cannot
   // account for is exactly the case #7a exists to surface.
   const bestRunVerdict = judgeMyRun(bestRun60130);
+  // BUG-091: the Garage 60–130 tile shows the verified best whenever there is
+  // one, so a held claim (which the Run log card may still lead with, flagged
+  // CHECK, per #7a) never hides a verified result. Without one, it's the
+  // same run and verdict as before.
+  const tileRun60130 = verifiedBest || bestRun60130;
+  const tileVerdict  = verifiedBest ? judgeMyRun(verifiedBest) : bestRunVerdict;
   // Quarter-mile runs are never checked (judgeTime is 60-130 only), so they are
   // claims (Darrell, 2026-11-30): the tile shows the LATEST one, labelled a
   // claim, never a "best".
@@ -5556,11 +5562,11 @@ Fields to extract:
               read like a timeslip. */}
           <div className="gh-stat">
             <div className="gh-stat-lbl">60–130</div>
-            {bestRun60130 && !bestRunVerdict.held ? (
+            {tileRun60130 && !tileVerdict.held ? (
               <>
                 <div className="gh-stat-row">
-                  <span className={`gh-stat-val${myProof(bestRun60130).proven ? "" : " gh-claim"}`}>{bestRun60130.time}</span>
-                  {myProof(bestRun60130).proven
+                  <span className={`gh-stat-val${myProof(tileRun60130).proven ? "" : " gh-claim"}`}>{tileRun60130.time}</span>
+                  {myProof(tileRun60130).proven
                     ? <span className="gh-stat-sfx gh-verified"><Glyph kind="check" className="glyph-solo" /><span className="sr-only">proven</span></span>
                     : <span className="gh-stat-sfx">claim</span>}
                 </div>
@@ -5612,7 +5618,7 @@ Fields to extract:
         </div>
         {(() => {
           const notes = [
-            likely?.wide && !(bestRun60130 && !bestRunVerdict.held) && "Few real runs at this power yet",
+            likely?.wide && !(tileRun60130 && !tileVerdict.held) && "Few real runs at this power yet",
             !claimRun14 && likely?.none && "No sourced stock time yet for this model",
             !claimRun14 && likely && !likely.none && likely.et == null && "1/4 mile: not enough real runs at this power",
           ].filter(Boolean);
