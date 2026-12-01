@@ -24,7 +24,7 @@ export function scrubAuthUrl(value) {
 }
 
 function scrubObject(obj, depth) {
-  if (!obj || typeof obj !== "object" || depth > 3) return obj;
+  if (!obj || typeof obj !== "object" || depth > 8) return obj;
   for (const key of Object.keys(obj)) {
     const v = obj[key];
     if (typeof v === "string") obj[key] = scrubAuthUrl(v);
@@ -55,4 +55,24 @@ export function scrubPosthogStorage(ph) {
     scrubObject(store.props, 0);
     if (JSON.stringify(store.props) !== before) store.save?.();
   }
+}
+
+/**
+ * BUG-062 (root cause): take the Supabase session out of the address bar
+ * BEFORE PostHog starts, so PostHog never sees it (its first /flags request
+ * and its stored $initial_person_info read the URL directly, outside
+ * before_send). Returns { access_token, refresh_token } for sb.auth.setSession,
+ * or null when the URL carries no session. Query string and path are kept.
+ */
+export function takeAuthFragment(win) {
+  const hash = win?.location?.hash || "";
+  if (!TOKEN_PARAM.test(hash)) return null;
+  const params = new URLSearchParams(hash.slice(1));
+  const access_token = params.get("access_token");
+  const refresh_token = params.get("refresh_token");
+  try {
+    const { pathname, search } = win.location;
+    win.history.replaceState(win.history.state, "", pathname + search);
+  } catch { /* no history API: before_send and the storage scrub still apply */ }
+  return access_token && refresh_token ? { access_token, refresh_token } : null;
 }

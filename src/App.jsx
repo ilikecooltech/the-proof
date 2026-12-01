@@ -1,7 +1,7 @@
 import { Component, useState, useEffect, useId, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import posthog from "posthog-js";
-import { scrubAuthTokens, scrubPosthogStorage } from "./lib/scrubAuthUrl.js";
+import { scrubAuthTokens, scrubPosthogStorage, takeAuthFragment } from "./lib/scrubAuthUrl.js";
 import { pickTunePair } from "./tuneCompare.js";
 import StagedParts from "./components/StagedParts.jsx";
 import { Glyph, GlyphText } from "./components/Glyph.jsx";
@@ -44,6 +44,10 @@ const { likelyTimes, partGain, swapGain } = timeModelFor(PLATFORM);
 const { toWhp, toWhpGain, whpCeiling, LOSS_LABEL } = lossModel(soleLoss(PLATFORM));
 
 // ── ANALYTICS (PostHog) ──────────────────────────────────────────────────────
+// BUG-062: a magic-link landing carries the Supabase session in the #fragment.
+// Take it out of the address bar before PostHog starts (so PostHog can never
+// read it) and hand it to Supabase directly once the client exists, below.
+const AUTH_FRAGMENT = typeof window !== "undefined" ? takeAuthFragment(window) : null;
 const PH_KEY = import.meta.env.VITE_POSTHOG_Key;
 if (PH_KEY) {
   posthog.init(PH_KEY, {
@@ -70,6 +74,9 @@ const track = (event, props = {}) => { if (PH_KEY) posthog.capture(event, props)
 const SUPABASE_URL  = "https://bqvdudylkqwpyvhshewj.supabase.co";
 const SUPABASE_ANON = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 const sb = createClient(SUPABASE_URL, SUPABASE_ANON);
+if (AUTH_FRAGMENT) {
+  sb.auth.setSession(AUTH_FRAGMENT).catch(err => console.error("Sign-in link could not be applied:", err?.message));
+}
 
 // ── SCREEN ERROR BOUNDARY ────────────────────────────────────────────────────
 // Without one of these, a single bad value anywhere in the tree unmounts the

@@ -55,3 +55,22 @@ test("stored PostHog props are scrubbed and saved; clean stores aren't rewritten
   assert.equal(saved, 1);
   scrubPosthogStorage(null);
 });
+
+test("takeAuthFragment removes the session from the address bar and returns it", async () => {
+  const { takeAuthFragment } = await import("./scrubAuthUrl.js");
+  let replaced = null;
+  const win = { location: { hash: "#access_token=AT&expires_in=3600&refresh_token=RT&token_type=bearer&type=magiclink", pathname: "/", search: "?utm_source=x" },
+                history: { state: { k: 1 }, replaceState(st, _t, url) { replaced = [st, url]; } } };
+  assert.deepEqual(takeAuthFragment(win), { access_token: "AT", refresh_token: "RT" });
+  assert.deepEqual(replaced, [{ k: 1 }, "/?utm_source=x"]);
+});
+
+test("takeAuthFragment leaves ordinary fragments alone", async () => {
+  const { takeAuthFragment } = await import("./scrubAuthUrl.js");
+  let called = false;
+  for (const hash of ["", "#run-5", "#error=access_denied&error_code=otp_expired"]) {
+    const win = { location: { hash, pathname: "/", search: "" }, history: { replaceState() { called = true; } } };
+    assert.equal(takeAuthFragment(win), null);
+  }
+  assert.equal(called, false);
+});
