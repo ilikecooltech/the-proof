@@ -1,0 +1,667 @@
+{
+  "_meta": {
+    "file": "audi-20t.json",
+    "owner": "Marcus (BizDev)",
+    "date": "2026-11-30",
+    "status": "Research data for Jun to transcribe into src/platforms/audi-20t/. Hidden registry entry. Nothing contacted, bought or signed up for.",
+    "keys": "Same as audi-30t-sc.json _meta.keys.",
+    "scope": "EA888 Gen3 (MQB: Mk7/7.5 GTI and Golf R, 8V A3/S3) and Gen4 / 'evo4' (MQB Evo: Mk8 GTI and Golf R, 8Y S3), plus B9 A4/A5 2.0T as rows only. The parts library is built for MQB; the B9 longitudinal 2.0T shares almost no bolt-on parts with it. B8 A4/A5/Q5 2.0T (EA888 Gen2) is left out: different engine generation, different parts."
+  },
+
+  "platform": {
+    "id": "audi-20t",
+    "slug": "20t",
+    "status": "hidden",
+    "make": "Audi",
+    "engine": "2.0T",
+    "engineCode": "VW Group EA888 2.0 TSI/TFSI. Gen3 (2015–2021 MQB: turbo IS20 on GTI/A3, IS38 on Golf R/S3) and Gen4 evo4 (2022+ Mk8/8Y; Golf R/S3 use a different turbo, so IS38 parts do not fit — platform-expansion-research.md §4.3).",
+    "label": "EA888 2.0T",
+    "boardName": "EA888 board",
+    "boardNameAlternative": "Audi 2.0T board",
+    "boardNameNote": "Recommendation: put Volkswagen in makes and follow the B58 precedent (MP-1: shared engine across makes gets the engine name, 'B58 board', with both makes named in the picker). 'Audi 2.0T board' would hide that most of this community drives a GTI or Golf R. Theo/Darrell decide; this is a naming call, not a data one.",
+    "short": "EA888 2.0T",
+    "makes": ["Audi", "Volkswagen"],
+    "makesNote": "Yes, VW belongs in makes: the Golf R and GTI are the same engine, the same vendors and the bulk of the US population (GTI 7,235 and Golf R 3,319 US sales in 2025, platform-expansion-research.md §4.3).",
+    "modelsLine": "GTI · Golf R · S3 · A3 · A4 / A5 (2.0T)",
+    "chassis": "MQB (Mk7, Mk7.5, 8V), MQB Evo (Mk8, 8Y), B9",
+    "metric": { "primary": "60-130mph", "secondary": ["quarter-mile", "0-60"], "note": "platform-expansion-research.md §4.3: this community logs ¼ mile and 0-60 more than 60-130. Only one stock 60-130 was found (Golf R Mk7)." },
+    "drivetrains": [
+      { "id": "fwd", "label": "FWD", "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk8_gti"] },
+      { "id": "awd_haldex", "label": "AWD", "models": ["vw_mk7_golf_r", "vw_mk8_golf_r", "vw_mk85_golf_r", "audi_8v_s3", "audi_8y_s3", "audi_8y_s3_2025"], "note": "Transverse, Haldex-type clutch. Mk8 Golf R adds a rear torque-vectoring unit ('R-Performance Torque Vectoring', not sourced this session)." },
+      { "id": "awd_long", "label": "AWD (quattro ultra)", "models": ["audi_b9_a4_20t", "audi_b95_a4_45"], "note": "Longitudinal B9 with clutch-type quattro ultra. Not sourced this session; flagged." }
+    ],
+    "loss": {
+      "fwd": {
+        "pct": null, "fixedHp": null,
+        "provisional": { "pct": 0.10, "fixedHp": 30, "label": "ASSUMPTION: 4.0T AWD constants. FWD loss should be lower; unsourced." },
+        "referencePairs": [
+          { "model": "vw_mk7_gti", "crankRated": 210, "whp": 207, "wtq": 282, "dyno": "not named", "source": "https://www.shopdap.com/blog/post/mk7-gti-performance-software-tuning-charlotte.html", "linkStatus": "search-only", "usable": false, "why": "Car had a VWR intake; dyno type unknown; 207 whp vs 210 crank (and 282 wtq vs 258 crank) says the rating is conservative or the dyno reads high." }
+        ]
+      },
+      "awd_haldex": {
+        "pct": null, "fixedHp": null,
+        "provisional": { "pct": 0.10, "fixedHp": 30, "label": "ASSUMPTION: 4.0T constants until calibrated." },
+        "referencePairs": [
+          { "model": "vw_mk7_golf_r", "crankRated": 292, "whp": 265, "wtq": 278, "dyno": "not named", "source": "https://backup.hollywoodcamerawork.com/vw-mk7-stock-dyno.html", "linkStatus": "search-only", "usable": false, "why": "A link-aggregator page snippet, no dyno type or date. Recorded only so nobody re-searches it." }
+        ]
+      },
+      "awd_long": { "pct": null, "fixedHp": null, "provisional": { "pct": 0.10, "fixedHp": 30, "label": "ASSUMPTION" }, "referencePairs": [] },
+      "note": "Three drivetrains means the drivetrain filter shows (design §5.1). The FWD board half will need its own loss constant before any whp estimate is honest."
+    },
+    "turboClasses": {
+      "hybrid": ["20t_cts_jb600"],
+      "oemSwap": ["20t_cts_is38"],
+      "bigSingle": [],
+      "note": "Proposed extra class 'oemSwap': an IS38 swapped onto an IS20 GTI/A3 is a common middle rung. Priya/K5 to decide whether that is a class or just 'hybrid'."
+    },
+    "legacyRows": false,
+    "communityStats": null,
+    "calibrationFallback": null
+  },
+
+  "models": [
+    {
+      "id": "vw_mk7_gti", "make": "Volkswagen", "label": "GTI (Mk7)", "years": "2015–2017", "chassis": "Mk7 (MQB)", "drivetrains": ["fwd"], "trans": "6-speed manual or 6-speed DSG (DQ250)", "turbo": "IS20",
+      "hp": 210, "torque": 258,
+      "hpSource": "https://www.getunitronic.com/ecu-tuning/Volkswagen-GTI-20L-TSI-EA888-2015-2015-stage1",
+      "hpNote": "Base car. The Performance Pack was rated higher (one spec table says ~220–230 hp, unverified); not split out.",
+      "t060": 5.9, "t60130": null, "et": 14.5, "trap": 99.8,
+      "anchorBasis": "MAG. Median of 10 US tests 2015–2017 (S, Autobahn, Performance Pack, Sport; C&D, MT, R&T). Range 5.6–6.1 s, 14.2–14.7 s. Euro-spec test excluded.",
+      "sources": ["https://www.0-60specs.com/volkswagen/gti-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "vw_mk75_gti", "make": "Volkswagen", "label": "GTI (Mk7.5)", "years": "2018–2021", "chassis": "Mk7.5 (MQB)", "drivetrains": ["fwd"], "trans": "6-speed manual or 7-speed DSG", "turbo": "IS20",
+      "hp": 228, "torque": 258,
+      "hpSource": "https://www.fcpeuro.com/blog/should-you-buy-a-gti-or-golf-r-the-hot-hatch-differences",
+      "hpNote": "Spec table via search text; J.D. Power says output rose 220 → 228.",
+      "t060": 6.0, "t60130": null, "et": 14.5, "trap": 99.2,
+      "anchorBasis": "MAG. Median of 8 (2018 SE/Autobahn, 2019 Rabbit Edition; C&D, MT, R&T, MotorWeek). Range 5.7–7.0 s.",
+      "sources": ["https://www.0-60specs.com/volkswagen/gti-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "vw_mk8_gti", "make": "Volkswagen", "label": "GTI (Mk8)", "years": "2022+", "chassis": "Mk8 (MQB Evo)", "drivetrains": ["fwd"], "trans": "6-speed manual (to 2024) or 7-speed DSG (DQ381)",
+      "hp": 241, "torque": 273,
+      "hpSource": "https://www.vw.com/en/newsroom/discover-vw/keeping-driving-fun-alive-in-the-2022-volkswagen-golf-gti-and-golf-r.html",
+      "hpNote": "VW: 241 hp / 273 lb-ft (Cars.com says 243 on premium). 2025+ rating not checked.",
+      "t060": 5.8, "t60130": null, "et": 14.3, "trap": 99.8,
+      "anchorBasis": "MAG. Median of 11 US tests 2022–2025. Euro-spec runs excluded.",
+      "sources": ["https://www.0-60specs.com/volkswagen/gti-0-60-times"],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "vw_mk7_golf_r", "make": "Volkswagen", "label": "Golf R (Mk7/7.5)", "years": "2015–2019", "chassis": "Mk7, Mk7.5 (MQB)", "drivetrains": ["awd_haldex"], "trans": "6-speed manual or DSG (6-speed DQ250, 7-speed DQ381 on Mk7.5)", "turbo": "IS38",
+      "hp": 292, "torque": 280,
+      "hpSource": "https://www.getunitronic.com/ecu-tuning/vw-golfr-20l-tsi-gen3-2018-stage1",
+      "t060": 5.0, "t60130": 18.4, "et": 13.65, "trap": 104.0,
+      "anchorBasis": "0-60/ET: MAG, median of 8 US tests 2015–2019 (DSG 4.5–4.9, manual 4.8–5.7). 60-130: APR's test of a stock 2015 US Golf R DSG, 18.428 s (APR blog, search text; page 403). MAG cross-check: C&D 2018 manual 0-130 22.6 − 0-60 4.8 = 17.8.",
+      "sources": ["https://www.0-60specs.com/volkswagen/golf-r-0-60-times", "https://www.goapr.com/blog/post/apr_mk7_golf_r_acceleration/", "https://autos.yahoo.com/2018-volkswagen-golf-r-manual-210000855.html"],
+      "t60130Note": "One run by a tuning vendor, page not opened. Low. Note the basis puzzle: here the vendor run is SLOWER than the magazine split (p1-11 saw owner Dragy ~0.9 s quicker on the 4.0T). Different transmissions (DSG vs manual); don't import the 4.0T offset.",
+      "transSplitNote": "DSG cars are ~0.4 s quicker to 60 than manuals in these tests. If the board wants it, split by transmission.",
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "low" }
+    },
+    {
+      "id": "vw_mk8_golf_r", "make": "Volkswagen", "label": "Golf R (Mk8)", "years": "2022–2024", "chassis": "Mk8 (MQB Evo)", "drivetrains": ["awd_haldex"], "trans": "7-speed DSG (DQ381) or 6-speed manual",
+      "hp": 315, "torque": 295,
+      "hpSource": "https://www.vw.com/en/newsroom/discover-vw/keeping-driving-fun-alive-in-the-2022-volkswagen-golf-gti-and-golf-r.html",
+      "hpNote": "VW: 315 hp; 295 lb-ft with DSG, 280 with the manual. Unitronic's stock figure is 315 / 310 (Euro torque).",
+      "t060": 4.1, "t60130": null, "et": 12.5, "trap": 111.0,
+      "anchorBasis": "MAG, DSG only: C&D 2022 3.9/12.5@111, MotorWeek 2022 4.1/12.5@111, Motor Trend 2022 4.2/12.8@108.7 (median). Manual tests (C&D 4.9/13.4, MT 6.3/14.4) excluded.",
+      "sources": ["https://www.0-60specs.com/volkswagen/golf-r-0-60-times"],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "vw_mk85_golf_r", "make": "Volkswagen", "label": "Golf R (Mk8.5)", "years": "2025+", "chassis": "Mk8.5", "drivetrains": ["awd_haldex"], "trans": "7-speed DSG",
+      "hp": 328, "torque": 295,
+      "hpSource": "https://www.motor1.com/news/740717/2025-volkswagen-golf-r-horsepower-design-details-us/",
+      "t060": 4.1, "t60130": null, "et": 12.6, "trap": 110.6,
+      "anchorBasis": "MAG, 2025: C&D 4.1/12.7@109, Motor Trend 4.1/12.6@110.6, MotorWeek 4.1/12.5@111.",
+      "sources": ["https://www.0-60specs.com/volkswagen/golf-r-0-60-times"],
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_8v_s3", "make": "Audi", "label": "S3 (8V)", "years": "2015–2020", "chassis": "8V, 8V.5", "drivetrains": ["awd_haldex"], "trans": "6-speed S tronic (DQ250); 7-speed from 2017 (not sourced)", "turbo": "IS38",
+      "hp": 292, "torque": 280,
+      "hpSource": "https://www.autopadre.com/horsepower-and-torque/audi-s3",
+      "hpNote": "292/280 for 2015 (search text). One source gives 288 hp for 2019. Year split not resolved; medium.",
+      "t060": 4.5, "t60130": null, "et": 13.15, "trap": 104.7,
+      "anchorBasis": "MAG. C&D 2015 4.4/12.9@108, Motor Trend 2015 4.7/13.4@102.4, Motor Trend 2016 4.4/13.0@105.3, C&D 2017 4.6/13.3@104 (median).",
+      "sources": ["https://www.0-60specs.com/audi/s3-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_8y_s3", "make": "Audi", "label": "S3 (8Y)", "years": "2022–2024", "chassis": "8Y", "drivetrains": ["awd_haldex"], "trans": "7-speed S tronic (DQ381)",
+      "hp": 306, "torque": 295,
+      "hpSource": "https://www.topspeed.com/cars/audi/2021-audi-s3-sportback-and-sedan-ar189239.html",
+      "hpNote": "Search text gives 305 hp / 295 lb-ft for the 2021 launch; 306 commonly quoted for US 2022. Medium; Jun can use 306 or 305, the 1 hp doesn't matter but note it.",
+      "t060": 4.3, "t60130": null, "et": 12.9, "trap": 108.0,
+      "anchorBasis": "MAG, 2022: C&D 4.3/12.9@108, MotorWeek 4.3/12.9@109, Motor Trend 4.6/13.2@105.2.",
+      "sources": ["https://www.0-60specs.com/audi/s3-0-60-times"],
+      "confidence": { "hp": "medium", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_8y_s3_2025", "make": "Audi", "label": "S3 (8Y facelift)", "years": "2025+", "chassis": "8Y FL", "drivetrains": ["awd_haldex"], "trans": "7-speed S tronic",
+      "hp": 328, "torque": 295,
+      "hpSource": "https://audiusa.com/us/web/en/models/a3/s3/2025/overview.summary_layer_techdata.html",
+      "t060": 4.3, "t60130": null, "et": 12.85, "trap": 108.85,
+      "anchorBasis": "MAG, 2025: C&D 4.2/12.8@109, Motor Trend 4.4/12.9@108.7.",
+      "sources": ["https://www.0-60specs.com/audi/s3-0-60-times"],
+      "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" }
+    },
+    {
+      "id": "audi_b9_a4_20t", "make": "Audi", "label": "A4 2.0T quattro (B9)", "years": "2017–2019", "chassis": "B9", "drivetrains": ["awd_long"], "trans": "7-speed S tronic or 6-speed manual",
+      "hp": 252, "torque": 273,
+      "hpSource": "https://www.edmunds.com/audi/a4/2018/st-401715789/features-specs",
+      "t060": 5.2, "t60130": null, "et": 13.9, "trap": 99.1,
+      "anchorBasis": "MAG. Median of 7 quattro tests 2017–2018 (MT ×4, C&D ×2, MotorWeek). The 2018 'ultra' FWD test (7.0/15.4) is a different, lower-output car and is excluded.",
+      "sources": ["https://www.0-60specs.com/audi/a4-0-60-times"],
+      "partsNote": "Almost no MQB part in this library fits the B9 (longitudinal engine). Only tunes from vendors with B9 2.0T pages would apply, and none were captured. Consider leaving B9 rows out of the picker until a B9 2.0T parts pass.",
+      "confidence": { "hp": "high", "t060": "high", "et": "high", "t60130": "none" }
+    },
+    {
+      "id": "audi_b95_a4_45", "make": "Audi", "label": "A4 45 TFSI quattro (B9.5)", "years": "2020+", "chassis": "B9.5", "drivetrains": ["awd_long"], "trans": "7-speed S tronic",
+      "hp": null, "torque": null,
+      "hpNote": "Not sourced this session (commonly quoted 261 hp / 273 lb-ft, unverified).",
+      "t060": 5.0, "t60130": null, "et": 13.75, "trap": 100.4,
+      "anchorBasis": "MAG, two tests: C&D 2021 4.8/13.5@102, Motor Trend 2022 5.2/14.0@98.8 (mean).",
+      "sources": ["https://www.0-60specs.com/audi/a4-0-60-times"],
+      "confidence": { "hp": "none", "t060": "low", "et": "low", "t60130": "none" }
+    }
+  ],
+  "modelsNote": "Left out (rows not written): 8V A3 2.0T and 8Y A3 (ratings not sourced this session; many MQB parts below DO fit the 8V A3 — the fit lists say so in 'years' so Jun can add the row later), B9 A5 2.0T and FY Q5 2.0T (same engine as B9 A4; no data gathered), B8 A4/A5/Q5 2.0T (Gen2). defaultModelId suggestion: vw_mk7_golf_r (only model with a 60-130).",
+
+  "slots": [
+    {
+      "id": "ecu_s1", "reused": true, "cat": "Engine", "name": "Stage 1 ECU Tune",
+      "desc": "Software only. Gen4 (Mk8/8Y) ECUs may need a VIN-specific file or unlock (platform-expansion-research.md §4.3).",
+      "requires": [], "recommends": ["cai", "intercooler", "dsg_tune"], "conflicts": ["ecu_s2"],
+      "variants": [
+        {
+          "id": "20t_uni_s1_mk7gti", "brand": "Unitronic", "label": "Stage 1 (Mk7 GTI)", "short": "Unitronic S1",
+          "price": 650.00, "salePrice": 500.00, "priceNote": "Sale to 2026-12-04. Stage 1 → 1+ upgrade +$100.",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/Volkswagen-GTI-20L-TSI-EA888-2015-2015-stage1", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "vw_mk7_gti": { "hp": 87, "torque": 88 } },
+          "gainBasis": "91 octane: 297 / 346 vs stated stock 210 / 258.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/Volkswagen-GTI-20L-TSI-EA888-2015-2015-stage1",
+          "fit": { "models": ["vw_mk7_gti"], "years": "Page: 2015 GTI Mk7. Mk7.5 GTI has its own page (not opened)." },
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "20t_uni_s1_mk7r", "brand": "Unitronic", "label": "Stage 1 (Mk7.5 Golf R)", "short": "Unitronic S1 R",
+          "price": 650.00, "salePrice": 500.00,
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/vw-golfr-20l-tsi-gen3-2018-stage1", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "vw_mk7_golf_r": { "hp": 63, "torque": 58 } },
+          "gainBasis": "91 octane: 355 / 338 vs stated stock 292 / 280. A retailer quotes Stage 1+ (93) at +83 hp / +70 lb-ft.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/vw-golfr-20l-tsi-gen3-2018-stage1",
+          "fit": { "models": ["vw_mk7_golf_r"], "years": "Page: Mk7.5 (2018). Availability depends on ECU box code." },
+          "notes": "8V S3 has its own Unitronic page (not opened); same IS38 engine.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "20t_uni_s1_mk8r", "brand": "Unitronic", "label": "Stage 1 (Mk8 Golf R)", "short": "Unitronic S1 Mk8",
+          "price": 650.00, "salePrice": 500.00, "priceNote": "UniFLEX add-on $400 (needs UniFLEX hardware).",
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/vw-mk8-golfr-2022", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "vw_mk8_golf_r": { "hp": 71, "torque": 57 } },
+          "gainBasis": "91 octane: 386 / 367 vs Unitronic's stock 315 / 310. Unitronic: its Stage 1 TCU AND intercooler are 'required to achieve advertised power figures'. Stage 1+ (93): 446 / 410.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/vw-mk8-golfr-2022",
+          "fit": { "models": ["vw_mk8_golf_r"], "years": "Mk8 Golf R (2022 page)" },
+          "notes": "Because the advertised figure needs extra hardware, Jun may want a fit 'needsSlot: [intercooler, dsg_tune]' caveat rather than a hard requirement.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "20t_apr_s1_gen3", "brand": "APR", "label": "Stage 1 ECU Upgrade (Gen3 IS38 / IS20)", "short": "APR Stage 1",
+          "price": null, "salePrice": null, "priceNote": "A retailer listed the IS38 file at $499 'contact for availability' (search text). Not confirmed.",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/products/software/ultralink/parts/ECU-20T-EA888-3-T-IS38", "linkStatus": "search-only (403)",
+          "gains": {},
+          "gainBasis": "APR IS38 (Golf R/S3): 357–381 hp / 349–392 lb-ft by octane (91 → 100). IS20 (GTI/A3): 290–337 hp / 320–375 lb-ft. Ranges; no stock baseline captured.",
+          "gainSource": "https://www.goapr.com/products/software/ultralink/parts/ECU-20T-EA888-3-T-IS38",
+          "fit": { "models": ["vw_mk7_golf_r", "audi_8v_s3", "vw_mk7_gti", "vw_mk75_gti"], "years": "IS38 file (Golf R/S3) and IS20 file (GTI/A3) are separate products: https://www.goapr.com/products/software/ultralink/parts/ECU-20T-EA888-3-T-IS20" },
+          "notes": "Jun: if the app needs one product per variant, split into 20t_apr_s1_is38 and 20t_apr_s1_is20.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "20t_apr_s1_gen4", "brand": "APR", "label": "ECU Upgrade (Gen4, Mk8 Golf R / 8Y S3)", "short": "APR S1 Mk8",
+          "price": 659.95, "salePrice": null, "priceNote": "APR's S3 page (search text).",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/ECU-20T-EA888-4-LK3", "linkStatus": "search-only (403)",
+          "gains": {},
+          "gainBasis": "APR: Stage 1 'up to 398–442 hp / 385–430 lb-ft'. APR measured stock on 93 AKI: 349 hp / 322 lb-ft (not the rating).",
+          "gainSource": "https://goapr.com/blog/post/apr_2022_vw_golf_r_and_audi_s3_ecu_upgrades_are_here_global_/",
+          "fit": { "models": ["vw_mk8_golf_r", "vw_mk85_golf_r", "audi_8y_s3", "audi_8y_s3_2025"], "years": "2025+ fit not confirmed" },
+          "notes": "One product covers Stage 1 and 2 files.",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "20t_cobb_ap_mk7r", "brand": "COBB", "label": "Accessport (Mk7/7.5 Golf R, 8V S3)", "short": "COBB AP",
+          "price": 770.00, "salePrice": null, "priceNote": "COBB's Golf R Accessport alone per search text; GTI Accessport $675. Stage 1+ Power Package (AP + intake) $1,180 list.",
+          "buyUrl": "", "candidateUrl": "https://www.cobbtuning.com/products/stage-package/volkswagen-stage-1-power-package-mk7-mk7-5-golf-r", "linkStatus": "search-only (cobbtuning.com 403)",
+          "gains": {}, "gainBasis": "Only a reseller claim (+30.5% hp / +28% tq on the 93 package). Not used.", "gainSource": "https://www.flatironstuning.com/cobbstage1-power-package-mk7golfr",
+          "fit": { "models": ["vw_mk7_golf_r", "audi_8v_s3"], "years": "Listings disagree: 2015–2018, 2015–2020, 2015–2021. USDM only." },
+          "notes": "Handheld flash/revert. A separate GTI Accessport exists (VLK002011P package).",
+          "stages": ["stock", "s1"]
+        },
+        {
+          "id": "20t_034_s1_mk8", "brand": "034Motorsport", "label": "Dynamic+ Stage 1 (Mk8 R / 8Y S3, with DQ381 TCU)", "short": "034 Stage 1",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://034motorsport.com/034motorsport-mk8-volkswagen-r-8y-audi-s3-dynamicplus-software.html", "linkStatus": "search-only (the URL returned 404 to my fetch today)",
+          "gains": {}, "gainBasis": "Search text: Stage 1 93 427 hp / 402 lb-ft; Stage 2 93 431 / 404. Stock baseline not captured.", "gainSource": "",
+          "fit": { "models": ["vw_mk8_golf_r", "audi_8y_s3"] },
+          "notes": "404 on 2026-11-30: the product may have moved. Human check.",
+          "stages": ["stock", "s1"]
+        }
+      ]
+    },
+    {
+      "id": "ecu_s2", "reused": true, "cat": "Engine", "name": "Stage 2 ECU Tune",
+      "desc": "Downpipe-based file on the stock turbo.",
+      "requires": ["downpipe"], "recommends": ["cai", "tip", "intercooler", "chargepipe", "dsg_tune"], "conflicts": ["ecu_s1"],
+      "variants": [
+        {
+          "id": "20t_uni_s2_mk7r", "brand": "Unitronic", "label": "Stage 2 (Mk7.5 Golf R)", "short": "Unitronic S2 R",
+          "price": 750.00, "salePrice": 600.00,
+          "buyUrl": "https://www.getunitronic.com/ecu-tuning/vw-golfr-20l-tsi-gen3-2018-stage2", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "vw_mk7_golf_r": { "hp": 105, "torque": 88 } },
+          "gainBasis": "93 octane: 397 / 368 vs stated stock 292 / 280.",
+          "gainSource": "https://www.getunitronic.com/ecu-tuning/vw-golfr-20l-tsi-gen3-2018-stage2",
+          "fit": { "models": ["vw_mk7_golf_r"] },
+          "notes": "Required: Unitronic downpipe (AWD). Recommended: intake, charge pipes, intercooler, inlet elbow.",
+          "stages": ["s2"]
+        },
+        {
+          "id": "20t_apr_s2_gen4", "brand": "APR", "label": "Stage 2 (Gen4, Mk8 Golf R / 8Y S3)", "short": "APR S2 Mk8",
+          "price": null, "salePrice": null, "priceNote": "Same APR product as 20t_apr_s1_gen4 ($659.95); Stage 2 is a file within it.",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/ECU-20T-EA888-4-LK3", "linkStatus": "search-only (403)",
+          "gains": {},
+          "gainBasis": "NAR table (retailer, search text): Stage 2 93 AKI 416 hp / 407 lb-ft, '+86 / +97' over APR's measured stock 349 / 322 (wheel/crank basis unclear). APR: 410–455 hp range.",
+          "gainSource": "https://goapr.com/blog/post/apr_2022_vw_golf_r_and_audi_s3_ecu_upgrades_are_here_global_/",
+          "fit": { "models": ["vw_mk8_golf_r", "vw_mk85_golf_r", "audi_8y_s3", "audi_8y_s3_2025"] },
+          "stages": ["s2"]
+        },
+        {
+          "id": "20t_034_s2_gen3", "brand": "034Motorsport", "label": "Dynamic+ Stage 2 (Gen3, with 034 downpipe)", "short": "034 Stage 2",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.034motorsport.com/cast-stainless-steel-racing-downpipe-8v-audi-a3-s3-mkvii-volkswagen-golf-r.html", "linkStatus": "figures fetched from the 034 downpipe page; the software product page itself not opened",
+          "gains": {},
+          "gainBasis": "034 in-house, 91 octane: IS38 Stage 2 + downpipe 358 hp / 382 lb-ft vs 338 / 366 at Stage 1 (+20 peak, +26 / +47 mid-range). IS20: 302 / 341 vs 294 / 334. No stock figure, so no delta vs rating.",
+          "gainSource": "https://www.034motorsport.com/cast-stainless-steel-racing-downpipe-8v-audi-a3-s3-mkvii-volkswagen-golf-r.html",
+          "fit": { "models": ["vw_mk7_golf_r", "audi_8v_s3", "vw_mk7_gti", "vw_mk75_gti"] },
+          "notes": "034 calls Stage 2 'racing use only'.",
+          "stages": ["s2"]
+        }
+      ]
+    },
+    {
+      "id": "dsg_tune", "reused": true, "cat": "Drivetrain", "name": "DSG TCU Tune",
+      "desc": "DQ250 (6-speed, Mk7/8V) or DQ381 (7-speed, Mk7.5 R / Mk8 / 8Y). Raises torque limits; Unitronic requires it for Mk8 advertised figures.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_034_tcu_dq250", "brand": "034Motorsport", "label": "Dynamic+ TCU Stage 1 (DQ250)", "short": "034 DQ250 TCU",
+          "price": 475.00, "salePrice": 427.50, "priceNote": "BMP Tuning (search text).",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/collections/2015-2021-vw-mk7-gti-20t-i4-mqb/products/034-dynamic-tuning-tcu-transmission-tune-stage-1-mk7-golf-gti-golf-r-8v-a3-s3-8s-tt-tts-2-0t-dq250", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "DQ250 cars only" },
+          "stages": ["s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_ie_tcu_dq250", "brand": "Integrated Engineering", "label": "DQ250 DSG Transmission Tune (MQB)", "short": "IE DQ250 TCU",
+          "price": 599.00, "salePrice": null, "priceNote": "BMP Tuning (search text). Flash tool sold separately.",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/integrated-engineering-dq250-dsg-transmission-tune-mqb", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"] },
+          "stages": ["s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_uni_tcu_dq250", "brand": "Unitronic", "label": "Stage 1 DSG (DQ250 MQB)", "short": "Unitronic DQ250",
+          "price": 600.00, "salePrice": null, "priceNote": "Modded Euros (search text), 2015–2018 GTI 6-speed DSG; meant to run with Unitronic Stage 1/1+.",
+          "buyUrl": "", "candidateUrl": "https://www.moddedeuros.com/products/unitronic-stage-1-dsg-upgrade-dq250-mqb", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti"] },
+          "stages": ["s1", "s2"]
+        },
+        {
+          "id": "20t_uni_dq381_unlock", "brand": "Unitronic", "label": "DQ381.2 Unlocked TCU (hardware)", "short": "Uni DQ381 Unlock",
+          "price": 1299.99, "salePrice": null, "priceNote": "Search text. Hardware only: a Unitronic TCU tune is required on top.",
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/unitronic-dq381-2-unlocked-tcu-vw-audi-ea888-4-mk8-gti-golf-r-s3-uh002-dr2", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk8_gti", "vw_mk8_golf_r", "audi_8y_s3"] },
+          "notes": "Mk8/8Y DQ381 TCUs may be locked; this replaces the unit. Price of the Mk8 TCU file itself not captured (8Y S3 Stage 1 DSG $600 per search text).",
+          "stages": ["s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "cai", "reused": true, "cat": "Intake", "name": "Cold Air / High-Flow Intake",
+      "desc": "Airbox and inlet. Small gain alone; standard Stage 2 support part.",
+      "requires": [], "recommends": ["tip"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_cts_cai", "brand": "CTS Turbo", "label": "MK7/7.5 Intake (MQB, no MAF)", "short": "CTS Intake",
+          "price": null, "salePrice": null, "priceNote": "Page showed CA$405.99 regular / CA$345.09 sale only; no USD shown to my fetch.",
+          "buyUrl": "https://ctsturbo.com/product/cts-turbo-mk7-5-intake-gti-golf-r-golf-a3-s3-2018/", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": { "vw_mk7_gti": { "hp": 10, "torque": null }, "vw_mk75_gti": { "hp": 10, "torque": null } },
+          "gainBasis": "CTS: 'peak power gains range from 10–15 hp on an otherwise stock vehicle'. Low end used; torque not stated (null, not 0).",
+          "gainSource": "https://ctsturbo.com/product/cts-turbo-mk7-5-intake-gti-golf-r-golf-a3-s3-2018/",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti"], "years": "Title: GTI/Golf/GLI/A3/TT 2015–2021 MQB with SAI; slug also names Golf R/S3. 1.8/2.0 TSI only; cars WITHOUT a MAF only." },
+          "notes": "CTS-IT-270R. Title and URL disagree on Golf R/S3 fitment; kept to GTI until checked.",
+          "stages": ["stock", "s1", "s2"]
+        },
+        {
+          "id": "20t_cobb_sf_mk7r", "brand": "COBB", "label": "SF Intake (in Stage 1+ Power Package)", "short": "COBB SF Intake",
+          "price": null, "salePrice": null, "priceNote": "Only sold here as part of the $1,180 Stage 1+ package (AP $770); standalone price not captured.",
+          "buyUrl": "", "candidateUrl": "https://www.cobbtuning.com/products/stage-package/volkswagen-stage-1-power-package-mk7-mk7-5-golf-r", "linkStatus": "search-only (403)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_golf_r", "audi_8v_s3"] },
+          "stages": ["stock", "s1", "s2"]
+        }
+      ],
+      "gapNote": "Two variants, one without a USD price. Unitronic, APR, IE, 034 X34 and Eventuri MQB intakes exist but weren't priced."
+    },
+    {
+      "id": "tip", "reused": false, "cat": "Intake", "name": "Turbo Inlet Pipe",
+      "newSlotWhy": "No 4.0T equivalent. On the MQB the factory turbo inlet is a known restriction and is sold separately from the intake by every major vendor; Unitronic lists an inlet elbow as recommended Stage 1/2 hardware.",
+      "desc": "Larger turbo inlet pipe/elbow replacing the factory restriction.",
+      "requires": [], "recommends": ["cai"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_034_tip", "brand": "034Motorsport", "label": "Turbo Inlet Pipe, 1.8T & 2.0T MQB", "short": "034 Inlet Pipe",
+          "price": 129.00, "salePrice": 109.65,
+          "buyUrl": "https://www.034motorsport.com/034motorsport-turbo-inlet-pipe-1-8t-2-0t-mqb-audi-8s-tt-tts-8v-a3-s3-vw-mkvii-golf-gti-r-a7-jetta-gli-mqb-tiguan.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "Flow claim only (chart is an image).", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "A3/S3 2015–2020, GTI 2015–2020, Golf R 2015–2019; not for MAF-equipped cars" },
+          "notes": "SKU 034-108-5011.",
+          "stages": ["s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_034_insuction", "brand": "034Motorsport", "label": "MQB Insuction Bundle (inlet pipe + hose)", "short": "034 Insuction",
+          "price": 297.00, "salePrice": 252.45,
+          "buyUrl": "https://www.034motorsport.com/034motorsport-mqb-insuction-bundle-for-audi-8v-a3-s3-8s-tt-tts-and-vw-mkvii-golf-golf-r-gti.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "S3 2015–2020, GTI 2015–2021, Golf R 2015–2019; not MAF cars" },
+          "notes": "SKU 034-108-3028. Conflicts with 20t_034_tip (contains it) — Jun: same slot, so only one can be chosen anyway.",
+          "stages": ["s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_cts_tip", "brand": "CTS Turbo", "label": "MQB Gen3 High-Flow Turbo Inlet Pipe", "short": "CTS Inlet Pipe",
+          "price": null, "salePrice": null, "priceNote": "CA$115.01 on CTS's category page; no USD seen.",
+          "buyUrl": "", "candidateUrl": "https://ctsturbo.com/product/cts-turbo-mqb-high-flow-turbo-inlet-pipe/", "linkStatus": "search-only (listed on a fetched CTS category page; product page not opened)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"] },
+          "stages": ["s1", "s2", "s3_hybrid"]
+        }
+      ]
+    },
+    {
+      "id": "downpipe", "reused": true, "cat": "Exhaust", "name": "Downpipe",
+      "desc": "The Stage 2 trigger on this engine.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_034_dp_awd", "brand": "034Motorsport", "label": "Cast Stainless Racing Downpipe (AWD, 200-cell)", "short": "034 Race DP",
+          "price": 1017.00, "salePrice": 915.30,
+          "buyUrl": "https://www.034motorsport.com/cast-stainless-steel-racing-downpipe-8v-audi-a3-s3-mkvii-volkswagen-golf-r.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "With 034 Stage 2 (91): IS38 +26 hp / +47 lb-ft at 2,620 rpm, peak 338 → 358 hp. Stage-2-file-dependent, so recorded in tuneGains not as a part gain.", "gainSource": "https://www.034motorsport.com/cast-stainless-steel-racing-downpipe-8v-audi-a3-s3-mkvii-volkswagen-golf-r.html",
+          "fit": { "models": ["vw_mk7_golf_r", "audi_8v_s3"], "years": "Golf R Mk7 2015–2020, A3/S3 8V 2015–2020" },
+          "notes": "SKU 034-105-4041-AWD. Racing cat in factory location; 'not legal for highway or street vehicles'. FWD version (GTI/A3) is a separate SKU.",
+          "stages": ["s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_cts_dp_awd", "brand": "CTS Turbo", "label": "MQB AWD Exhaust Downpipe", "short": "CTS AWD DP",
+          "price": 499.99, "salePrice": 424.99,
+          "buyUrl": "https://ctsturbo.com/product/cts-turbo-mk7-golf-r-8v-audi-s3-downpipe/", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_golf_r", "audi_8v_s3"], "years": "Golf R 2015–2020, S3/A3 quattro 2015–2020" },
+          "notes": "CTS-EXH-DP-0015. Page says '3.5\"' in one place and '3\"' tubing in another. Cat optional (modular). 'Sold for competition use'. FWD version: https://ctsturbo.com/product/cts-turbo-mk7-gti-downpipe/ (not opened).",
+          "stages": ["s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_034_dp_mk8", "brand": "034Motorsport", "label": "Stainless Racing Downpipe (Mk8 R / 8Y S3, 300-cell)", "short": "034 Mk8 DP",
+          "price": 1097.00, "salePrice": 987.30,
+          "buyUrl": "https://www.034motorsport.com/034motorsport-stainless-steel-racing-downpipe-for-mk8-golf-r-audi-8y-s3.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "No figure.", "gainSource": "",
+          "fit": { "models": ["vw_mk8_golf_r", "vw_mk85_golf_r", "audi_8y_s3", "audi_8y_s3_2025"], "years": "S3 8Y 2022+, Golf R Mk8 2022+; LHD only" },
+          "notes": "SKU 034-105-4054. Racing cat; Stage 2 racing-use remap required.",
+          "stages": ["s2"]
+        }
+      ],
+      "gapNote": "No GTI (FWD) downpipe variant opened; CTS and 034 both sell one (URLs in notes)."
+    },
+    {
+      "id": "intercooler", "reused": true, "cat": "Intercooler", "name": "Intercooler Upgrade",
+      "desc": "Larger front-mount core. Unitronic requires its intercooler for the advertised Mk8 Stage 1 figures.",
+      "requires": [], "recommends": ["ecu_s1"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_034_ic", "brand": "034Motorsport", "label": "Intercooler System (EA888 Gen3)", "short": "034 Intercooler",
+          "price": 964.00, "salePrice": 819.40,
+          "buyUrl": "https://www.034motorsport.com/intercooler-system-mk7-7-5-volkswagen-golf-gti-r-8v-audi-a3-s3-8s-audi-tt-tts-1-8t-2-0t-ea888-gen-3.html", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "Core 63% larger than Mk7 GTI's, 51% larger than Golf R/S3's; no hp figure in text.", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "GTI 2015–2021, Golf R 2015–2019, A3/S3 2015–2020" },
+          "notes": "SKU 034-145-4010.",
+          "stages": ["s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_cts_ic", "brand": "CTS Turbo", "label": "MQB 1.8T/2.0T Direct Fit Intercooler", "short": "CTS Intercooler",
+          "price": 799.99, "salePrice": 679.99,
+          "buyUrl": "https://ctsturbo.com/product/cts-vw-mk7-audi-8v-direct-fit-gti-golf-r-a3-s3/", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "'Capable of supporting 600 whp' (capacity, not gain).", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "2015+ A3/S3, Golf/GTI/Golf R (incl. facelift)" },
+          "notes": "CTS-20T-MQB-DF.",
+          "stages": ["s1", "s2", "s3_hybrid"]
+        }
+      ],
+      "gapNote": "No Mk8/8Y intercooler opened (Unitronic sells one: required for its Mk8 figures). Wagner/APR MQB intercoolers not priced."
+    },
+    {
+      "id": "chargepipe", "reused": false, "cat": "Intake", "name": "Charge Pipe Upgrade",
+      "newSlotWhy": "No 4.0T equivalent. The MQB's plastic turbo-outlet and throttle-body pipes are a known failure point at Stage 2 boost; every major vendor sells them as a separate kit.",
+      "desc": "Turbo outlet and throttle-body pipes in metal, replacing OEM plastic.",
+      "requires": [], "recommends": ["ecu_s2"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_apr_chargepipes", "brand": "APR", "label": "Charge Pipe Kit (turbo outlet + throttle body)", "short": "APR Charge Pipes",
+          "price": 333.95, "salePrice": null, "priceNote": "APR page via search text (MS100196); Holley lists $399.95. Conflict.",
+          "buyUrl": "", "candidateUrl": "https://www.goapr.com/MS100196", "linkStatus": "search-only (403)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"] },
+          "stages": ["s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_uni_chargepipes", "brand": "Unitronic", "label": "Charge Pipe Upgrade Kit", "short": "Unitronic Pipes",
+          "price": null, "salePrice": 479.99, "priceNote": "BMP Tuning sale price (search text). UH018-ICA per that listing.",
+          "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/collections/vw/products/unitronic-charge-pipe-upgrade-mk7-8v-8s-1-8t-2-0t", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"] },
+          "notes": "Includes turbo discharge pipe, throttle-body pipe and silicone IC hoses.",
+          "stages": ["s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_cts_outlet", "brand": "CTS Turbo", "label": "MK7/7.5 Turbo Outlet Pipe", "short": "CTS Outlet Pipe",
+          "price": null, "salePrice": null, "priceNote": "CA$287.54 on CTS's category page; CTS throttle pipe sold separately (CA$244.41).",
+          "buyUrl": "", "candidateUrl": "https://ctsturbo.com/product/cts-mqb-mk7-a3-s3-turbo-outlet-pipe-kit-2-5/", "linkStatus": "search-only (listed on a fetched CTS category page)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"] },
+          "stages": ["s2", "s3_hybrid"]
+        }
+      ]
+    },
+    {
+      "id": "turbo_upgrade", "reused": true, "cat": "Turbos", "name": "Turbo Upgrade",
+      "desc": "IS38 swap (GTI/A3) or hybrid replacement in the stock location. Gen3 (Mk7/8V) only: IS38 parts don't fit the Mk8 Golf R.",
+      "requires": ["downpipe", "intercooler"], "recommends": ["hpfp", "port_inj", "flex_fuel", "chargepipe"], "conflicts": [],
+      "requiresNote": "The 4.0T requires ecu_custom here; on this engine OTS IS38 files exist (CTS: 'any IS38 software is compatible'), so ecu_custom is not required.",
+      "variants": [
+        {
+          "id": "20t_cts_is38", "brand": "CTS Turbo", "label": "IS38 Replacement Turbo (new, no core)", "short": "CTS IS38",
+          "price": 799.99, "salePrice": 679.99,
+          "buyUrl": "https://ctsturbo.com/product/cts-turbo-is38-replacement-turbocharger-for-mqb-golf-gti-golf-r-audi-a3-s3-2015/", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "No figure.", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "GTI 2015–2020, Golf R 2015–2019, A3/S3 2015–2020" },
+          "notes": "SKU CTS-TR-1000. On an IS20 car (GTI/A3) it's an upgrade and needs IS38 software; on Golf R/S3 it's a like-for-like replacement (gain 0).",
+          "stages": ["s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_cts_jb600", "brand": "CTS Turbo", "label": "JB-600 Journal Bearing Hybrid", "short": "CTS JB-600",
+          "price": 1499.99, "salePrice": 1349.99,
+          "buyUrl": "https://ctsturbo.com/product/cts-turbo-jb-600-journal-bearing-hybrid-turbocharger-for-mqb-platform-2015-2020/", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "CTS: 'approximately 600 crank hp'; about 430–460 whp on 93 and 520–530 whp on E85. Capacity claims; recorded in tuneGains.ethanol, not as a per-model delta.", "gainSource": "https://ctsturbo.com/product/cts-turbo-jb-600-journal-bearing-hybrid-turbocharger-for-mqb-platform-2015-2020/",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "MQB EA888.3 2015–2020" },
+          "notes": "SKU CTS-TR-1015-2. Needs downpipe, intake, intercooler, wastegate actuator and hybrid-turbo tuning (not included).",
+          "stages": ["s3_hybrid"]
+        },
+        {
+          "id": "20t_apr_s3_mk8", "brand": "APR", "label": "Stage 3+ Turbo System (Mk8 R / 8Y S3)", "short": "APR Stage 3+",
+          "price": null, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/apr-stage-3-system-vw-audi-mk8-8y-golf-r-s3-t4100011", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk8_golf_r", "audi_8y_s3"] },
+          "notes": "T4100011. The only Mk8 turbo option seen.",
+          "stages": ["big_single"]
+        }
+      ],
+      "gapNote": "APR EFR/DTR kits for Gen3 MQB exist (APR charge pipes 'for EFR7163 only' / 'for DTR6054 only' in search) but the turbo kits weren't priced. CTS BB-550 and BOSS600 are discontinued (CTS pages)."
+    },
+    {
+      "id": "hpfp", "reused": true, "cat": "Fueling", "name": "High-Pressure Fuel Pump Upgrade",
+      "desc": "Needed for ethanol and hybrid turbos.",
+      "requires": [], "recommends": ["flex_fuel"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_autotech_hpfp_g3", "brand": "Autotech", "label": "High Volume Fuel Pump (Gen3 TSI/TFSI)", "short": "Autotech HPFP",
+          "price": 339.95, "salePrice": 295.96,
+          "buyUrl": "https://ctsturbo.com/product/autotech-high-volume-fuel-pump-gen-3-tsi-tfsi/", "candidateUrl": "", "linkStatus": "fetched-200 (CTS Turbo, retailer)",
+          "gains": {}, "gainBasis": "No flow figure on the page.", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "Mk7 GTI/Golf R, 8V A3/S3 (EA888 Gen3)" },
+          "notes": "SKU 10.127.203K. Needs an assembly tool and tuning. CTS's category page title says it also fits '8V RS3, 8S TTRS'; the product page says it does NOT fit 2018+ RS3/TT RS. Trust the product page.",
+          "stages": ["s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_cts_lpfp_s3", "brand": "CTS Turbo", "label": "Stage 3 Fuel Pump Upgrade Kit (MQB)", "short": "CTS Fuel Pump S3",
+          "price": null, "salePrice": null, "priceNote": "CA$531.96 on CTS's category page.",
+          "buyUrl": "", "candidateUrl": "https://ctsturbo.com/product/cts-turbo-stage-3-fuel-pump-kit-mk7-b9a4-a5/", "linkStatus": "search-only (listed on a fetched CTS category page)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3", "audi_b9_a4_20t"], "years": "MQB 2015–2019; slug mentions B9 A4/A5" },
+          "notes": "Likely an in-tank (low-pressure) pump kit, not an HPFP, from the name. If so it belongs in a fuel_lines/lpfp slot. Human check.",
+          "stages": ["s3_hybrid"]
+        }
+      ]
+    },
+    {
+      "id": "port_inj", "reused": true, "cat": "Fueling", "name": "Port Injection Kit",
+      "desc": "Adds port injectors to the Gen3 for big-turbo/E85 fueling.",
+      "requires": [], "recommends": ["flex_fuel", "turbo_upgrade"], "conflicts": [],
+      "requiresNote": "4.0T requires ecu_custom; CTS says 'proper tuning software is required' without naming a stage. Leave requires empty and use fit needsWhy.",
+      "variants": [
+        {
+          "id": "20t_cts_mpi", "brand": "CTS Turbo", "label": "Multi-Port Injection Upgrade Kit (980cc)", "short": "CTS MPI 980cc",
+          "price": 849.99, "salePrice": 722.49,
+          "buyUrl": "https://ctsturbo.com/product/cts-turbo-mk7-vw-audi-ea888-gen-3-port-injection-kit/", "candidateUrl": "", "linkStatus": "fetched-200",
+          "gains": {}, "gainBasis": "'Up to 500 hp' fueling capacity.", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "GTI 2015–2021, Golf R 2015–2020, A3/S3 2015–2021; not Mk8" },
+          "notes": "CTS-FPK-005-980. Intake manifold and ECU wiring must be modified; experienced installer recommended.",
+          "stages": ["s3_hybrid"]
+        }
+      ],
+      "gapNote": "One variant."
+    },
+    {
+      "id": "flex_fuel", "reused": true, "cat": "Fueling", "name": "Flex Fuel Kit",
+      "desc": "Ethanol content sensor for blend-reading files.",
+      "requires": [], "recommends": ["hpfp"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_cobb_flex", "brand": "COBB", "label": "Flex Fuel Upgrade Kit (3V2650)", "short": "COBB Flex",
+          "price": 245.00, "salePrice": null, "priceNote": "Retailers $225–$245 (search text).",
+          "buyUrl": "", "candidateUrl": "https://www.cobbtuning.com/products/flex-fuel/flex-fuel-upgrade-kit-for-volkswagen-mk7-mk7-5-gti-jetta-a7-gli-mk7-mk7-5-golf-r-audi-a3-s3-8v", "linkStatus": "search-only (403)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"], "years": "USDM only" },
+          "notes": "Needs a COBB flex OTS map or a protune (fit: needsVariant 20t_cobb_ap_mk7r, as the 4.0T cobb_flex).",
+          "stages": ["s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_ie_trueflex", "brand": "Integrated Engineering", "label": "TrueFlex Sensor Harness Kit (MQB)", "short": "IE TrueFlex",
+          "price": 241.99, "salePrice": null, "priceNote": "One retailer (search text).",
+          "buyUrl": "", "candidateUrl": "https://performancebyie.com/products/ie-trueflex-sensor-harness-for-mqb-engines", "linkStatus": "search-only (429)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_gti", "vw_mk75_gti", "vw_mk7_golf_r", "audi_8v_s3"] },
+          "notes": "Needs an IE TrueFlex ethanol tune.",
+          "stages": ["s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_fuelit_mk8", "brand": "Fuel-It!", "label": "Bluetooth Flex Fuel Kit (Mk8)", "short": "Fuel-It Flex",
+          "price": 479.95, "salePrice": null,
+          "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/fuel-it-bluetooth-flex-fuel-kit-vw-mk8-golf-r-gti", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk8_gti", "vw_mk8_golf_r"], "years": "2021+ Mk8" },
+          "stages": ["s1", "s2"]
+        }
+      ]
+    },
+    {
+      "id": "catback", "reused": true, "cat": "Exhaust", "name": "Cat-Back Exhaust",
+      "desc": "Sound; small flow gain.",
+      "requires": [], "recommends": ["downpipe"], "conflicts": [],
+      "variants": [
+        {
+          "id": "20t_awe_track_mk75r", "brand": "AWE", "label": "Track Edition Exhaust (Mk7.5 Golf R)", "short": "AWE Track",
+          "price": 1521.05, "salePrice": 1445.00, "priceNote": "US retailer (search text); range $1,340–$1,485 across retailers.",
+          "buyUrl": "", "candidateUrl": "https://www.fastuningstore.com/products/awe-tuning-track-edition-exhaust-vw-mk7-5-golf-r-2018-2019", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_golf_r"], "years": "Mk7.5 Golf R 2018–2019 (Mk7 pre-facelift version is a separate SKU)" },
+          "notes": "3015-43148 (diamond black 102mm).",
+          "stages": ["stock", "s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_milltek_cb_mk7r", "brand": "Milltek", "label": "Cat-Back (Mk7 Golf R, race / valved)", "short": "Milltek Cat-Back",
+          "price": null, "salePrice": null, "priceNote": "US retailer range $1,676.69–$2,796.98 by variant (search text). Variant (GPF/non-GPF, resonated, valved) must be chosen before a single price makes sense.",
+          "buyUrl": "", "candidateUrl": "https://bulletproofautomotive.com/?p=364702", "linkStatus": "search-only",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk7_golf_r"] },
+          "stages": ["stock", "s1", "s2", "s3_hybrid"]
+        },
+        {
+          "id": "20t_cts_cb_mk75gti", "brand": "CTS Turbo", "label": "MK7.5 GTI 3\" Cat-Back", "short": "CTS GTI Cat-Back",
+          "price": null, "salePrice": null, "priceNote": "CA$1,150.20 on CTS's category page.",
+          "buyUrl": "", "candidateUrl": "https://ctsturbo.com/product/cts-turbo-mk7-gti-3-cat-back-exhaust/", "linkStatus": "search-only (listed on a fetched CTS category page)",
+          "gains": {}, "gainBasis": "", "gainSource": "",
+          "fit": { "models": ["vw_mk75_gti"] },
+          "stages": ["stock", "s1", "s2", "s3_hybrid"]
+        }
+      ]
+    }
+  ],
+
+  "tuneGains": {
+    "note": "Vendor-stated crank figures unless marked. Not guarantees. Gen3 and Gen4 are listed separately.",
+    "stages": [
+      { "stage": "s1", "vendor": "Unitronic", "model": "Mk7 GTI (IS20)", "fuel": "91", "stock": [210, 258], "tuned": [297, 346], "source": "https://www.getunitronic.com/ecu-tuning/Volkswagen-GTI-20L-TSI-EA888-2015-2015-stage1" },
+      { "stage": "s1", "vendor": "Unitronic", "model": "Mk7.5 Golf R (IS38)", "fuel": "91", "stock": [292, 280], "tuned": [355, 338], "source": "https://www.getunitronic.com/ecu-tuning/vw-golfr-20l-tsi-gen3-2018-stage1" },
+      { "stage": "s2", "vendor": "Unitronic", "model": "Mk7.5 Golf R (IS38)", "fuel": "93", "stock": [292, 280], "tuned": [397, 368], "source": "https://www.getunitronic.com/ecu-tuning/vw-golfr-20l-tsi-gen3-2018-stage2" },
+      { "stage": "s1 → s2 (+downpipe)", "vendor": "034Motorsport", "model": "IS38 Golf R / S3", "fuel": "91", "stock": null, "tuned": [[338, 366], [358, 382]], "source": "https://www.034motorsport.com/cast-stainless-steel-racing-downpipe-8v-audi-a3-s3-mkvii-volkswagen-golf-r.html" },
+      { "stage": "s1 → s2 (+downpipe)", "vendor": "034Motorsport", "model": "IS20 GTI / A3", "fuel": "91", "stock": null, "tuned": [[294, 334], [302, 341]], "source": "https://www.034motorsport.com/cast-stainless-steel-racing-downpipe-8v-audi-a3-s3-mkvii-volkswagen-golf-r.html" },
+      { "stage": "s1", "vendor": "Unitronic", "model": "Mk8 Golf R", "fuel": "91", "stock": [315, 310], "tuned": [386, 367], "requires": "Unitronic TCU + intercooler for advertised figure", "source": "https://www.getunitronic.com/ecu-tuning/vw-mk8-golfr-2022" },
+      { "stage": "s1+", "vendor": "Unitronic", "model": "Mk8 Golf R", "fuel": "93", "stock": [315, 310], "tuned": [446, 410], "requires": "Unitronic TCU + intercooler", "source": "https://www.getunitronic.com/ecu-tuning/vw-mk8-golfr-2022-stage1plus" },
+      { "stage": "s2", "vendor": "APR", "model": "Mk8 Golf R / 8Y S3", "fuel": "93", "stock": [349, 322], "stockNote": "APR measured", "tuned": [416, 407], "source": "https://goapr.com/blog/post/apr_2022_vw_golf_r_and_audi_s3_ecu_upgrades_are_here_global_/", "linkStatus": "search-only" }
+    ],
+    "ethanol": [
+      { "platform": "MQB Gen3 on CTS JB-600 hybrid", "from": "93", "to": "E85", "whp": [60, 100], "evidence": "CTS: about 430–460 whp on 93 vs 520–530 whp on E85 (vendor capacity statement, WHEEL hp, varies by dyno). My subtraction of range ends: +60 to +100 whp.", "source": "https://ctsturbo.com/product/cts-turbo-jb-600-journal-bearing-hybrid-turbocharger-for-mqb-platform-2015-2020/" }
+    ],
+    "ethanolNote": "Note the ethanol row is in whp, unlike the 4.0T rows (crank). Jun: label the unit or convert with the platform loss once it exists.",
+    "rollingAnchor": null,
+    "rollingAnchorNote": "APR has a stock Mk7 Golf R 60-130 (18.428 s) on its 'MK7 Golf R Acceleration' blog; the tuned figure on the same page wasn't readable (403). A human could fill this from that one page."
+  },
+
+  "legalFlags": [
+    "Trademarks: 'GTI', 'Golf R', 'DSG' are Volkswagen marks; 'S3', 'quattro', 'S tronic' are Audi's. A board that names VW models is still nominative use, but 'EA888' is VW's internal engine code — using it as a board name is descriptive, not a brand, but counsel should glance at it with the D6 brand review. No VW/Audi logos.",
+    "Downpipes: 034 'not legal for highway or street vehicles', CTS 'sold for competition use'. Same counsel item as the 4.0T.",
+    "COBB flex kit and Accessport: 'USDM only'; some COBB packages are CARB EO'd and some aren't (not checked). If the app ever shows 'street legal' badges, it must not infer them.",
+    "Mk8/8Y ECU and TCU unlocks: vendor-specific procedures; UI should say 'unlock required' where the vendor page does."
+  ],
+
+  "gapsForJun": [
+    "Fit lists mostly stop at Gen3 MQB. Mk8 GTI, Mk8.5 Golf R, 8Y S3 and the B9 A4 rows will show few or no parts. Recommend hiding B9 A4 rows until a B9 2.0T pass.",
+    "Thin slots: cai (2), intercooler (2, Gen3 only), port_inj (1).",
+    "Two CTS prices exist only in CAD; I left price null rather than convert.",
+    "One stock 60-130 (Mk7 Golf R, low). Board probably leads with ¼ mile here (Dani's call)."
+  ]
+}
