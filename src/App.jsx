@@ -23,6 +23,7 @@ import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib
 import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
+import { CarPhotosEditor, CarPhotoStrip } from "./components/CarPhotos.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 
@@ -3764,7 +3765,7 @@ function getInitials(name) {
 // Bottom-sheet preview of a build's public profile page.
 // Opened by the owner (Profile → "Preview public page →") or community browsers
 // (Board → Builds → tap a card).
-function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [], onLinkCopied }) {
+function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, board = [], onLinkCopied, photoOwnerId = null, photosPrivate = false }) {
   const [pubTab, setPubTab] = useState("build");
   const dialogRef = useDialog(onClose);
   const uid = useId();
@@ -3805,6 +3806,7 @@ function PublicPageSheet({ profile, installedMap, bestRun60130, runs, onClose, b
             {profile.color ? ` · ${profile.color}` : ""}
           </div>
         </div>
+        <CarPhotoStrip sb={sb} ownerId={photoOwnerId} year={profile.year} carLabel={model.label} privateNote={photosPrivate} />
         <div className="pub-stats-row">
           <div className="pub-stat-cell">
             <div className="pub-stat-val">{bestTime}</div>
@@ -5915,6 +5917,14 @@ Fields to extract:
         </button>
       </div>
 
+      {/* ── CAR PHOTOS ── signed-in owners only (storage is keyed to auth.uid()). */}
+      <CarPhotosEditor sb={sb} userId={authUser?.id || null} year={profile.year} carLabel={currentModel.label}
+        isPublic={!!profile.public} onEvent={track}
+        onSignIn={() => {
+          const el = document.getElementById(`${formUid}-pemail`) || document.querySelector(".pfx-acct");
+          el?.scrollIntoView({ block: "center" }); el?.focus?.();
+        }} />
+
       {/* ── PUBLIC PAGE ── */}
       <h2 className="pfx-h2">Public page</h2>
       <button type="button" className="pfx-row" onClick={() => openOwnPublicPage("profile_row")}>
@@ -6889,6 +6899,8 @@ Fields to extract:
           bestRun60130={verifiedBest}
           runs={runs}
           board={liveLeaderboard}
+          photoOwnerId={authUser?.id || null}
+          photosPrivate={!profile.public}
           onClose={()=>setShowPublicPage(false)}
           onLinkCopied={()=>track("share_link_copied", { surface: "public_sheet", is_owner: true,
             has_verified_run: !!verifiedBest, has_build: numInst > 0 })}
@@ -6903,6 +6915,7 @@ Fields to extract:
           bestRun60130={viewedBuild.bestT60130 != null ? { time: viewedBuild.bestT60130 } : null}
           runs={viewedBuild.runs || []}
           board={liveLeaderboard}
+          photoOwnerId={viewedBuild.user_id || null}
           onClose={()=>setViewedBuild(null)}
           onLinkCopied={()=>track("share_link_copied", { surface: "public_sheet", is_owner: false,
             has_verified_run: viewedBuild.bestT60130 != null,

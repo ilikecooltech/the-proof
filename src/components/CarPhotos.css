@@ -1,0 +1,51 @@
+/* Car photos (Profile editor + public page strip). Tokens and the .pfx-h2 /
+   .pfx-acct-cta patterns come from the app's stylesheet in App.jsx. v4: radius
+   6 on rows/buttons, 8 on cards; no shadows; 44px targets; no glyph emoji. */
+
+.cph{margin:0}
+.cph .pfx-h2{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+.cph-count{font-weight:400;letter-spacing:.08em;color:var(--text-3)}
+
+.cph-grid{list-style:none;margin:0;padding:0;display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.cph-tile{min-width:0;display:flex;flex-direction:column;gap:4px}
+.cph-img{display:block;width:100%;aspect-ratio:4/3;object-fit:cover;
+  border:1px solid var(--line-strong);border-radius:var(--r-row);background:var(--surface)}
+.cph-remove{min-height:44px;width:100%;border:1px solid var(--line-control);border-radius:var(--r-row);
+  background:transparent;color:var(--text-2);font-family:var(--font-mono);font-size:10px;
+  letter-spacing:.08em;text-transform:uppercase;cursor:pointer;padding:0 4px}
+.cph-remove[aria-expanded="true"]{border-color:var(--danger-bd);color:var(--danger)}
+.cph-remove:disabled{cursor:default;color:var(--text-3);border-color:var(--line)}
+
+.cph-add{width:100%;aspect-ratio:4/3;min-height:44px;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:2px;border:1px dashed var(--line-control);
+  border-radius:var(--r-row);background:var(--surface);color:var(--text);cursor:pointer;
+  font-family:var(--font-ui);font-weight:600;font-size:13px;line-height:1.2;padding:4px}
+.cph-add-plus{font-family:var(--font-mono);font-size:18px;line-height:1;color:var(--action)}
+.cph-pending{aspect-ratio:4/3;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:var(--r-row);background:var(--surface)}
+.cph-pending-lbl{font-family:var(--font-mono);font-size:10px;letter-spacing:.08em;
+  text-transform:uppercase;color:var(--text-2)}
+
+.cph-confirm{margin-top:8px;padding:10px 12px;border:1px solid var(--danger-bd);
+  border-radius:var(--r-card);background:var(--danger-bg);display:flex;flex-wrap:wrap;
+  align-items:center;justify-content:space-between;gap:8px}
+.cph-confirm-q{font-size:13px;line-height:1.4;color:var(--text-hi);flex:1 1 160px;min-width:0}
+.cph-confirm-btns{display:flex;gap:8px;flex:none}
+.cph-confirm .pfx-acct-cta{margin-top:0}
+.cph-confirm .cph-del{border-color:var(--danger-bd);color:var(--danger)}
+
+.cph-hint{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--text-2);text-wrap:pretty}
+.cph-err{margin:8px 0 0;font-size:12.5px;line-height:1.45;color:var(--danger)}
+
+.cph-signin{border:1px solid var(--line-strong);border-radius:var(--r-card);
+  background:var(--surface);padding:11px 13px}
+.cph-signin-body{margin:0;font-size:12.5px;line-height:1.45;color:var(--text-2);text-wrap:pretty}
+.cph-signin .cph-signin-cta{margin-top:9px}
+
+/* Public page sheet: full-bleed under the hero, three across. */
+.cph-strip{list-style:none;margin:0;padding:10px 16px;display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;background:var(--surface-raised)}
+.cph-strip-item{min-width:0}
+.cph-strip-note{margin:0;padding:8px 16px;font-size:12px;line-height:1.45;color:var(--text-2);
+  background:var(--surface-raised)}
