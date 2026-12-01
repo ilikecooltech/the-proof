@@ -154,7 +154,9 @@ test("BUG-065 (D3 → A): no own run is told it ranks; it would place, pinned an
   assert.ok(you.includes('lb-rank lb-rank-notime') && !/padStart\(2/.test(you), you);
   assert.ok(you.includes("WOULD PLACE #{place}"));
   // Profile says "Would place", not "Rank", when it shows a number.
-  assert.ok(app.includes('{myRank ? "Would place" : "Rank"}'));
+  assert.ok(app.includes('<span className="pfx-stat-lbl">Would place</span>'));
+  // The place leads the YOU row's spec line, so the ellipsis never cuts it (re-gate).
+  assert.ok(you.indexOf("WOULD PLACE #{place}") < you.indexOf("currentModel.label"), you);
 });
 
 test("every own-run proof label in App.jsx goes through the unchecked check", () => {

@@ -5910,7 +5910,7 @@ Fields to extract:
           <span className="pfx-stat">
             <span className={`pfx-stat-val${myRank ? "" : " pfx-none"}`}>{myRank ? `#${myRank}` : "—"}</span>
             {/* BUG-065 / D3 → A: user runs aren't ranked at launch. */}
-            <span className="pfx-stat-lbl">{myRank ? "Would place" : "Rank"}</span>
+            <span className="pfx-stat-lbl">Would place</span>
           </span>
           <span className="pfx-stat">
             <span className="pfx-stat-val">{numInst}</span>
@@ -5950,7 +5950,7 @@ Fields to extract:
         <button type="button" role="switch" aria-checked={rankMyRuns} className="pfx-row"
           onClick={() => setRankMyRuns(v => !v)}>
           <span className="pfx-row-body">
-            <span className="pfx-row-name">Rank my proven runs</span>
+            <span className="pfx-row-name">Pin my proven runs to the board</span>
             <span className="pfx-row-sub">datalogged runs only</span>
           </span>
           <span className={`pfx-pill${rankMyRuns ? " on" : ""}`} aria-hidden="true"><span className="pfx-thumb" /></span>
@@ -6347,8 +6347,9 @@ Fields to extract:
             <span className="lb-mid">
               <span className="lb-name">YOU · {(profile.nickname || profile.name || "your build").toUpperCase()}</span>
               <span className="lb-spec">
-                {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()} · WOULD PLACE #{place}
-                {gap != null ? ` · ${gap}s TO #${ahead.rank}` : ""}
+                {/* BUG-065 re-gate: the place leads the line, which ellipsizes at
+                    375/320, so it's never the part that gets cut. */}
+                WOULD PLACE #{place}{gap != null ? ` · ${gap}s TO #${ahead.rank}` : ""} · {currentModel.label.toUpperCase()} · {stageLabel.toUpperCase()}
               </span>
             </span>
             <span className="lb-right">
