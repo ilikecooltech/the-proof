@@ -248,6 +248,21 @@ export function busyHintFor(visBusy, userId) {
   return visBusy && userId && visBusy.uid === userId ? visBusy.hint : null;
 }
 
+// BUG-096: a photo add or remove belongs to the user who started it, the same
+// way BUG-077 treats Show/Hide them. After each await, the editor goes on (and
+// says "Photo added." / shows an error / fires car_photo_added or
+// car_photo_removed / moves focus) only if that same user is still signed in.
+//   → "report" | "drop"
+export function photoChangeOutcome({ startedFor, currentUser } = {}) {
+  return startedFor && startedFor === currentUser ? "report" : "drop";
+}
+
+// The editor's "Preparing…/Uploading…/Removing…" state ({ uid, kind }) is
+// only shown to the user whose change it is. → the kind, or null.
+export function photoBusyFor(busy, userId) {
+  return busy && userId && busy.uid === userId ? busy.kind : null;
+}
+
 // The owner's preview of their public page: show the photos only when the row
 // is confirmed public; otherwise say why not, without guessing.
 //   → "show" | "until-public" | "hidden" | "checking" | "unknown"

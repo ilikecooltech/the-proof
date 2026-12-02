@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import "./CarPhotos.css";
-import { MAX_CAR_PHOTOS, canAddPhoto, photoAlt, focusAfterRemove, visibilityWriteOutcome, busyHintFor } from "../lib/carPhotos.js";
+import { MAX_CAR_PHOTOS, canAddPhoto, photoAlt, focusAfterRemove, visibilityWriteOutcome, busyHintFor, photoChangeOutcome, photoBusyFor } from "../lib/carPhotos.js";
 import { reencodePhoto, PhotoError } from "../lib/reencodePhoto.js";
 import { listCarPhotos, uploadCarPhoto, removeCarPhoto } from "../lib/carPhotosApi.js";
 
@@ -77,7 +77,10 @@ export function CarPhotosEditor({
   const focusAfter = useRef(null);                 // { version, removedIndex } after a remove
   const [version, setVersion] = useState(0);
   const { photos, loaded, failed, loadedVersion } = usePhotos(sb, userId, version);
-  const [busy, setBusy] = useState(null);         // null | "preparing" | "uploading" | "removing"
+  // { uid, id, kind }: kind is "preparing" | "uploading" | "removing". Only shown
+  // to the user whose change it is (BUG-096).
+  const [busyOp, setBusyOp] = useState(null);
+  const busy = photoBusyFor(busyOp, userId);
   const [error, setError] = useState("");
   const [status, setStatus] = useState("");
   const [confirming, setConfirming] = useState(null);   // photo path awaiting "Remove?"
@@ -91,14 +94,22 @@ export function CarPhotosEditor({
   const focusHint = useRef(false);
   // Who is signed in right now, for writes that come back later (BUG-077).
   const currentUserRef = useRef(userId);
-  useEffect(() => { currentUserRef.current = userId; focusHint.current = false; }, [userId]);
-  // A different user starts with no busy state and no announcement left over
-  // from the last one. (Adjusting state during render, not in an effect.)
+  useEffect(() => {
+    currentUserRef.current = userId;
+    focusHint.current = false;
+    focusAfter.current = null;          // BUG-096: no focus move left over from the last user
+  }, [userId]);
+  // A different user starts with no busy state, error, open "Remove?" or
+  // announcement left over from the last one (BUG-077, BUG-096). (Adjusting
+  // state during render, not in an effect.)
   const [shownFor, setShownFor] = useState(userId);
   if (shownFor !== userId) {
     setShownFor(userId);
     setVisBusy(null);
     setStatus("");
+    setBusyOp(null);
+    setError("");
+    setConfirming(null);
   }
 
   useEffect(() => { if (confirming) keepRef.current?.focus(); }, [confirming]);
@@ -169,28 +180,38 @@ export function CarPhotosEditor({
     if (!file) return;
     setError(""); setConfirming(null);
     if (!canAddPhoto(count)) { setError(`You can add up to ${MAX_CAR_PHOTOS} photos.`); return; }
+    const op = { uid: userId, id: {} };
+    // BUG-096: after each await, go on only if the same user is signed in.
+    const mine = () => photoChangeOutcome({ startedFor: op.uid, currentUser: currentUserRef.current }) === "report";
     try {
-      setBusy("preparing"); setStatus("Preparing photo…");
+      setBusyOp({ ...op, kind: "preparing" }); setStatus("Preparing photo…");
       const { blob } = await reencodePhoto(file);
-      setBusy("uploading"); setStatus("Uploading photo…");
-      await uploadCarPhoto(sb, userId, blob, count);
+      if (!mine()) return;               // never sent: someone else is signed in now
+      setBusyOp({ ...op, kind: "uploading" }); setStatus("Uploading photo…");
+      await uploadCarPhoto(sb, op.uid, blob, count);
+      if (!mine()) return;
       onEvent?.("car_photo_added", { count: count + 1 });
       setStatus("Photo added.");
       setVersion(v => v + 1);
     } catch (err) {
       if (!(err instanceof PhotoError)) console.warn("car photos: add failed", err);
+      if (!mine()) return;
       setStatus("");
       setError(plainError(err));
     } finally {
-      setBusy(null);
+      // Only clear our own busy state; a newer change may have replaced it.
+      setBusyOp(cur => (cur?.id === op.id ? null : cur));
     }
   }
 
   async function doRemove(path) {
     const removedIndex = photos.findIndex(p => p.path === path);
-    setError(""); setBusy("removing"); setStatus("Removing photo…");
+    const op = { uid: userId, id: {} };
+    const mine = () => photoChangeOutcome({ startedFor: op.uid, currentUser: currentUserRef.current }) === "report";
+    setError(""); setBusyOp({ ...op, kind: "removing" }); setStatus("Removing photo…");
     try {
       await removeCarPhoto(sb, path);
+      if (!mine()) return;               // BUG-096: the new user hears nothing about it
       onEvent?.("car_photo_removed", { count: Math.max(0, count - 1) });
       setStatus("Photo removed.");
       setConfirming(null);
@@ -198,10 +219,11 @@ export function CarPhotosEditor({
       setVersion(version + 1);
     } catch (err) {
       console.warn("car photos: remove failed", err);
+      if (!mine()) return;
       setStatus("");
       setError(plainError(err));
     } finally {
-      setBusy(null);
+      setBusyOp(cur => (cur?.id === op.id ? null : cur));
     }
   }
 

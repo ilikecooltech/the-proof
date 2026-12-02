@@ -6,7 +6,7 @@ import {
   checkPhotoFile, fitLongEdge, photoPath, canAddPhoto, slotsLeft, photosFromList, photoAlt,
   visibilityRow, focusAfterRemove, CAR_PHOTO_VISIBILITY_TABLE,
   initialPhotoVisibility, photoVisibilityReducer, photoVisibilityHint, previewPhotoState,
-  visibilityWriteOutcome, busyHintFor,
+  visibilityWriteOutcome, busyHintFor, photoChangeOutcome, photoBusyFor,
   isJpeg, jpegSegments, hasExif, hasGps, stripJpegMetadata,
   MAX_CAR_PHOTOS, MAX_INPUT_BYTES, MAX_UPLOAD_BYTES, TARGET_UPLOAD_BYTES, LONG_EDGE, QUALITY_LADDER,
 } from "./carPhotos.js";
@@ -474,4 +474,26 @@ test("preview: a pending read is 'checking', never 'unknown' (BUG-078)", () => {
   assert.equal(previewPhotoState({ profilePublic: true, vis: run([{ type: "read_start", uid: "u-1" }], known) }), "hidden");
   // Pending never shows the photos.
   for (const p of [true, false]) assert.notEqual(previewPhotoState({ profilePublic: p, vis: initialPhotoVisibility("u-1") }), "show");
+});
+
+// ── BUG-096: a photo add/remove belongs to the user who started it ──────────
+test("photo add/remove: only the user who started it hears about it (BUG-096)", () => {
+  assert.equal(photoChangeOutcome({ startedFor: "u-a", currentUser: "u-a" }), "report");
+  // B signed in while A's upload/remove was out (or A's photo was still being
+  // prepared): no "Photo added."/"Photo removed.", no error, no event, no focus.
+  assert.equal(photoChangeOutcome({ startedFor: "u-a", currentUser: "u-b" }), "drop");
+  // Signed out meanwhile.
+  assert.equal(photoChangeOutcome({ startedFor: "u-a", currentUser: null }), "drop");
+  assert.equal(photoChangeOutcome({ startedFor: null, currentUser: null }), "drop");
+  assert.equal(photoChangeOutcome(), "drop");
+});
+
+test("photo add/remove: the Preparing/Uploading/Removing state is only shown to its own user (BUG-096)", () => {
+  const busy = { uid: "u-a", id: {}, kind: "uploading" };
+  assert.equal(photoBusyFor(busy, "u-a"), "uploading");
+  // B must not see A's "Uploading…" tile, and keeps Add photo.
+  assert.equal(photoBusyFor(busy, "u-b"), null);
+  assert.equal(photoBusyFor(busy, null), null);
+  assert.equal(photoBusyFor(null, "u-a"), null);
+  assert.equal(photoBusyFor({ uid: null, kind: "removing" }, null), null);
 });
