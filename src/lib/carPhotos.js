@@ -250,10 +250,13 @@ export function busyHintFor(visBusy, userId) {
 
 // The owner's preview of their public page: show the photos only when the row
 // is confirmed public; otherwise say why not, without guessing.
-//   → "show" | "until-public" | "hidden" | "unknown"
+//   → "show" | "until-public" | "hidden" | "checking" | "unknown"
+// "checking" while the read hasn't answered yet (BUG-078); "unknown" only
+// once it has actually failed.
 export function previewPhotoState({ profilePublic, vis } = {}) {
   const v = vis || initialPhotoVisibility();
   if (v.status === "known" && v.isPublic === true) return "show";
+  if (v.status === "idle" || v.status === "loading") return "checking";
   if (v.status !== "known") return "unknown";
   return profilePublic === true ? "hidden" : "until-public";
 }

@@ -293,6 +293,7 @@ export function CarPhotoStrip({ sb, ownerId, year, carLabel, state = "show" }) {
       <p className="cph-strip-note">
         {state === "until-public" ? `${these} ${n === 1 ? "shows" : "show"} here once your build is public.`
           : state === "hidden" ? `${these} ${n === 1 ? "is" : "are"} hidden from visitors. Show ${n === 1 ? "it" : "them"} from Car photos in Profile.`
+          : state === "checking" ? `Checking whether visitors can see ${n === 1 ? "your photo" : "your photos"}…`
           : `We couldn’t check whether visitors can see ${n === 1 ? "your photo" : "your photos"}.`}
       </p>
     );

@@ -455,3 +455,23 @@ test("visibility write: the Showing…/Hiding… state is only shown to its own 
   assert.equal(busyHintFor(null, "u-a"), null);
   assert.equal(busyHintFor({ uid: null, hint }, null), null);
 });
+
+// ── BUG-078: the preview says "couldn't check" only after a real failure ────
+test("preview: a pending read is 'checking', never 'unknown' (BUG-078)", () => {
+  assert.equal(previewPhotoState({ profilePublic: true, vis: initialPhotoVisibility("u-1") }), "checking");
+  assert.equal(previewPhotoState({ profilePublic: true, vis: run([{ type: "read_start", uid: "u-1" }]) }), "checking");
+  assert.equal(previewPhotoState({ profilePublic: false, vis: undefined }), "checking");
+  // The case Sofia hit: the first read failed, then a re-read is in flight.
+  const failed = run([{ type: "read_start", uid: "u-1" }, { type: "read_failed", uid: "u-1", since: 0 }]);
+  assert.equal(previewPhotoState({ profilePublic: true, vis: failed }), "unknown");
+  const retrying = run([{ type: "read_start", uid: "u-1" }], failed);
+  assert.equal(previewPhotoState({ profilePublic: true, vis: retrying }), "checking");
+  // …and it answers.
+  assert.equal(previewPhotoState({ profilePublic: true, vis: run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: true }], retrying) }), "show");
+  assert.equal(previewPhotoState({ profilePublic: true, vis: run([{ type: "read_failed", uid: "u-1", since: 0 }], retrying) }), "unknown");
+  // A re-read after a confirmed value keeps showing that value, not "checking".
+  const known = run([{ type: "read_ok", uid: "u-1", since: 0, isPublic: false }]);
+  assert.equal(previewPhotoState({ profilePublic: true, vis: run([{ type: "read_start", uid: "u-1" }], known) }), "hidden");
+  // Pending never shows the photos.
+  for (const p of [true, false]) assert.notEqual(previewPhotoState({ profilePublic: p, vis: initialPhotoVisibility("u-1") }), "show");
+});
