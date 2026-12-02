@@ -5925,6 +5925,14 @@ Fields to extract:
       return { tone: "claim", label: "▲ SAVES AS A CLAIM",
         text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
     }
+    // BUG-084 f: an edit that keeps a verified run verified. The new-run
+    // "enters the board at #N" line (BUG-065's copy) doesn't describe an edit:
+    // the run is already saved, and it may be video-only. Placeholder, Jun;
+    // pending Theo.
+    if (editingRun) {
+      return { tone: "ok", label: "✓ STAYS VERIFIED",
+        text: "Nothing measured changed, so this run stays verified." };
+    }
     // Which board: the class the build's own turbo puts it in, read the same
     // way every leaderboard row is classified.
     const turboVariant = installedMap.turbo_upgrade
