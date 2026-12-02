@@ -6033,9 +6033,15 @@ Fields to extract:
               and the splits come from it rather than from typing — which is
               the ingest-side answer to a mistyped 60–130 (09). */}
           {editingRun ? (
-            <p className="rf-edit-evidence">
-              The screenshot and datalog on this run can't be changed here.
-            </p>
+            // BUG-084 e: only name evidence the run has. A datalog brings its
+            // own splits, so splits without a datalog came from a screenshot.
+            editingRun.datalog || Object.keys(editingRun.splits || {}).length > 0 ? (
+              <p className="rf-edit-evidence">
+                {editingRun.datalog
+                  ? "The datalog on this run can't be changed here."
+                  : "The screenshot read on this run can't be changed here."}
+              </p>
+            ) : null
           ) : (<>
           <h3 className="rf-h3">Datalog · required to rank</h3>
           <input type="file" id={`${formUid}-datalog`} className="sr-only"
