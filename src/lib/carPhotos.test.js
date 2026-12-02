@@ -6,6 +6,7 @@ import {
   checkPhotoFile, fitLongEdge, photoPath, canAddPhoto, slotsLeft, photosFromList, photoAlt,
   visibilityRow, focusAfterRemove, CAR_PHOTO_VISIBILITY_TABLE,
   initialPhotoVisibility, photoVisibilityReducer, photoVisibilityHint, previewPhotoState,
+  visibilityWriteOutcome, busyHintFor,
   isJpeg, jpegSegments, hasExif, hasGps, stripJpegMetadata,
   MAX_CAR_PHOTOS, MAX_INPUT_BYTES, MAX_UPLOAD_BYTES, TARGET_UPLOAD_BYTES, LONG_EDGE, QUALITY_LADDER,
 } from "./carPhotos.js";
@@ -428,4 +429,29 @@ test("focusAfterRemove: no Add → the next photo's Remove, else the previous on
 test("focusAfterRemove: nothing left to focus (e.g. the reload failed) → the heading", () => {
   assert.deepEqual(focusAfterRemove({ removedIndex: 0, remaining: 0, canAdd: false }), { kind: "heading" });
   assert.deepEqual(focusAfterRemove(), { kind: "heading" });
+});
+
+// ── BUG-077: a Show/Hide them write belongs to the user who tapped it ───────
+test("visibility write: only the user who started it hears about it (BUG-077)", () => {
+  assert.equal(visibilityWriteOutcome({ startedFor: "u-a", currentUser: "u-a", ok: true }), "confirmed");
+  assert.equal(visibilityWriteOutcome({ startedFor: "u-a", currentUser: "u-a", ok: false }), "failed");
+  // B signed in while A's write was in flight: no status, focus or event.
+  assert.equal(visibilityWriteOutcome({ startedFor: "u-a", currentUser: "u-b", ok: true }), "drop");
+  assert.equal(visibilityWriteOutcome({ startedFor: "u-a", currentUser: "u-b", ok: false }), "drop");
+  // Signed out meanwhile.
+  assert.equal(visibilityWriteOutcome({ startedFor: "u-a", currentUser: null, ok: true }), "drop");
+  // No user at the start, or anything but literal true, never confirms.
+  assert.equal(visibilityWriteOutcome({ startedFor: null, currentUser: null, ok: true }), "drop");
+  assert.equal(visibilityWriteOutcome({ startedFor: "u-a", currentUser: "u-a", ok: "yes" }), "failed");
+  assert.equal(visibilityWriteOutcome(), "drop");
+});
+
+test("visibility write: the Showing…/Hiding… state is only shown to its own user (BUG-077)", () => {
+  const hint = { kind: "hidden", action: "show" };
+  const busy = { uid: "u-a", hint };
+  assert.equal(busyHintFor(busy, "u-a"), hint);
+  assert.equal(busyHintFor(busy, "u-b"), null);
+  assert.equal(busyHintFor(busy, null), null);
+  assert.equal(busyHintFor(null, "u-a"), null);
+  assert.equal(busyHintFor({ uid: null, hint }, null), null);
 });

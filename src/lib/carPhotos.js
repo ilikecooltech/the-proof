@@ -231,6 +231,23 @@ export function photoVisibilityHint({ profilePublic, vis } = {}) {
   return pagePublic ? { kind: "hidden", action: "show" } : { kind: "private", action: null };
 }
 
+// BUG-077: a Show/Hide them write belongs to the user who tapped it. When it
+// comes back, only that same user (still signed in) is told about it: the
+// status line, the focus move and car_photos_visibility_fixed. If the user
+// changed meanwhile (or signed out), the result is dropped here; the reducer
+// already keeps it off the new user's row state.
+//   → "confirmed" | "failed" | "drop"
+export function visibilityWriteOutcome({ startedFor, currentUser, ok } = {}) {
+  if (!startedFor || startedFor !== currentUser) return "drop";
+  return ok === true ? "confirmed" : "failed";
+}
+
+// The editor's "Showing…/Hiding…" state is only shown to the user whose write
+// it is. → the mismatch being fixed, or null.
+export function busyHintFor(visBusy, userId) {
+  return visBusy && userId && visBusy.uid === userId ? visBusy.hint : null;
+}
+
 // The owner's preview of their public page: show the photos only when the row
 // is confirmed public; otherwise say why not, without guessing.
 //   → "show" | "until-public" | "hidden" | "unknown"

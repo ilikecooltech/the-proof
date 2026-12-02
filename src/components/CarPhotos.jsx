@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
 import "./CarPhotos.css";
-import { MAX_CAR_PHOTOS, canAddPhoto, photoAlt, focusAfterRemove } from "../lib/carPhotos.js";
+import { MAX_CAR_PHOTOS, canAddPhoto, photoAlt, focusAfterRemove, visibilityWriteOutcome, busyHintFor } from "../lib/carPhotos.js";
 import { reencodePhoto, PhotoError } from "../lib/reencodePhoto.js";
 import { listCarPhotos, uploadCarPhoto, removeCarPhoto } from "../lib/carPhotosApi.js";
 
@@ -83,10 +83,23 @@ export function CarPhotosEditor({
   const [confirming, setConfirming] = useState(null);   // photo path awaiting "Remove?"
   const keepRef = useRef(null);
   const hintRef = useRef(null);
-  // The mismatch being fixed. Kept while the write is in flight, so the button
-  // (which has focus) stays put instead of flashing to "Checking…".
+  // The mismatch being fixed: { uid, hint }. Kept while the write is in
+  // flight, so the button (which has focus) stays put instead of flashing to
+  // "Checking…". Only shown to the user who started it (BUG-077).
   const [visBusy, setVisBusy] = useState(null);
+  const activeVisBusy = busyHintFor(visBusy, userId);
   const focusHint = useRef(false);
+  // Who is signed in right now, for writes that come back later (BUG-077).
+  const currentUserRef = useRef(userId);
+  useEffect(() => { currentUserRef.current = userId; focusHint.current = false; }, [userId]);
+  // A different user starts with no busy state and no announcement left over
+  // from the last one. (Adjusting state during render, not in an effect.)
+  const [shownFor, setShownFor] = useState(userId);
+  if (shownFor !== userId) {
+    setShownFor(userId);
+    setVisBusy(null);
+    setStatus("");
+  }
 
   useEffect(() => { if (confirming) keepRef.current?.focus(); }, [confirming]);
 
@@ -99,21 +112,23 @@ export function CarPhotosEditor({
   // Once a fix is confirmed the button goes away; put focus on the line that
   // replaced it (after that render, not before).
   useEffect(() => {
-    if (!focusHint.current || visBusy || hint.action) return;
+    if (!focusHint.current || activeVisBusy || hint.action) return;
     focusHint.current = false;
     hintRef.current?.focus();
-  }, [visBusy, hint.action, hint.kind]);
+  }, [activeVisBusy, hint.action, hint.kind]);
 
   async function doVisibility(h) {
-    if (visBusy || !onSetVisibility) return;
-    setVisBusy(h); setStatus("");
+    if (activeVisBusy || !onSetVisibility || !userId) return;
+    const write = { uid: userId, hint: h };
+    setVisBusy(write); setStatus("");
     const ok = await onSetVisibility(h.action === "show");
-    if (ok) {
-      onEvent?.("car_photos_visibility_fixed", { public: h.action === "show" });
-      setStatus(ACTION[h.action].done);
-      focusHint.current = true;
-    }
-    setVisBusy(null);
+    // Only clear our own busy state; a newer write may have replaced it.
+    setVisBusy(cur => (cur === write ? null : cur));
+    // BUG-077: if someone else is signed in now, they hear nothing about it.
+    if (visibilityWriteOutcome({ startedFor: write.uid, currentUser: currentUserRef.current, ok }) !== "confirmed") return;
+    onEvent?.("car_photos_visibility_fixed", { public: h.action === "show" });
+    setStatus(ACTION[h.action].done);
+    focusHint.current = true;
   }
 
   // BUG-073: the Remove button that had focus is gone, and "Add photo" only
@@ -191,7 +206,7 @@ export function CarPhotosEditor({
   }
 
   const confirmIdx = photos.findIndex(p => p.path === confirming);
-  const shownHint = visBusy || hint;
+  const shownHint = activeVisBusy || hint;
 
   return (
     <section className="cph" aria-labelledby={`${uid}-h`}>
@@ -250,9 +265,9 @@ export function CarPhotosEditor({
       {shownHint.action && ACTION[shownHint.action] ? (
         <div className="cph-vis">
           <p className="cph-vis-q">{HINT_TEXT[shownHint.kind]}</p>
-          <button type="button" className="pfx-acct-cta cph-vis-cta" aria-disabled={!!visBusy || undefined}
+          <button type="button" className="pfx-acct-cta cph-vis-cta" aria-disabled={!!activeVisBusy || undefined}
             onClick={() => doVisibility(shownHint)}>
-            {visBusy ? ACTION[shownHint.action].busy : ACTION[shownHint.action].label}
+            {activeVisBusy ? ACTION[shownHint.action].busy : ACTION[shownHint.action].label}
           </button>
         </div>
       ) : (
