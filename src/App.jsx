@@ -12,7 +12,7 @@ import {
 } from "./lib/stages.js";
 import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
-import { escapeUserNote, unescapeNoteLine, packedNoteLines } from "./lib/noteMarkers.js";
+import { escapeUserNote, unescapeNoteLine, packedNoteLines, parseMarkerJson, stringifyMarkerJson } from "./lib/noteMarkers.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { lossModel, soleLoss, drivetrainOfModel } from "./lib/units.js";
 import { curveFor } from "./lib/trapCurve.js";
@@ -31,6 +31,7 @@ import {
   changesSinceBaseline, downgradingChanges, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
   historyLines, entriesFromRows, editedLabel, PUBLIC_EDIT_VISIBILITY, E2_LABEL, e2Text, MISMATCH_LABEL, MISMATCH_WORDS,
   videoAddedBy, runStatus, VIDEO_CLAIM_E2_LABEL, VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, VIDEO_CLAIM_SAVED,
+  VIDEO_REMOVED_UNDO, VIDEO_REMOVED_SAVED, fieldEdited,
 } from "./lib/runEdits.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
@@ -3514,6 +3515,30 @@ function UnsavedDialog({ summary, onSaveAndLeave, onKeepEditing, onDiscard }) {
   );
 }
 
+// BUG-084 c: Edit run over a new-run draft. Same pattern as UnsavedDialog:
+// the draft is never dropped without asking. Copy is Jun's placeholder,
+// pending Theo.
+function DiscardDraftDialog({ onKeep, onDiscard }) {
+  const ref = useDialog(onKeep);
+  const uid = useId();
+  return (
+    <div className="sheet-scrim unsaved-scrim">
+      <button type="button" className="sheet-scrim-btn" aria-label="Keep logging" onClick={onKeep} />
+      <section className="unsaved" role="alertdialog" aria-modal="true" tabIndex={-1}
+        ref={ref} aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`}>
+        <h2 className="unsaved-title" id={`${uid}-t`}>Discard the run you're logging?</h2>
+        <p className="unsaved-body" id={`${uid}-d`}>
+          Your new run isn't saved. Editing this run clears it, including anything read from a screenshot or datalog.
+        </p>
+        <div className="unsaved-actions">
+          <button type="button" className="unsaved-secondary" onClick={onKeep}>Keep logging</button>
+          <button type="button" className="unsaved-tertiary" onClick={onDiscard}>Discard it and edit</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 // ── ACTIVATION (04-screens.md #4b) ──────────────────────────────────────────
 // A new owner must NOT land on the populated Garage — that screen reads as
 // "you're 3 of 32 done" before they have done anything. This is the zero-mods
@@ -4114,10 +4139,16 @@ export default function TheProof() {
   // save. dbHistory caches run_edits rows by run id once the SQL is live and
   // the owner can read them (Phase B); until then History uses the note marker.
   const [editingRunId, setEditingRunId] = useState(null);
+  const [pendingEditRun, setPendingEditRun] = useState(null);   // BUG-084 c
   const [editError, setEditError]       = useState("");
   const [editAnnounce, setEditAnnounce] = useState("");
   const [dbHistory, setDbHistory]       = useState({});
   const runFormTitleRef = useRef(null);
+  const runFormSaveRef = useRef(null);
+  // BUG-084 b: a failed edit save reopens the form only if nothing else is
+  // using it by then (read from an async callback, so a ref, not state).
+  const runFormOpenRef = useRef(false);
+  useEffect(() => { runFormOpenRef.current = runFormOpen; }, [runFormOpen]);
   const [selectedRunId, setSelectedRunId] = useState(null);
   const [runSortKey,    setRunSortKey]    = useState("date");
   const [liveLeaderboard, setLiveLeaderboard] = useState(LEADERBOARD);
@@ -4148,7 +4179,7 @@ export default function TheProof() {
   const [setupDraft, setSetupDraft] = useState({ dirty: false, payload: null });
   const [pendingLeave, setPendingLeave] = useState(null);
 
-  const dialogOpen = showPublicPage || !!viewedBuild || showAdminPanel || !!openSlot || !!pendingLeave;
+  const dialogOpen = showPublicPage || !!viewedBuild || showAdminPanel || !!openSlot || !!pendingLeave || !!pendingEditRun;
   // Custom-tune add-on features (provider + selected feature ids). Persisted to
   // localStorage — no DB migration, doesn't touch existing run/profile data.
   // Lazy initializer (runs once) so we don't add a set-state-in-effect.
@@ -4714,10 +4745,10 @@ export default function TheProof() {
     const parts = [];
     if (note) parts.push(escapeUserNote(note));   // typed text is never a marker (BUG-079)
     if (tuneType) parts.push('__tune__:' + tuneType);
-    if (splits && Object.keys(splits).length) parts.push('__splits__:' + JSON.stringify(splits));
+    if (splits && Object.keys(splits).length) parts.push('__splits__:' + stringifyMarkerJson(splits));
     // Same marker mechanism as splits/tuneType: the schema and the write shape
     // stay exactly as they are (11 §6), and the evidence travels with the run.
-    if (datalog) parts.push('__datalog__:' + JSON.stringify(datalog));
+    if (datalog) parts.push('__datalog__:' + stringifyMarkerJson(datalog));   // BUG-093 a
     // Verified-edits S1: the run's edit state (mismatch + history), so an
     // edited run stays a mismatch after a reload before the SQL runs.
     const editLine = serializeEditMarker(edit);
@@ -4732,11 +4763,11 @@ export default function TheProof() {
       if (parseEditMarker(line)) {
         edit = parseEditMarker(line);
       } else if (line.startsWith('__splits__:')) {
-        try { splits = JSON.parse(line.slice(11)); } catch { /* ignore malformed */ }
+        try { splits = parseMarkerJson(line.slice(11)); } catch { /* malformed, or jsonb can't read it (BUG-093 a) */ }
       } else if (line.startsWith('__tune__:')) {
         tuneType = line.slice(9);
       } else if (line.startsWith('__datalog__:')) {
-        try { datalog = JSON.parse(line.slice(12)); } catch { /* ignore malformed */ }
+        try { datalog = parseMarkerJson(line.slice(12)); } catch { /* malformed, or jsonb can't read it (BUG-093 a) */ }
       } else {
         noteLines.push(unescapeNoteLine(line));
       }
@@ -4987,6 +5018,20 @@ export default function TheProof() {
     requestAnimationFrame(() => runFormTitleRef.current?.focus());
   }
 
+  // BUG-084 c: a new-run draft (open, or closed and kept) with anything in
+  // it. Editing a run replaces the form, so ask first.
+  const DRAFT_TEXT_FIELDS = ["time", "mph", "et8th", "et", "trap", "da", "fuel", "tires", "note", "videoUrl", "tuneType", "airTemp"];
+  function newRunDraftHasWork() {
+    if (editingRunId) return false;
+    return !!draggyImage || !!runForm.baseline || !!runForm.datalog
+      || Object.keys(runForm.splits || {}).length > 0
+      || DRAFT_TEXT_FIELDS.some(f => str(runForm[f]).trim() !== "");
+  }
+  function requestEditRun(run) {
+    if (newRunDraftHasWork()) setPendingEditRun(run);
+    else startEditRun(run);
+  }
+
   // Cancel / close. An edit is discarded; a new-run draft is kept as before.
   function closeRunForm() {
     const wasEditing = editingRunId;
@@ -5001,13 +5046,20 @@ export default function TheProof() {
 
   // Put back what the warning lists: the measured values (vs the evidence or
   // the saved run), or the video link an edit added to a claim (BUG-088).
+  // Form field → its input's id suffix (mph has two inputs, one per layout).
+  const FIELD_INPUT_IDS = {
+    date: ["date"], type: ["type"], time: ["time"], mph: ["mph", "mph8"], et8th: ["et8"],
+    et: ["et"], trap: ["trap"], videoUrl: ["video"],
+  };
   function undoMeasuredChanges() {
     const source = editingRunId
       ? runs.find(r => r.id === editingRunId)
       : runForm.baseline?.values;
     if (!source) return;
     const videoOnly = !willMismatch && videoClaimAdded;
-    const fields = videoOnly ? ["videoUrl"] : MEASURED_FIELDS;
+    // BUG-094: E2 also lists a removed video link (the run's only evidence).
+    const videoRemoved = formChanges.some(c => c.removed);
+    const fields = videoOnly ? ["videoUrl"] : videoRemoved ? [...MEASURED_FIELDS, "videoUrl"] : MEASURED_FIELDS;
     setRunForm(prev => {
       const next = { ...prev };
       for (const f of fields) {
@@ -5016,8 +5068,14 @@ export default function TheProof() {
       }
       return next;
     });
-    // The button removes itself: put focus on the field it restored.
-    if (videoOnly) requestAnimationFrame(() => document.getElementById(`${formUid}-video`)?.focus());
+    // The button removes itself: put focus on the field it restored, so it
+    // never drops to <body> (BUG-084 a). Splits have no input: Save, then.
+    const first = videoOnly ? "videoUrl" : formChanges[0]?.field;
+    const ids = FIELD_INPUT_IDS[first] || [];
+    requestAnimationFrame(() => {
+      const el = ids.map(id => document.getElementById(`${formUid}-${id}`)).find(Boolean);
+      (el || runFormSaveRef.current)?.focus();
+    });
   }
 
   // History: run_edits rows once the owner can read them (needs the SQL and
@@ -5056,6 +5114,7 @@ export default function TheProof() {
     }
     const at = new Date().toISOString();
     const { run: next, diff, statusBefore, statusAfter } = applyEdit(before, formRun, at);
+    const typed = runForm;   // what the user typed, for a failed save (BUG-084 b)
     setEditingRunId(null);
     setRunFormOpen(false);
     setRunForm({ ...BLANK_RUN_FORM });
@@ -5070,8 +5129,11 @@ export default function TheProof() {
     setRuns(prev => byDate(prev.map(x => x.id === before.id ? next : x)));
     const downgraded = statusAfter === "mismatch" && statusBefore !== "mismatch";
     const videoClaim = !before.videoNotEvidence && next.videoNotEvidence && !!next.videoUrl;
+    // BUG-094: a verified run that lost its only video link is now a claim.
+    const toClaim = statusBefore === "verified" && statusAfter === "unverified";
     const msg = downgraded ? "Changes saved. This run is now a mismatch."
       : videoClaim ? VIDEO_CLAIM_SAVED
+      : toClaim ? VIDEO_REMOVED_SAVED
       : "Changes saved.";
     setSaveFeedback(msg);
     setTimeout(() => setSaveFeedback(""), 3500);
@@ -5094,7 +5156,18 @@ export default function TheProof() {
       setRuns(prev => byDate(prev.map(x => x.id === before.id ? before : x)));
       setSaveFeedback("");
       setEditAnnounce("");
-      setEditError("Couldn't save your changes, so the run is unchanged. Try again.");
+      // BUG-084 b: give the typed changes back, in the open form, so "Try
+      // again" means pressing Save, not typing it all again. Not if the form
+      // has been opened for something else since.
+      if (runFormOpenRef.current) {
+        setEditError("Couldn't save your changes, so the run is unchanged. Try again.");
+        return;
+      }
+      setRunForm(typed);
+      setEditingRunId(before.id);
+      setRunFormOpen(true);
+      setEditError("Couldn't save, so the run is unchanged. Your changes are still in the form. Try again.");
+      requestAnimationFrame(() => runFormSaveRef.current?.focus());
     };
     update(payload)
       .then(({ data, error }) => {
@@ -5385,7 +5458,12 @@ Fields to extract:
     const hasSplits = run.splits && Object.keys(run.splits).length>0;
     const proof     = myProof(run);
     // BUG-038: held wins over evidence. A held run is never shown as ✓ LOG.
-    const held      = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
+    // BUG-084 d: a mismatch wins over held. It's the reason the run stopped
+    // counting whatever the band says, so the chip and the spoken words both
+    // say MISMATCH only (a mismatch is a claim, and a claim isn't held).
+    const outOfBand = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
+    const held      = outOfBand && !proof.mismatch;
+    const chipWords = proof.words;
     return (
       <div key={run.id} id={`run-${run.id}`}
         className={`run-card${isOpen?" selected":""}${held?" run-held":proof.proven?"":" run-claim"}`}>
@@ -5402,7 +5480,7 @@ Fields to extract:
             <span className="run-type">{run.type}</span>
             <span className={`proof-chip${held?" proof-held":proof.proven?" proof-log":" proof-claim"}`}>
               <span aria-hidden="true"><GlyphText text={held ? "▲ HELD" : proof.label} /></span>
-              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : proof.words}</span>
+              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : chipWords}</span>
             </span>
           </span>
         </div>
@@ -5501,7 +5579,7 @@ Fields to extract:
               {!String(run.id).startsWith("temp_") && (
                 <button type="button" className="run-edit-btn" id={`edit-run-${run.id}`}
                   aria-label={`Edit run: ${run.type}, ${run.date}`}
-                  onClick={()=>startEditRun(run)}>Edit run</button>
+                  onClick={()=>requestEditRun(run)}>Edit run</button>
               )}
               <button className="run-del-full" onClick={()=>deleteRun(run.id)}>Delete Run</button>
             </div>
@@ -5846,6 +5924,14 @@ Fields to extract:
       return { tone: "claim", label: "▲ SAVES AS A CLAIM",
         text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
     }
+    // BUG-084 f: an edit that keeps a verified run verified. The new-run
+    // "enters the board at #N" line (BUG-065's copy) doesn't describe an edit:
+    // the run is already saved, and it may be video-only. Placeholder, Jun;
+    // pending Theo.
+    if (editingRun) {
+      return { tone: "ok", label: "✓ STAYS VERIFIED",
+        text: "Nothing measured changed, so this run stays verified." };
+    }
     // Which board: the class the build's own turbo puts it in, read the same
     // way every leaderboard row is classified.
     const turboVariant = installedMap.turbo_upgrade
@@ -5954,9 +6040,15 @@ Fields to extract:
               and the splits come from it rather than from typing — which is
               the ingest-side answer to a mistyped 60–130 (09). */}
           {editingRun ? (
-            <p className="rf-edit-evidence">
-              The screenshot and datalog on this run can't be changed here.
-            </p>
+            // BUG-084 e: only name evidence the run has. A datalog brings its
+            // own splits, so splits without a datalog came from a screenshot.
+            editingRun.datalog || Object.keys(editingRun.splits || {}).length > 0 ? (
+              <p className="rf-edit-evidence">
+                {editingRun.datalog
+                  ? "The datalog on this run can't be changed here."
+                  : "The splits read from this run's Dragy screenshot can't be changed here."}
+              </p>
+            ) : null
           ) : (<>
           <h3 className="rf-h3">Datalog · required to rank</h3>
           <input type="file" id={`${formUid}-datalog`} className="sr-only"
@@ -6142,7 +6234,7 @@ Fields to extract:
           })()}
 
           <div className={`rf-btns${willMismatch || videoClaimAdded ? " rf-btns-stack" : ""}`}>
-            <button className="rf-save" onClick={editingRun ? saveRunEdit : addRun}>
+            <button className="rf-save" ref={runFormSaveRef} onClick={editingRun ? saveRunEdit : addRun}>
               {willMismatch ? "Save anyway"
                 : editingRun ? "Save changes"
                 : runForm.datalog || Object.keys(runForm.splits||{}).length ? "Submit run" : "Save run"}
@@ -6153,7 +6245,9 @@ Fields to extract:
               or take the added video link off a claim (BUG-088). */}
           {willMismatch && (
             <button type="button" className="rf-undo" onClick={undoMeasuredChanges}>
-              Undo changes to {formChanges.length === 1 ? "this value" : "these values"}
+              {formChanges.length === 1 && formChanges[0].removed ? VIDEO_REMOVED_UNDO
+                : formChanges.some(c => c.removed) ? "Undo these changes"
+                : `Undo changes to ${formChanges.length === 1 ? "this value" : "these values"}`}
             </button>
           )}
           {videoClaimAdded && (
@@ -6695,7 +6789,12 @@ Fields to extract:
             </span>
             <span className="lb-right">
               <span className="lb-time">{myBoardRuns.proven.time}</span>
-              {myBoardRuns.proven.da && <span className="lb-da">✓ DA {myBoardRuns.proven.da}</span>}
+              {/* BUG-084 h: DA is context. The ✓ only stays while it's the DA saved with the run. */}
+              {myBoardRuns.proven.da && (
+                <span className="lb-da">
+                  {fieldEdited(historyFor(myBoardRuns.proven), "da") ? "" : "✓ "}DA {myBoardRuns.proven.da}
+                </span>
+              )}
             </span>
           </button>
         );
@@ -7258,6 +7357,19 @@ Fields to extract:
           onLinkCopied={()=>track("share_link_copied", { surface: "public_sheet", is_owner: false,
             has_verified_run: viewedBuild.bestT60130 != null,
             has_build: Object.values(viewedBuild.installed_map || {}).some(Boolean) })}
+        />
+      )}
+
+      {/* Edit run over a new-run draft (BUG-084 c) — never a silent discard. */}
+      {pendingEditRun && (
+        <DiscardDraftDialog
+          onKeep={() => setPendingEditRun(null)}
+          onDiscard={() => {
+            const run = pendingEditRun;
+            setPendingEditRun(null);
+            // After the dialog's own focus restore, so the form title wins.
+            setTimeout(() => startEditRun(run), 0);
+          }}
         />
       )}
 

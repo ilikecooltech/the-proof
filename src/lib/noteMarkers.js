@@ -55,3 +55,45 @@ export function packedNoteLines(raw) {
   while (tail > 0 && PACKED_MARKER.test(lines[tail - 1])) tail--;
   return lines.map((line, i) => (i < tail && BARE_MARKER.test(line) ? "\\" + line : line));
 }
+
+// ── MARKER JSON THE DATABASE CAN READ TOO (BUG-093 a) ─────────────────────
+// The SQL reads marker values as jsonb. JSON.parse accepts "\u0000" and lone
+// surrogates ("\ud800"); jsonb rejects both, so SQL skips the line while the
+// client would read it (`__datalog__:"\u0000"` was datalog evidence here and
+// nothing there). The client now rejects those values too, so both sides
+// skip the same lines. Only a direct API write can produce one.
+
+/** A lone UTF-16 surrogate: half of a pair with no other half. */
+const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const NUL = String.fromCharCode(0);
+const REPLACEMENT_CHAR = String.fromCharCode(0xfffd);   // U+FFFD
+const LONE_SURROGATES = new RegExp(LONE_SURROGATE.source, "g");
+const jsonbCantHold = s => s.includes(NUL) || LONE_SURROGATE.test(s);
+
+/**
+ * JSON.parse for a packed marker's value that also rejects what jsonb can't
+ * hold: a NUL or a lone surrogate in any string value or key, at any depth.
+ * Throws a SyntaxError like JSON.parse, so callers' existing catch skips the
+ * line exactly as it skips malformed JSON.
+ */
+export function parseMarkerJson(text) {
+  return JSON.parse(text, (key, value) => {
+    if (jsonbCantHold(key) || (typeof value === "string" && jsonbCantHold(value))) {
+      throw new SyntaxError("marker value jsonb can't hold (NUL or lone surrogate)");
+    }
+    return value;
+  });
+}
+
+/**
+ * JSON.stringify for a packed marker's value that never writes what
+ * parseMarkerJson (and jsonb) would reject: a NUL or lone surrogate in a
+ * string value becomes U+FFFD. Without this, a stray character in a logged
+ * fuel or tires value would make this run's whole __edit__ line unreadable,
+ * and a mismatch would read as verified again.
+ */
+export function stringifyMarkerJson(value) {
+  return JSON.stringify(value, (key, v) => (typeof v === "string" && jsonbCantHold(v)
+    ? v.split(NUL).join(REPLACEMENT_CHAR).replace(LONE_SURROGATES, REPLACEMENT_CHAR)
+    : v));
+}

@@ -1,4 +1,4 @@
-import { packedNoteLines } from "./noteMarkers.js";
+import { packedNoteLines, parseMarkerJson, stringifyMarkerJson } from "./noteMarkers.js";
 
 // ── EDITING A RUN HONESTLY (verified-edits spec S1) ─────────────────────────
 // A run can now be edited in place. The rule this file exists to keep:
@@ -140,6 +140,17 @@ export function videoAddedBy(before, after) {
 }
 
 /**
+ * True when an edit removes the video link that was a verified run's only
+ * evidence (BUG-094). The run saves as a claim, and under BUG-088 (b) adding
+ * the same link back later can't verify it again (videoAddedBy), so the form
+ * warns first. Raw truthiness, the same test hasEvidence uses.
+ */
+export function videoEvidenceRemovedBy(before, after) {
+  return runStatus(before) === "verified" && !hasLogEvidence(before)
+    && !!before?.videoUrl && !after?.videoUrl;
+}
+
+/**
  * Status after a save. An edit can lower a run's status, never raise it.
  * Rule 1: a measured change on a verified run → mismatch.
  * Rule 2 (before S4): changing it back does NOT restore verified; mismatch
@@ -159,13 +170,23 @@ export function statusAfterEdit(statusBefore, diff, evidenceAdded = false) {
 /**
  * The changes in the form that would lower the run's status, for E2 (the
  * pre-save warning). Measured changes on a verified run, or a datalog or
- * splits an edit adds to an unverified run (flagged `evidence: true`).
+ * splits an edit adds to an unverified run (flagged `evidence: true`), or the
+ * removal of the video link a run was verified by (flagged `removed: true`,
+ * BUG-094).
  * A video link added to a claim doesn't lower anything: see videoAddedBy and
  * VIDEO_CLAIM_* below (BUG-088).
  */
 export function downgradingChanges(before, form) {
   const status = runStatus(before);
-  if (status === "verified") return measuredChanges(diffRun(before, form));
+  if (status === "verified") {
+    const out = measuredChanges(diffRun(before, form));
+    // BUG-094: taking away the video link a run was verified by.
+    if (videoEvidenceRemovedBy(before, form)) {
+      out.push({ field: "videoUrl", from: normaliseField("videoUrl", before.videoUrl), to: "",
+        measured: false, removed: true });
+    }
+    return out;
+  }
   if (status === "unverified" && evidenceAddedBy(before, form)) {
     return diffRun(before, form, LOG_EVIDENCE_FIELDS)
       .filter(d => d.from === "" && d.to !== "")
@@ -267,7 +288,7 @@ const HISTORY_CAP = 20;
 export function parseEditMarker(line) {
   if (!line || !line.startsWith(EDIT_MARKER)) return null;
   try {
-    const o = JSON.parse(line.slice(EDIT_MARKER.length));
+    const o = parseMarkerJson(line.slice(EDIT_MARKER.length));   // BUG-093 a
     if (!o || typeof o !== "object") return null;
     return {
       mismatch: o.mm === true,
@@ -280,7 +301,7 @@ export function parseEditMarker(line) {
 
 export function serializeEditMarker(edit) {
   if (!edit || (!edit.mismatch && !edit.videoNotEvidence && !edit.at && !(edit.log || []).length)) return "";
-  return EDIT_MARKER + JSON.stringify({
+  return EDIT_MARKER + stringifyMarkerJson({   // BUG-093 a
     mm: !!edit.mismatch,
     // BUG-088: only written when set, so existing markers are unchanged.
     ...(edit.videoNotEvidence ? { nv: true } : {}),
@@ -364,11 +385,16 @@ export const editMarkerFor = run =>
  * it) that this SQL never wrote; read with the flag off, every video-verified
  * run would show CLAIM with false words. Flag off: only the note marker's
  * "nv" decides. Defaults to off, so a caller that forgets the flag is safe.
+ * BUG-095: the same goes for edited_after_ocr and edited_at. A prod column
+ * this SQL never wrote (a `true` row, or a now() default) would show
+ * MISMATCH or "Edited {date}" on runs nobody edited. Flag off: only the
+ * note's __edit__ marker decides all three.
  */
 export function editStateFromRow(row, marker, { sqlLive = false } = {}) {
-  const mismatch = row?.edited_after_ocr === true || !!marker?.mismatch;
-  const videoNotEvidence = (sqlLive && row?.evidence_kind === "none") || !!marker?.videoNotEvidence;
-  const editedAt = row?.edited_at || marker?.at || null;
+  const cols = sqlLive ? row : null;
+  const mismatch = cols?.edited_after_ocr === true || !!marker?.mismatch;
+  const videoNotEvidence = cols?.evidence_kind === "none" || !!marker?.videoNotEvidence;
+  const editedAt = cols?.edited_at || marker?.at || null;
   return { mismatch, videoNotEvidence, editedAt, edits: marker?.log || [] };
 }
 
@@ -409,6 +435,16 @@ export function historyLines(entries, now = new Date()) {
     });
 }
 
+/**
+ * True when the history has an entry for this field (client name; the
+ * trigger's DB column names map onto it). BUG-084 h: a DA edited after the
+ * run was saved loses the "✓" next to it. The marker log keeps the last 20
+ * entries, so a DA edit older than that is forgotten (known limit).
+ */
+export function fieldEdited(entries, field) {
+  return (entries || []).some(e => e && (DB_FIELD_TO_CLIENT[e.f] || e.f) === field);
+}
+
 /** run_edits rows (trigger-written) → the same entry shape as the marker log. */
 export const entriesFromRows = rows => (rows || []).map(r => ({
   at: r.edited_at, f: r.field,
@@ -438,11 +474,23 @@ export function e2Text(changes) {
     const what = [...new Set(added.map(c => fieldLabel(c.field)))].join(" and ");
     return `You added a ${what}. An edit can't verify a run, so it saves as a mismatch and won't count as verified.`;
   }
+  const removed = (changes || []).some(c => c.removed);
   const names = [...new Set(measuredChanges(changes).map(c => fieldLabel(c.field)))];
+  if (removed && !names.length) return VIDEO_REMOVED_E2_TEXT;
   const list = names.length <= 1 ? (names[0] || "a measured value")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `You changed the ${list}. It saves as a mismatch and won't count as verified.`;
+  const text = `You changed the ${list}. It saves as a mismatch and won't count as verified.`;
+  return removed ? `${text} ${VIDEO_REMOVED_E2_TAIL}` : text;
 }
+
+// BUG-094. A video-verified run losing its only link. Theo's copy
+// (ux/run-edit-copy-signoff.md): says what the link does in the app without
+// saying a video verifies anything (D2).
+export const VIDEO_REMOVED_E2_TEXT =
+  "The video link is the only thing backing this run. Without it, the run saves as a claim, and adding a link back later won't change that.";
+export const VIDEO_REMOVED_E2_TAIL = "You also removed the video link, and adding one back later won't count.";
+export const VIDEO_REMOVED_UNDO = "Put the video link back";
+export const VIDEO_REMOVED_SAVED = "Changes saved. This run is now a claim.";
 
 // BUG-088 (Darrell: option b). A claim that gained a video link in an edit.
 // Placeholder copy, Jun; Theo owns it.

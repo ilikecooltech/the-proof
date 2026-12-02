@@ -10,7 +10,8 @@ import {
   readEditMarker, editMarkerFor, editStateFromRow, historyLines, entriesFromRows,
   editedLabel, shortDate, e2Text, MEASURED_FIELDS, CONTEXT_FIELDS,
   evidenceAddedBy, downgradingChanges, hasEvidence, videoAddedBy,
-  VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS,
+  VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, videoEvidenceRemovedBy, VIDEO_REMOVED_E2_TEXT, VIDEO_REMOVED_E2_TAIL,
+  fieldEdited,
 } from "./runEdits.js";
 
 // Midday UTC so the local date is the same in every CI timezone.
@@ -197,9 +198,11 @@ test("a forged marker can't verify anything: it only ever says mismatch", () => 
 });
 
 test("DB columns win when the trigger has run; either source can only downgrade", () => {
-  assert.equal(editStateFromRow({ edited_after_ocr: true }, null).mismatch, true);
+  const LIVE = { sqlLive: true };
+  assert.equal(editStateFromRow({ edited_after_ocr: true }, null, LIVE).mismatch, true);
+  assert.equal(editStateFromRow({ edited_after_ocr: false }, { mismatch: true }, LIVE).mismatch, true);
   assert.equal(editStateFromRow({ edited_after_ocr: false }, { mismatch: true }).mismatch, true);
-  assert.equal(editStateFromRow({ edited_at: AT }, null).editedAt, AT);
+  assert.equal(editStateFromRow({ edited_at: AT }, null, LIVE).editedAt, AT);
   assert.equal(editStateFromRow({}, null).mismatch, false, "no columns, no marker: unchanged behaviour");
 });
 
@@ -320,9 +323,43 @@ test("BUG-092: flag on, evidence_kind = 'none' behaves exactly as before", () =>
   assert.equal(runStatus({ ...videoRun, ...st }), "unverified");
   assert.equal(editStateFromRow({ evidence_kind: "video" }, null, { sqlLive: true }).videoNotEvidence, false);
   assert.equal(editStateFromRow({ evidence_kind: null }, { videoNotEvidence: true }, { sqlLive: true }).videoNotEvidence, true);
-  // The other columns don't depend on the flag (unchanged).
-  assert.equal(editStateFromRow({ edited_after_ocr: true }, null).mismatch, true);
+  // The trigger's other columns count too once the SQL is live (BUG-095).
   assert.equal(editStateFromRow({ edited_after_ocr: true }, null, { sqlLive: true }).mismatch, true);
+  assert.equal(editStateFromRow({ edited_at: AT }, null, { sqlLive: true }).editedAt, AT);
+});
+
+// ── BUG-095: edited_after_ocr / edited_at are only read once the SQL is live ─
+test("BUG-095: flag off, a pre-existing edited_after_ocr = true doesn't make a run a mismatch", () => {
+  const logRun = verifiedRun();
+  assert.equal(runStatus(logRun), "verified", "fixture: a datalog run is verified");
+  for (const opts of [undefined, {}, { sqlLive: false }]) {
+    const st = editStateFromRow({ edited_after_ocr: true }, null, opts);
+    assert.equal(st.mismatch, false, `opts=${JSON.stringify(opts)}`);
+    assert.equal(runStatus({ ...logRun, ...st }), "verified");
+  }
+});
+
+test("BUG-095: flag off, a pre-existing edited_at (or a now() default) shows no 'Edited' label", () => {
+  for (const opts of [undefined, {}, { sqlLive: false }]) {
+    const st = editStateFromRow({ edited_at: "2025-12-31T12:00:00.000Z" }, null, opts);
+    assert.equal(st.editedAt, null, `opts=${JSON.stringify(opts)}`);
+    assert.equal(editedLabel({ ...verifiedRun(), ...st }, NOW), "");
+  }
+});
+
+test("BUG-095: flag off, the __edit__ marker alone decides mismatch and the date", () => {
+  const edited = applyEdit(verifiedRun(), formOf(verifiedRun({ time: 5.03 })), AT).run;
+  const m = parseEditMarker(serializeEditMarker(editMarkerFor(edited)));
+  // Whatever the columns hold, the marker's state comes through unchanged.
+  for (const row of [{}, { edited_after_ocr: false, edited_at: null }, { edited_after_ocr: true, edited_at: "2020-01-01T00:00:00Z" }]) {
+    const st = editStateFromRow(row, m);
+    assert.equal(st.mismatch, true);
+    assert.equal(st.editedAt, AT);
+    assert.equal(runStatus({ ...edited, ...st }), "mismatch");
+  }
+  // A genuine, never-edited row: identical with the flag off, columns or not.
+  assert.deepEqual(editStateFromRow({ edited_after_ocr: true, edited_at: AT, evidence_kind: "none" }, null),
+    { mismatch: false, videoNotEvidence: false, editedAt: null, edits: [] });
 });
 
 test("BUG-092: every editStateFromRow call in App.jsx passes the SQL flag", () => {
@@ -432,4 +469,81 @@ test("BUG-083: run_edits and the edited_at columns are only asked for once the S
   const edited = app.indexOf('select("id,edited_at,edited_after_ocr")');
   assert.ok(edited > 0 && /VERIFIED_EDITS_SQL\s*\?\s*sb\.from\("runs"\)\.$/.test(app.slice(0, edited)),
     "the community edited_at read is behind the flag");
+});
+
+// ── BUG-093 (a): the edit marker, the same rule ─────────────────────────────
+test("BUG-093 a: an __edit__ line with NUL or a lone surrogate is skipped, like jsonb skips it", () => {
+  const NUL = String.fromCharCode(0), HI = String.fromCharCode(0xd800);
+  assert.equal(parseEditMarker("__edit__:" + JSON.stringify({ mm: true, at: null, log: [{ f: "fuel", o: NUL }] })), null);
+  assert.equal(parseEditMarker("__edit__:" + JSON.stringify({ mm: true, x: HI })), null);
+  // The earlier, readable marker still wins in readEditMarker (SQL: last parseable).
+  const note = "__edit__:" + JSON.stringify({ mm: true, at: null, log: [] }) +
+    "\n__edit__:" + JSON.stringify({ mm: false, x: NUL });
+  assert.equal(readEditMarker(note).mismatch, true);
+});
+
+test("BUG-093 a: a stray character in a logged value can't make a mismatch unreadable", () => {
+  const NUL = String.fromCharCode(0), HI = String.fromCharCode(0xd800);
+  const edited = applyEdit(verifiedRun(), formOf(verifiedRun({ time: 5.03, fuel: "E30" + HI, tires: "x" + NUL })), AT).run;
+  assert.equal(runStatus(edited), "mismatch");
+  const m = parseEditMarker(serializeEditMarker(editMarkerFor(edited)));
+  assert.ok(m, "the marker still parses");
+  assert.equal(m.mismatch, true);
+});
+
+// ── BUG-094: removing a video-verified run's only link warns first ─────────
+test("BUG-094: removing the only video link of a video-verified run is an E2 change", () => {
+  const videoRun = claimRun({ videoUrl: "https://example.com/slip" });
+  assert.equal(runStatus(videoRun), "verified", "fixture: verified by video");
+  const form = formOf({ ...videoRun, videoUrl: "" });
+  assert.equal(videoEvidenceRemovedBy(videoRun, form), true);
+  const changes = downgradingChanges(videoRun, form);
+  assert.deepEqual(changes.map(c => [c.field, !!c.removed, c.measured]), [["videoUrl", true, false]]);
+  assert.equal(e2Text(changes), VIDEO_REMOVED_E2_TEXT);
+  // D2: a video supports a run but can't verify it, so the copy never says it did.
+  assert.ok(!/evidence|verif/i.test(VIDEO_REMOVED_E2_TEXT), VIDEO_REMOVED_E2_TEXT);
+  assert.ok(!/evidence|verif/i.test(VIDEO_REMOVED_E2_TAIL), VIDEO_REMOVED_E2_TAIL);
+  // The save does what the warning says: a claim, and re-adding can't verify it.
+  const saved = applyEdit(videoRun, form, AT);
+  assert.equal(saved.statusAfter, "unverified");
+  const readded = applyEdit(saved.run, formOf({ ...saved.run, videoUrl: "https://example.com/slip" }), AT).run;
+  assert.equal(runStatus(readded), "unverified");
+});
+
+test("BUG-094: a measured change plus the removal names both", () => {
+  const videoRun = claimRun({ videoUrl: "https://example.com/slip" });
+  const changes = downgradingChanges(videoRun, formOf({ ...videoRun, time: 9.1, videoUrl: "" }));
+  assert.deepEqual(changes.map(c => c.field), ["time", "videoUrl"]);
+  assert.equal(e2Text(changes),
+    `You changed the time. It saves as a mismatch and won't count as verified. ${VIDEO_REMOVED_E2_TAIL}`);
+});
+
+test("BUG-094: no warning when the video wasn't the only evidence, or the run wasn't verified by it", () => {
+  // Datalog/splits run with a video: removing the video keeps it verified.
+  const both = verifiedRun({ videoUrl: "https://example.com/slip" });
+  assert.equal(videoEvidenceRemovedBy(both, formOf({ ...both, videoUrl: "" })), false);
+  assert.deepEqual(downgradingChanges(both, formOf({ ...both, videoUrl: "" })), []);
+  // A claim whose video was added in an edit (nv): it was never verified by it.
+  const nv = claimRun({ videoUrl: "https://example.com/x", videoNotEvidence: true });
+  assert.equal(downgradingChanges(nv, formOf({ ...nv, videoUrl: "" })).length, 0);
+  // A mismatch run: already a claim.
+  const mm = claimRun({ videoUrl: "https://example.com/x", mismatch: true });
+  assert.equal(downgradingChanges(mm, formOf({ ...mm, videoUrl: "" })).length, 0);
+  // Changing the link to another link isn't a removal (status unchanged).
+  const videoRun = claimRun({ videoUrl: "https://example.com/slip" });
+  assert.deepEqual(downgradingChanges(videoRun, formOf({ ...videoRun, videoUrl: "https://example.com/other" })), []);
+  // Unchanged form: nothing.
+  assert.deepEqual(downgradingChanges(videoRun, formOf(videoRun)), []);
+});
+
+// ── BUG-084 (h): an edited DA loses its tick ───────────────────────────────
+test("BUG-084 h: fieldEdited finds a DA edit in the marker log and in run_edits rows", () => {
+  const edited = applyEdit(verifiedRun(), formOf(verifiedRun({ da: "300ft" })), AT).run;
+  assert.equal(runStatus(edited), "verified", "DA is context");
+  assert.equal(fieldEdited(edited.edits, "da"), true);
+  assert.equal(fieldEdited(edited.edits, "fuel"), false);
+  assert.equal(fieldEdited(verifiedRun().edits, "da"), false, "never edited");
+  assert.equal(fieldEdited(entriesFromRows([{ edited_at: AT, field: "da", old_value: "1", new_value: "2" }]), "da"), true);
+  assert.equal(fieldEdited(entriesFromRows([{ edited_at: AT, field: "video_url" }]), "videoUrl"), true);
+  assert.equal(fieldEdited(null, "da"), false);
 });
