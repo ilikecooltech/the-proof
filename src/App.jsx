@@ -5458,7 +5458,13 @@ Fields to extract:
     const hasSplits = run.splits && Object.keys(run.splits).length>0;
     const proof     = myProof(run);
     // BUG-038: held wins over evidence. A held run is never shown as ✓ LOG.
-    const held      = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
+    // BUG-084 d: a mismatch wins over held. It's the reason the run stopped
+    // counting whatever the band says, so the chip says MISMATCH; the spoken
+    // words add the held part.
+    const outOfBand = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
+    const held      = outOfBand && !proof.mismatch;
+    const chipWords = outOfBand && proof.mismatch
+      ? `${proof.words}. It's also outside the verified band` : proof.words;
     return (
       <div key={run.id} id={`run-${run.id}`}
         className={`run-card${isOpen?" selected":""}${held?" run-held":proof.proven?"":" run-claim"}`}>
@@ -5475,7 +5481,7 @@ Fields to extract:
             <span className="run-type">{run.type}</span>
             <span className={`proof-chip${held?" proof-held":proof.proven?" proof-log":" proof-claim"}`}>
               <span aria-hidden="true"><GlyphText text={held ? "▲ HELD" : proof.label} /></span>
-              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : proof.words}</span>
+              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : chipWords}</span>
             </span>
           </span>
         </div>
