@@ -258,15 +258,37 @@ test("BUG-080/088: claim + new time + video link stays a claim, never verified",
   for (const e of out.run.edits) { assert.equal(e.sb, "unverified"); assert.equal(e.sa, runStatus(out.run)); }
 });
 
-test("BUG-088: adding only a video link to a claim keeps it a claim, dated, never a mismatch", () => {
+test("BUG-088: adding only a video link to a claim keeps it a claim, never a mismatch", () => {
   const out = applyEdit(claimRun(), formOf(claimRun({ videoUrl: "https://example.com/x" })), AT);
   assert.equal(out.statusAfter, "unverified");
   assert.equal(out.run.mismatch, false);
   assert.equal(out.run.videoNotEvidence, true);
-  assert.equal(out.run.editedAt, AT);
+  assert.equal(out.run.editedAt, null, "VE-4: not dated");
   assert.deepEqual(historyLines(out.run.edits, NOW), ["1 Dec · video link edited"], "no status change to report");
   assert.equal(statusAfterEdit("unverified", [], true), "mismatch", "log evidence added by an edit still is");
   assert.equal(statusAfterEdit("unverified", [], false), "unverified");
+});
+
+test("VE-4: a claim that only gains a video shows no 'Edited'; history and \"nv\" keep it", () => {
+  const before = claimRun({ editedAt: null });
+  const out = applyEdit(before, formOf(claimRun({ videoUrl: "https://example.com/x" })), AT);
+  assert.equal(out.run.editedAt, null, "editedAt unchanged");
+  assert.equal(editedLabel(out.run, NOW), "", "no public 'Edited {date}'");
+  assert.equal(out.run.videoNotEvidence, true);
+  assert.equal(runStatus(out.run), "unverified", "still a CLAIM");
+  assert.deepEqual(out.run.edits.map(e => [e.f, e.at, e.sb, e.sa]), [["videoUrl", AT, "unverified", "unverified"]]);
+  // A claim dated by an earlier measured edit keeps that date, not the video's.
+  const earlier = "2026-11-20T12:00:00.000Z";
+  const dated = applyEdit(claimRun({ editedAt: earlier }), formOf(claimRun({ editedAt: earlier, videoUrl: "https://v" })), AT).run;
+  assert.equal(dated.editedAt, earlier);
+  // The marker round-trip keeps "nv" and the log, still with no date.
+  const m = parseEditMarker(serializeEditMarker(editMarkerFor(out.run)));
+  assert.equal(m.videoNotEvidence, true);
+  assert.equal(m.at, null);
+  assert.equal(m.log.length, 1);
+  assert.equal(editStateFromRow({}, m).editedAt, null);
+  // A measured change in the same save is still dated.
+  assert.equal(applyEdit(before, formOf(claimRun({ videoUrl: "https://v", time: 9.0 })), AT).run.editedAt, AT);
 });
 
 test("BUG-088: the flag is sticky; removing the link leaves a plain claim, re-adding can't verify", () => {

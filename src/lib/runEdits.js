@@ -345,9 +345,11 @@ export function applyEdit(before, formRun, at) {
     // adding one again still can't verify the run (the SQL keeps
     // evidence_kind = 'none' the same way).
     videoNotEvidence: !!before.videoNotEvidence || videoAdded,
-    // "Edited {date}" is about the numbers (or evidence an edit added): a
-    // note or fuel fix doesn't set it.
-    editedAt: measured || (mismatch && evidenceAdded) || videoAdded ? at : (before.editedAt || null),
+    // "Edited {date}" is about the numbers (or log evidence an edit added): a
+    // note or fuel fix doesn't set it. VE-4 (Darrell, 2026-12-02, after
+    // Theo's run-edit copy sign-off): neither does a video link added to a
+    // claim. The owner's history still records it and "nv" still sticks.
+    editedAt: measured || (mismatch && evidenceAdded) ? at : (before.editedAt || null),
   };
   // The status the run will DISPLAY is the one history records (BUG-080,
   // BUG-088). It can only be lower than before: removing the only video link
