@@ -4120,6 +4120,10 @@ export default function TheProof() {
   const [dbHistory, setDbHistory]       = useState({});
   const runFormTitleRef = useRef(null);
   const runFormSaveRef = useRef(null);
+  // BUG-084 b: a failed edit save reopens the form only if nothing else is
+  // using it by then (read from an async callback, so a ref, not state).
+  const runFormOpenRef = useRef(false);
+  useEffect(() => { runFormOpenRef.current = runFormOpen; }, [runFormOpen]);
   const [selectedRunId, setSelectedRunId] = useState(null);
   const [runSortKey,    setRunSortKey]    = useState("date");
   const [liveLeaderboard, setLiveLeaderboard] = useState(LEADERBOARD);
@@ -5071,6 +5075,7 @@ export default function TheProof() {
     }
     const at = new Date().toISOString();
     const { run: next, diff, statusBefore, statusAfter } = applyEdit(before, formRun, at);
+    const typed = runForm;   // what the user typed, for a failed save (BUG-084 b)
     setEditingRunId(null);
     setRunFormOpen(false);
     setRunForm({ ...BLANK_RUN_FORM });
@@ -5112,7 +5117,18 @@ export default function TheProof() {
       setRuns(prev => byDate(prev.map(x => x.id === before.id ? before : x)));
       setSaveFeedback("");
       setEditAnnounce("");
-      setEditError("Couldn't save your changes, so the run is unchanged. Try again.");
+      // BUG-084 b: give the typed changes back, in the open form, so "Try
+      // again" means pressing Save, not typing it all again. Not if the form
+      // has been opened for something else since.
+      if (runFormOpenRef.current) {
+        setEditError("Couldn't save your changes, so the run is unchanged. Try again.");
+        return;
+      }
+      setRunForm(typed);
+      setEditingRunId(before.id);
+      setRunFormOpen(true);
+      setEditError("Couldn't save your changes, so the run is unchanged. Your changes are still in the form: try again.");
+      requestAnimationFrame(() => runFormSaveRef.current?.focus());
     };
     update(payload)
       .then(({ data, error }) => {
