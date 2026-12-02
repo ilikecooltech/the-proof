@@ -40,9 +40,14 @@ export async function uploadCarPhoto(sb, uid, blob, currentCount) {
   return path;
 }
 
+// Storage answers a delete it refused (RLS: an expired session, someone
+// else's folder) with no error and an empty `data`, so an empty `data` counts
+// as "not removed" (BUG-096). Never "Photo removed." for a photo that's still
+// there.
 export async function removeCarPhoto(sb, path) {
-  const { error } = await sb.storage.from(CAR_PHOTO_BUCKET).remove([path]);
+  const { data, error } = await sb.storage.from(CAR_PHOTO_BUCKET).remove([path]);
   if (error) throw error;
+  if (!Array.isArray(data) || data.length === 0) throw new Error("car photos: photo not removed (refused or already gone)");
 }
 
 // Reads the caller's OWN visibility row (owner-only SELECT under RLS).

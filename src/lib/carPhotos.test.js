@@ -11,7 +11,7 @@ import {
   MAX_CAR_PHOTOS, MAX_INPUT_BYTES, MAX_UPLOAD_BYTES, TARGET_UPLOAD_BYTES, LONG_EDGE, QUALITY_LADDER,
 } from "./carPhotos.js";
 import { reencodePhoto, PhotoError } from "./reencodePhoto.js";
-import { uploadCarPhoto, listCarPhotos, setPhotoVisibility, readPhotoVisibility } from "./carPhotosApi.js";
+import { uploadCarPhoto, removeCarPhoto, listCarPhotos, setPhotoVisibility, readPhotoVisibility } from "./carPhotosApi.js";
 
 // ── FIXTURE: a JPEG carrying EXIF with a GPS block ──────────────────────────
 // SOI · APP0 JFIF · APP1 Exif (IFD0 → GPSInfo → lat 51°30'N) · COM · APP13
@@ -496,4 +496,17 @@ test("photo add/remove: the Preparing/Uploading/Removing state is only shown to 
   assert.equal(photoBusyFor(busy, null), null);
   assert.equal(photoBusyFor(null, "u-a"), null);
   assert.equal(photoBusyFor({ uid: null, kind: "removing" }, null), null);
+});
+
+test("removeCarPhoto: a delete storage refused (empty data, no error) is not a remove (BUG-096)", async () => {
+  const sbWith = result => ({ storage: { from: () => ({ remove: async () => result }) } });
+  // Removed: storage returns the deleted object.
+  await removeCarPhoto(sbWith({ data: [{ name: "u1/a.jpg" }], error: null }), "u1/a.jpg");
+  // RLS-refused (expired session, another user's folder) or already gone:
+  // no error, nothing deleted. Must not say "Photo removed."
+  await assert.rejects(removeCarPhoto(sbWith({ data: [], error: null }), "u1/a.jpg"), /not removed/);
+  await assert.rejects(removeCarPhoto(sbWith({ data: null, error: null }), "u1/a.jpg"), /not removed/);
+  // A real error is still passed through as-is.
+  const err = new Error("network down");
+  await assert.rejects(removeCarPhoto(sbWith({ data: null, error: err }), "u1/a.jpg"), e => e === err);
 });
