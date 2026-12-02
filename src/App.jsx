@@ -31,6 +31,7 @@ import {
   changesSinceBaseline, downgradingChanges, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
   historyLines, entriesFromRows, editedLabel, PUBLIC_EDIT_VISIBILITY, E2_LABEL, e2Text, MISMATCH_LABEL, MISMATCH_WORDS,
   videoAddedBy, runStatus, VIDEO_CLAIM_E2_LABEL, VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, VIDEO_CLAIM_SAVED,
+  VIDEO_REMOVED_UNDO, VIDEO_REMOVED_SAVED,
 } from "./lib/runEdits.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
@@ -5007,7 +5008,9 @@ export default function TheProof() {
       : runForm.baseline?.values;
     if (!source) return;
     const videoOnly = !willMismatch && videoClaimAdded;
-    const fields = videoOnly ? ["videoUrl"] : MEASURED_FIELDS;
+    // BUG-094: E2 also lists a removed video link (the run's only evidence).
+    const videoRemoved = formChanges.some(c => c.removed);
+    const fields = videoOnly ? ["videoUrl"] : videoRemoved ? [...MEASURED_FIELDS, "videoUrl"] : MEASURED_FIELDS;
     setRunForm(prev => {
       const next = { ...prev };
       for (const f of fields) {
@@ -5017,7 +5020,9 @@ export default function TheProof() {
       return next;
     });
     // The button removes itself: put focus on the field it restored.
-    if (videoOnly) requestAnimationFrame(() => document.getElementById(`${formUid}-video`)?.focus());
+    if (videoOnly || (videoRemoved && formChanges.length === 1)) {
+      requestAnimationFrame(() => document.getElementById(`${formUid}-video`)?.focus());
+    }
   }
 
   // History: run_edits rows once the owner can read them (needs the SQL and
@@ -5070,8 +5075,11 @@ export default function TheProof() {
     setRuns(prev => byDate(prev.map(x => x.id === before.id ? next : x)));
     const downgraded = statusAfter === "mismatch" && statusBefore !== "mismatch";
     const videoClaim = !before.videoNotEvidence && next.videoNotEvidence && !!next.videoUrl;
+    // BUG-094: a verified run that lost its only video link is now a claim.
+    const toClaim = statusBefore === "verified" && statusAfter === "unverified";
     const msg = downgraded ? "Changes saved. This run is now a mismatch."
       : videoClaim ? VIDEO_CLAIM_SAVED
+      : toClaim ? VIDEO_REMOVED_SAVED
       : "Changes saved.";
     setSaveFeedback(msg);
     setTimeout(() => setSaveFeedback(""), 3500);
@@ -6153,7 +6161,8 @@ Fields to extract:
               or take the added video link off a claim (BUG-088). */}
           {willMismatch && (
             <button type="button" className="rf-undo" onClick={undoMeasuredChanges}>
-              Undo changes to {formChanges.length === 1 ? "this value" : "these values"}
+              {formChanges.length === 1 && formChanges[0].removed ? VIDEO_REMOVED_UNDO
+                : `Undo changes to ${formChanges.length === 1 ? "this value" : "these values"}`}
             </button>
           )}
           {videoClaimAdded && (

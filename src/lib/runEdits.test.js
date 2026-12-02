@@ -10,7 +10,7 @@ import {
   readEditMarker, editMarkerFor, editStateFromRow, historyLines, entriesFromRows,
   editedLabel, shortDate, e2Text, MEASURED_FIELDS, CONTEXT_FIELDS,
   evidenceAddedBy, downgradingChanges, hasEvidence, videoAddedBy,
-  VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS,
+  VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, videoEvidenceRemovedBy, VIDEO_REMOVED_E2_TEXT, VIDEO_REMOVED_E2_TAIL,
 } from "./runEdits.js";
 
 // Midday UTC so the local date is the same in every CI timezone.
@@ -488,4 +488,46 @@ test("BUG-093 a: a stray character in a logged value can't make a mismatch unrea
   const m = parseEditMarker(serializeEditMarker(editMarkerFor(edited)));
   assert.ok(m, "the marker still parses");
   assert.equal(m.mismatch, true);
+});
+
+// ── BUG-094: removing a video-verified run's only link warns first ─────────
+test("BUG-094: removing the only video link of a video-verified run is an E2 change", () => {
+  const videoRun = claimRun({ videoUrl: "https://example.com/slip" });
+  assert.equal(runStatus(videoRun), "verified", "fixture: verified by video");
+  const form = formOf({ ...videoRun, videoUrl: "" });
+  assert.equal(videoEvidenceRemovedBy(videoRun, form), true);
+  const changes = downgradingChanges(videoRun, form);
+  assert.deepEqual(changes.map(c => [c.field, !!c.removed, c.measured]), [["videoUrl", true, false]]);
+  assert.equal(e2Text(changes), VIDEO_REMOVED_E2_TEXT);
+  // The save does what the warning says: a claim, and re-adding can't verify it.
+  const saved = applyEdit(videoRun, form, AT);
+  assert.equal(saved.statusAfter, "unverified");
+  const readded = applyEdit(saved.run, formOf({ ...saved.run, videoUrl: "https://example.com/slip" }), AT).run;
+  assert.equal(runStatus(readded), "unverified");
+});
+
+test("BUG-094: a measured change plus the removal names both", () => {
+  const videoRun = claimRun({ videoUrl: "https://example.com/slip" });
+  const changes = downgradingChanges(videoRun, formOf({ ...videoRun, time: 9.1, videoUrl: "" }));
+  assert.deepEqual(changes.map(c => c.field), ["time", "videoUrl"]);
+  assert.equal(e2Text(changes),
+    `You changed the time. It saves as a mismatch and won't count as verified. ${VIDEO_REMOVED_E2_TAIL}`);
+});
+
+test("BUG-094: no warning when the video wasn't the only evidence, or the run wasn't verified by it", () => {
+  // Datalog/splits run with a video: removing the video keeps it verified.
+  const both = verifiedRun({ videoUrl: "https://example.com/slip" });
+  assert.equal(videoEvidenceRemovedBy(both, formOf({ ...both, videoUrl: "" })), false);
+  assert.deepEqual(downgradingChanges(both, formOf({ ...both, videoUrl: "" })), []);
+  // A claim whose video was added in an edit (nv): it was never verified by it.
+  const nv = claimRun({ videoUrl: "https://example.com/x", videoNotEvidence: true });
+  assert.equal(downgradingChanges(nv, formOf({ ...nv, videoUrl: "" })).length, 0);
+  // A mismatch run: already a claim.
+  const mm = claimRun({ videoUrl: "https://example.com/x", mismatch: true });
+  assert.equal(downgradingChanges(mm, formOf({ ...mm, videoUrl: "" })).length, 0);
+  // Changing the link to another link isn't a removal (status unchanged).
+  const videoRun = claimRun({ videoUrl: "https://example.com/slip" });
+  assert.deepEqual(downgradingChanges(videoRun, formOf({ ...videoRun, videoUrl: "https://example.com/other" })), []);
+  // Unchanged form: nothing.
+  assert.deepEqual(downgradingChanges(videoRun, formOf(videoRun)), []);
 });

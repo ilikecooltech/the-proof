@@ -140,6 +140,17 @@ export function videoAddedBy(before, after) {
 }
 
 /**
+ * True when an edit removes the video link that was a verified run's only
+ * evidence (BUG-094). The run saves as a claim, and under BUG-088 (b) adding
+ * the same link back later can't verify it again (videoAddedBy), so the form
+ * warns first. Raw truthiness, the same test hasEvidence uses.
+ */
+export function videoEvidenceRemovedBy(before, after) {
+  return runStatus(before) === "verified" && !hasLogEvidence(before)
+    && !!before?.videoUrl && !after?.videoUrl;
+}
+
+/**
  * Status after a save. An edit can lower a run's status, never raise it.
  * Rule 1: a measured change on a verified run → mismatch.
  * Rule 2 (before S4): changing it back does NOT restore verified; mismatch
@@ -159,13 +170,23 @@ export function statusAfterEdit(statusBefore, diff, evidenceAdded = false) {
 /**
  * The changes in the form that would lower the run's status, for E2 (the
  * pre-save warning). Measured changes on a verified run, or a datalog or
- * splits an edit adds to an unverified run (flagged `evidence: true`).
+ * splits an edit adds to an unverified run (flagged `evidence: true`), or the
+ * removal of the video link a run was verified by (flagged `removed: true`,
+ * BUG-094).
  * A video link added to a claim doesn't lower anything: see videoAddedBy and
  * VIDEO_CLAIM_* below (BUG-088).
  */
 export function downgradingChanges(before, form) {
   const status = runStatus(before);
-  if (status === "verified") return measuredChanges(diffRun(before, form));
+  if (status === "verified") {
+    const out = measuredChanges(diffRun(before, form));
+    // BUG-094: taking away the video link a run was verified by.
+    if (videoEvidenceRemovedBy(before, form)) {
+      out.push({ field: "videoUrl", from: normaliseField("videoUrl", before.videoUrl), to: "",
+        measured: false, removed: true });
+    }
+    return out;
+  }
   if (status === "unverified" && evidenceAddedBy(before, form)) {
     return diffRun(before, form, LOG_EVIDENCE_FIELDS)
       .filter(d => d.from === "" && d.to !== "")
@@ -443,11 +464,22 @@ export function e2Text(changes) {
     const what = [...new Set(added.map(c => fieldLabel(c.field)))].join(" and ");
     return `You added a ${what}. An edit can't verify a run, so it saves as a mismatch and won't count as verified.`;
   }
+  const removed = (changes || []).some(c => c.removed);
   const names = [...new Set(measuredChanges(changes).map(c => fieldLabel(c.field)))];
+  if (removed && !names.length) return VIDEO_REMOVED_E2_TEXT;
   const list = names.length <= 1 ? (names[0] || "a measured value")
     : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
-  return `You changed the ${list}. It saves as a mismatch and won't count as verified.`;
+  const text = `You changed the ${list}. It saves as a mismatch and won't count as verified.`;
+  return removed ? `${text} ${VIDEO_REMOVED_E2_TAIL}` : text;
 }
+
+// BUG-094. A video-verified run losing its only link. Placeholder copy, Jun;
+// pending Theo's sign-off (eng/notes.md).
+export const VIDEO_REMOVED_E2_TEXT =
+  "You removed this run's only evidence, its video link. It saves as a claim, and adding the same link back won't verify it again.";
+export const VIDEO_REMOVED_E2_TAIL = "You also removed its video link, and adding it back won't verify it again.";
+export const VIDEO_REMOVED_UNDO = "Put the video link back";
+export const VIDEO_REMOVED_SAVED = "Changes saved. This run is now a claim.";
 
 // BUG-088 (Darrell: option b). A claim that gained a video link in an edit.
 // Placeholder copy, Jun; Theo owns it.
