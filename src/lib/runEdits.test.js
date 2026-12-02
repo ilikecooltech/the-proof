@@ -500,6 +500,9 @@ test("BUG-094: removing the only video link of a video-verified run is an E2 cha
   const changes = downgradingChanges(videoRun, form);
   assert.deepEqual(changes.map(c => [c.field, !!c.removed, c.measured]), [["videoUrl", true, false]]);
   assert.equal(e2Text(changes), VIDEO_REMOVED_E2_TEXT);
+  // D2: a video supports a run but can't verify it, so the copy never says it did.
+  assert.ok(!/evidence|verif/i.test(VIDEO_REMOVED_E2_TEXT), VIDEO_REMOVED_E2_TEXT);
+  assert.ok(!/evidence|verif/i.test(VIDEO_REMOVED_E2_TAIL), VIDEO_REMOVED_E2_TAIL);
   // The save does what the warning says: a claim, and re-adding can't verify it.
   const saved = applyEdit(videoRun, form, AT);
   assert.equal(saved.statusAfter, "unverified");

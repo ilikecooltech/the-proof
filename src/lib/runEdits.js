@@ -483,11 +483,12 @@ export function e2Text(changes) {
   return removed ? `${text} ${VIDEO_REMOVED_E2_TAIL}` : text;
 }
 
-// BUG-094. A video-verified run losing its only link. Placeholder copy, Jun;
-// pending Theo's sign-off (eng/notes.md).
+// BUG-094. A video-verified run losing its only link. Theo's copy
+// (ux/run-edit-copy-signoff.md): says what the link does in the app without
+// saying a video verifies anything (D2).
 export const VIDEO_REMOVED_E2_TEXT =
-  "You removed this run's only evidence, its video link. It saves as a claim, and adding the same link back won't verify it again.";
-export const VIDEO_REMOVED_E2_TAIL = "You also removed its video link, and adding it back won't verify it again.";
+  "The video link is the only thing backing this run. Without it, the run saves as a claim, and adding a link back later won't change that.";
+export const VIDEO_REMOVED_E2_TAIL = "You also removed the video link, and adding one back later won't count.";
 export const VIDEO_REMOVED_UNDO = "Put the video link back";
 export const VIDEO_REMOVED_SAVED = "Changes saved. This run is now a claim.";
 

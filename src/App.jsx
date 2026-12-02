@@ -3528,7 +3528,7 @@ function DiscardDraftDialog({ onKeep, onDiscard }) {
         ref={ref} aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`}>
         <h2 className="unsaved-title" id={`${uid}-t`}>Discard the run you're logging?</h2>
         <p className="unsaved-body" id={`${uid}-d`}>
-          You have a new run in the form that isn't saved. Editing another run clears it, including anything read from a screenshot or datalog.
+          Your new run isn't saved. Editing this run clears it, including anything read from a screenshot or datalog.
         </p>
         <div className="unsaved-actions">
           <button type="button" className="unsaved-secondary" onClick={onKeep}>Keep logging</button>
@@ -5166,7 +5166,7 @@ export default function TheProof() {
       setRunForm(typed);
       setEditingRunId(before.id);
       setRunFormOpen(true);
-      setEditError("Couldn't save your changes, so the run is unchanged. Your changes are still in the form: try again.");
+      setEditError("Couldn't save, so the run is unchanged. Your changes are still in the form. Try again.");
       requestAnimationFrame(() => runFormSaveRef.current?.focus());
     };
     update(payload)
@@ -5459,12 +5459,11 @@ Fields to extract:
     const proof     = myProof(run);
     // BUG-038: held wins over evidence. A held run is never shown as ✓ LOG.
     // BUG-084 d: a mismatch wins over held. It's the reason the run stopped
-    // counting whatever the band says, so the chip says MISMATCH; the spoken
-    // words add the held part.
+    // counting whatever the band says, so the chip and the spoken words both
+    // say MISMATCH only (a mismatch is a claim, and a claim isn't held).
     const outOfBand = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
     const held      = outOfBand && !proof.mismatch;
-    const chipWords = outOfBand && proof.mismatch
-      ? `${proof.words}. It's also outside the verified band` : proof.words;
+    const chipWords = proof.words;
     return (
       <div key={run.id} id={`run-${run.id}`}
         className={`run-card${isOpen?" selected":""}${held?" run-held":proof.proven?"":" run-claim"}`}>
@@ -6047,7 +6046,7 @@ Fields to extract:
               <p className="rf-edit-evidence">
                 {editingRun.datalog
                   ? "The datalog on this run can't be changed here."
-                  : "The screenshot read on this run can't be changed here."}
+                  : "The splits read from this run's Dragy screenshot can't be changed here."}
               </p>
             ) : null
           ) : (<>
@@ -6247,6 +6246,7 @@ Fields to extract:
           {willMismatch && (
             <button type="button" className="rf-undo" onClick={undoMeasuredChanges}>
               {formChanges.length === 1 && formChanges[0].removed ? VIDEO_REMOVED_UNDO
+                : formChanges.some(c => c.removed) ? "Undo these changes"
                 : `Undo changes to ${formChanges.length === 1 ? "this value" : "these values"}`}
             </button>
           )}
