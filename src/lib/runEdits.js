@@ -1,4 +1,4 @@
-import { packedNoteLines } from "./noteMarkers.js";
+import { packedNoteLines, parseMarkerJson, stringifyMarkerJson } from "./noteMarkers.js";
 
 // ── EDITING A RUN HONESTLY (verified-edits spec S1) ─────────────────────────
 // A run can now be edited in place. The rule this file exists to keep:
@@ -267,7 +267,7 @@ const HISTORY_CAP = 20;
 export function parseEditMarker(line) {
   if (!line || !line.startsWith(EDIT_MARKER)) return null;
   try {
-    const o = JSON.parse(line.slice(EDIT_MARKER.length));
+    const o = parseMarkerJson(line.slice(EDIT_MARKER.length));   // BUG-093 a
     if (!o || typeof o !== "object") return null;
     return {
       mismatch: o.mm === true,
@@ -280,7 +280,7 @@ export function parseEditMarker(line) {
 
 export function serializeEditMarker(edit) {
   if (!edit || (!edit.mismatch && !edit.videoNotEvidence && !edit.at && !(edit.log || []).length)) return "";
-  return EDIT_MARKER + JSON.stringify({
+  return EDIT_MARKER + stringifyMarkerJson({   // BUG-093 a
     mm: !!edit.mismatch,
     // BUG-088: only written when set, so existing markers are unchanged.
     ...(edit.videoNotEvidence ? { nv: true } : {}),

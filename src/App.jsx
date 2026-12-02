@@ -12,7 +12,7 @@ import {
 } from "./lib/stages.js";
 import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
-import { escapeUserNote, unescapeNoteLine, packedNoteLines } from "./lib/noteMarkers.js";
+import { escapeUserNote, unescapeNoteLine, packedNoteLines, parseMarkerJson, stringifyMarkerJson } from "./lib/noteMarkers.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
 import { lossModel, soleLoss, drivetrainOfModel } from "./lib/units.js";
 import { curveFor } from "./lib/trapCurve.js";
@@ -4714,10 +4714,10 @@ export default function TheProof() {
     const parts = [];
     if (note) parts.push(escapeUserNote(note));   // typed text is never a marker (BUG-079)
     if (tuneType) parts.push('__tune__:' + tuneType);
-    if (splits && Object.keys(splits).length) parts.push('__splits__:' + JSON.stringify(splits));
+    if (splits && Object.keys(splits).length) parts.push('__splits__:' + stringifyMarkerJson(splits));
     // Same marker mechanism as splits/tuneType: the schema and the write shape
     // stay exactly as they are (11 §6), and the evidence travels with the run.
-    if (datalog) parts.push('__datalog__:' + JSON.stringify(datalog));
+    if (datalog) parts.push('__datalog__:' + stringifyMarkerJson(datalog));   // BUG-093 a
     // Verified-edits S1: the run's edit state (mismatch + history), so an
     // edited run stays a mismatch after a reload before the SQL runs.
     const editLine = serializeEditMarker(edit);
@@ -4732,11 +4732,11 @@ export default function TheProof() {
       if (parseEditMarker(line)) {
         edit = parseEditMarker(line);
       } else if (line.startsWith('__splits__:')) {
-        try { splits = JSON.parse(line.slice(11)); } catch { /* ignore malformed */ }
+        try { splits = parseMarkerJson(line.slice(11)); } catch { /* malformed, or jsonb can't read it (BUG-093 a) */ }
       } else if (line.startsWith('__tune__:')) {
         tuneType = line.slice(9);
       } else if (line.startsWith('__datalog__:')) {
-        try { datalog = JSON.parse(line.slice(12)); } catch { /* ignore malformed */ }
+        try { datalog = parseMarkerJson(line.slice(12)); } catch { /* malformed, or jsonb can't read it (BUG-093 a) */ }
       } else {
         noteLines.push(unescapeNoteLine(line));
       }

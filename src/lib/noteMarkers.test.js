@@ -1,7 +1,10 @@
 // node --test: BUG-079. Text typed in Notes never becomes evidence.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { escapeUserNote, unescapeNoteLine, packedNoteLines } from "./noteMarkers.js";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { escapeUserNote, unescapeNoteLine, packedNoteLines, parseMarkerJson, stringifyMarkerJson } from "./noteMarkers.js";
 
 // The same pack/unpack App.jsx does (packNote / unpackNote), reduced to the
 // marker handling. If App.jsx changes how it packs, change this too.
@@ -119,4 +122,67 @@ test("SQL agreement: an escaped line doesn't match the trigger's marker regex", 
   const sqlLike = /(^|\n)__(splits|datalog)__:/;
   assert.equal(sqlLike.test(pack('__splits__:{"60_130":8.1}', {}, "", null)), false);
   assert.equal(sqlLike.test(pack('ok\n__datalog__:{}', {}, "", null)), false);
+});
+
+// ── BUG-093 (a): marker JSON jsonb can't hold is skipped on both sides ──────
+// Built from code points, and JSON text from JSON.stringify, so the fixtures
+// are exactly the escaped forms a direct API write would store.
+const ch = n => String.fromCharCode(n);
+const NUL = ch(0), HI = ch(0xd800), LO = ch(0xdc00), HI2 = ch(0xdbff), LO2 = ch(0xdfff);
+const PAIR = ch(0xd83d) + ch(0xde00);   // a valid surrogate pair (an emoji)
+const FFFD = ch(0xfffd);
+
+test("BUG-093 a: a NUL or lone surrogate in a marker value is unparseable", () => {
+  const bad = [
+    NUL, HI, LO2, "a" + HI, LO + "b", PAIR.slice(0, 1), HI + HI,
+    { "60_130": 8.1, x: NUL }, { [NUL]: 1 }, { [HI]: 1 },
+    { name: "log.csv", deep: [{ s: HI2 }] },
+  ];
+  for (const v of bad) {
+    const text = JSON.stringify(v);
+    assert.ok(JSON.parse(text) !== undefined, `fixture: JSON.parse accepts ${text}`);
+    assert.throws(() => parseMarkerJson(text), SyntaxError, text);
+  }
+});
+
+test("BUG-093 a: ordinary marker JSON parses exactly as JSON.parse does", () => {
+  for (const text of [
+    '{"60_70":0.51,"60_130":5.08}', '{"name":"pull 1.csv","size":2048,"parsed":true,"t60130":9.24}',
+    '"plain"', "null", "true", "8.1", "[]", JSON.stringify({ s: PAIR + " pair is fine" }), '{"s":"é ü 中"}',
+    '{"mm":true,"at":"2026-12-01T12:00:00.000Z","log":[{"f":"time","o":"5.08","n":"5.03"}]}',
+  ]) assert.deepEqual(parseMarkerJson(text), JSON.parse(text), text);
+  assert.throws(() => parseMarkerJson("{bad"), SyntaxError);
+});
+
+test("BUG-093 a: a datalog or splits marker holding NUL or a lone surrogate is not evidence", () => {
+  const unpackStrict = raw => {
+    let splits = {}, datalog = null;
+    for (const line of packedNoteLines(raw)) {
+      if (line.startsWith("__splits__:")) { try { splits = parseMarkerJson(line.slice(11)); } catch { /* skip */ } }
+      else if (line.startsWith("__datalog__:")) { try { datalog = parseMarkerJson(line.slice(12)); } catch { /* skip */ } }
+    }
+    return { splits, datalog };
+  };
+  assert.equal(unpackStrict("__datalog__:" + JSON.stringify(NUL)).datalog, null);
+  assert.equal(unpackStrict("__datalog__:" + JSON.stringify(HI)).datalog, null);
+  assert.deepEqual(unpackStrict("__splits__:" + JSON.stringify({ "60_130": NUL })).splits, {});
+  // A real datalog line is still read.
+  assert.deepEqual(unpackStrict('__datalog__:{"name":"a.csv","parsed":true}').datalog, { name: "a.csv", parsed: true });
+});
+
+test("BUG-093 a: App.jsx reads splits and datalog markers through parseMarkerJson", () => {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  assert.match(app, /splits = parseMarkerJson\(line\.slice\(11\)\)/);
+  assert.match(app, /datalog = parseMarkerJson\(line\.slice\(12\)\)/);
+  assert.match(app, /'__splits__:' \+ stringifyMarkerJson\(splits\)/);
+  assert.match(app, /'__datalog__:' \+ stringifyMarkerJson\(datalog\)/);
+});
+
+test("BUG-093 a: stringifyMarkerJson never writes what parseMarkerJson rejects", () => {
+  const v = { f: "fuel", o: "E30" + NUL, n: "E85" + HI, ok: PAIR, nested: [LO + "x"], num: 5.03 };
+  const back = parseMarkerJson(stringifyMarkerJson(v));
+  assert.deepEqual(back, { f: "fuel", o: "E30" + FFFD, n: "E85" + FFFD, ok: PAIR, nested: [FFFD + "x"], num: 5.03 });
+  // Ordinary values are byte-identical to JSON.stringify (no change for genuine runs).
+  const plain = { "60_70": 0.51, "60_130": 5.08, name: "pull 1.csv", s: "é 中 " + PAIR };
+  assert.equal(stringifyMarkerJson(plain), JSON.stringify(plain));
 });

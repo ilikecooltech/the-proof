@@ -469,3 +469,23 @@ test("BUG-083: run_edits and the edited_at columns are only asked for once the S
   assert.ok(edited > 0 && /VERIFIED_EDITS_SQL\s*\?\s*sb\.from\("runs"\)\.$/.test(app.slice(0, edited)),
     "the community edited_at read is behind the flag");
 });
+
+// ── BUG-093 (a): the edit marker, the same rule ─────────────────────────────
+test("BUG-093 a: an __edit__ line with NUL or a lone surrogate is skipped, like jsonb skips it", () => {
+  const NUL = String.fromCharCode(0), HI = String.fromCharCode(0xd800);
+  assert.equal(parseEditMarker("__edit__:" + JSON.stringify({ mm: true, at: null, log: [{ f: "fuel", o: NUL }] })), null);
+  assert.equal(parseEditMarker("__edit__:" + JSON.stringify({ mm: true, x: HI })), null);
+  // The earlier, readable marker still wins in readEditMarker (SQL: last parseable).
+  const note = "__edit__:" + JSON.stringify({ mm: true, at: null, log: [] }) +
+    "\n__edit__:" + JSON.stringify({ mm: false, x: NUL });
+  assert.equal(readEditMarker(note).mismatch, true);
+});
+
+test("BUG-093 a: a stray character in a logged value can't make a mismatch unreadable", () => {
+  const NUL = String.fromCharCode(0), HI = String.fromCharCode(0xd800);
+  const edited = applyEdit(verifiedRun(), formOf(verifiedRun({ time: 5.03, fuel: "E30" + HI, tires: "x" + NUL })), AT).run;
+  assert.equal(runStatus(edited), "mismatch");
+  const m = parseEditMarker(serializeEditMarker(editMarkerFor(edited)));
+  assert.ok(m, "the marker still parses");
+  assert.equal(m.mismatch, true);
+});
