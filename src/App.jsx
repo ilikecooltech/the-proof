@@ -4119,6 +4119,7 @@ export default function TheProof() {
   const [editAnnounce, setEditAnnounce] = useState("");
   const [dbHistory, setDbHistory]       = useState({});
   const runFormTitleRef = useRef(null);
+  const runFormSaveRef = useRef(null);
   const [selectedRunId, setSelectedRunId] = useState(null);
   const [runSortKey,    setRunSortKey]    = useState("date");
   const [liveLeaderboard, setLiveLeaderboard] = useState(LEADERBOARD);
@@ -5002,6 +5003,11 @@ export default function TheProof() {
 
   // Put back what the warning lists: the measured values (vs the evidence or
   // the saved run), or the video link an edit added to a claim (BUG-088).
+  // Form field → its input's id suffix (mph has two inputs, one per layout).
+  const FIELD_INPUT_IDS = {
+    date: ["date"], type: ["type"], time: ["time"], mph: ["mph", "mph8"], et8th: ["et8"],
+    et: ["et"], trap: ["trap"], videoUrl: ["video"],
+  };
   function undoMeasuredChanges() {
     const source = editingRunId
       ? runs.find(r => r.id === editingRunId)
@@ -5019,10 +5025,14 @@ export default function TheProof() {
       }
       return next;
     });
-    // The button removes itself: put focus on the field it restored.
-    if (videoOnly || (videoRemoved && formChanges.length === 1)) {
-      requestAnimationFrame(() => document.getElementById(`${formUid}-video`)?.focus());
-    }
+    // The button removes itself: put focus on the field it restored, so it
+    // never drops to <body> (BUG-084 a). Splits have no input: Save, then.
+    const first = videoOnly ? "videoUrl" : formChanges[0]?.field;
+    const ids = FIELD_INPUT_IDS[first] || [];
+    requestAnimationFrame(() => {
+      const el = ids.map(id => document.getElementById(`${formUid}-${id}`)).find(Boolean);
+      (el || runFormSaveRef.current)?.focus();
+    });
   }
 
   // History: run_edits rows once the owner can read them (needs the SQL and
@@ -6150,7 +6160,7 @@ Fields to extract:
           })()}
 
           <div className={`rf-btns${willMismatch || videoClaimAdded ? " rf-btns-stack" : ""}`}>
-            <button className="rf-save" onClick={editingRun ? saveRunEdit : addRun}>
+            <button className="rf-save" ref={runFormSaveRef} onClick={editingRun ? saveRunEdit : addRun}>
               {willMismatch ? "Save anyway"
                 : editingRun ? "Save changes"
                 : runForm.datalog || Object.keys(runForm.splits||{}).length ? "Submit run" : "Save run"}
