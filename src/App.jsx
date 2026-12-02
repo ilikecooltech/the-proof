@@ -3515,6 +3515,30 @@ function UnsavedDialog({ summary, onSaveAndLeave, onKeepEditing, onDiscard }) {
   );
 }
 
+// BUG-084 c: Edit run over a new-run draft. Same pattern as UnsavedDialog:
+// the draft is never dropped without asking. Copy is Jun's placeholder,
+// pending Theo.
+function DiscardDraftDialog({ onKeep, onDiscard }) {
+  const ref = useDialog(onKeep);
+  const uid = useId();
+  return (
+    <div className="sheet-scrim unsaved-scrim">
+      <button type="button" className="sheet-scrim-btn" aria-label="Keep logging" onClick={onKeep} />
+      <section className="unsaved" role="alertdialog" aria-modal="true" tabIndex={-1}
+        ref={ref} aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`}>
+        <h2 className="unsaved-title" id={`${uid}-t`}>Discard the run you're logging?</h2>
+        <p className="unsaved-body" id={`${uid}-d`}>
+          You have a new run in the form that isn't saved. Editing another run clears it, including anything read from a screenshot or datalog.
+        </p>
+        <div className="unsaved-actions">
+          <button type="button" className="unsaved-secondary" onClick={onKeep}>Keep logging</button>
+          <button type="button" className="unsaved-tertiary" onClick={onDiscard}>Discard it and edit</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+
 // ── ACTIVATION (04-screens.md #4b) ──────────────────────────────────────────
 // A new owner must NOT land on the populated Garage — that screen reads as
 // "you're 3 of 32 done" before they have done anything. This is the zero-mods
@@ -4115,6 +4139,7 @@ export default function TheProof() {
   // save. dbHistory caches run_edits rows by run id once the SQL is live and
   // the owner can read them (Phase B); until then History uses the note marker.
   const [editingRunId, setEditingRunId] = useState(null);
+  const [pendingEditRun, setPendingEditRun] = useState(null);   // BUG-084 c
   const [editError, setEditError]       = useState("");
   const [editAnnounce, setEditAnnounce] = useState("");
   const [dbHistory, setDbHistory]       = useState({});
@@ -4154,7 +4179,7 @@ export default function TheProof() {
   const [setupDraft, setSetupDraft] = useState({ dirty: false, payload: null });
   const [pendingLeave, setPendingLeave] = useState(null);
 
-  const dialogOpen = showPublicPage || !!viewedBuild || showAdminPanel || !!openSlot || !!pendingLeave;
+  const dialogOpen = showPublicPage || !!viewedBuild || showAdminPanel || !!openSlot || !!pendingLeave || !!pendingEditRun;
   // Custom-tune add-on features (provider + selected feature ids). Persisted to
   // localStorage — no DB migration, doesn't touch existing run/profile data.
   // Lazy initializer (runs once) so we don't add a set-state-in-effect.
@@ -4993,6 +5018,20 @@ export default function TheProof() {
     requestAnimationFrame(() => runFormTitleRef.current?.focus());
   }
 
+  // BUG-084 c: a new-run draft (open, or closed and kept) with anything in
+  // it. Editing a run replaces the form, so ask first.
+  const DRAFT_TEXT_FIELDS = ["time", "mph", "et8th", "et", "trap", "da", "fuel", "tires", "note", "videoUrl", "tuneType", "airTemp"];
+  function newRunDraftHasWork() {
+    if (editingRunId) return false;
+    return !!draggyImage || !!runForm.baseline || !!runForm.datalog
+      || Object.keys(runForm.splits || {}).length > 0
+      || DRAFT_TEXT_FIELDS.some(f => str(runForm[f]).trim() !== "");
+  }
+  function requestEditRun(run) {
+    if (newRunDraftHasWork()) setPendingEditRun(run);
+    else startEditRun(run);
+  }
+
   // Cancel / close. An edit is discarded; a new-run draft is kept as before.
   function closeRunForm() {
     const wasEditing = editingRunId;
@@ -5535,7 +5574,7 @@ Fields to extract:
               {!String(run.id).startsWith("temp_") && (
                 <button type="button" className="run-edit-btn" id={`edit-run-${run.id}`}
                   aria-label={`Edit run: ${run.type}, ${run.date}`}
-                  onClick={()=>startEditRun(run)}>Edit run</button>
+                  onClick={()=>requestEditRun(run)}>Edit run</button>
               )}
               <button className="run-del-full" onClick={()=>deleteRun(run.id)}>Delete Run</button>
             </div>
@@ -7293,6 +7332,19 @@ Fields to extract:
           onLinkCopied={()=>track("share_link_copied", { surface: "public_sheet", is_owner: false,
             has_verified_run: viewedBuild.bestT60130 != null,
             has_build: Object.values(viewedBuild.installed_map || {}).some(Boolean) })}
+        />
+      )}
+
+      {/* Edit run over a new-run draft (BUG-084 c) — never a silent discard. */}
+      {pendingEditRun && (
+        <DiscardDraftDialog
+          onKeep={() => setPendingEditRun(null)}
+          onDiscard={() => {
+            const run = pendingEditRun;
+            setPendingEditRun(null);
+            // After the dialog's own focus restore, so the form title wins.
+            setTimeout(() => startEditRun(run), 0);
+          }}
         />
       )}
 
