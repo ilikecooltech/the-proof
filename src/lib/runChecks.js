@@ -98,9 +98,20 @@ export function bestVerifiedRun(runs, ctx, { isProven, judge } = {}) {
     .sort((a, b) => parseFloat(a.time) - parseFloat(b.time))[0] || null;
 }
 
-/** The best 60-130 that can count as a best run: checked (held or not, as before). */
-export function bestCountableRun(runs, ctx) {
+/**
+ * The 60-130 the Garage tile and Run log card lead with: checked (held or
+ * not, as before), and
+ *   - never a mismatch (spec §2: a mismatch never headlines as a best), and
+ *   - BUG-081: when there is a verified best (`verifiedBest`, from
+ *     bestVerifiedRun), never a faster claim. Only the verified best, or a
+ *     held run (surfaced with CHECK and "Attach datalog to verify", never as
+ *     a best), can lead.
+ * `judge` defaults to judgeRunFor; App passes judgeMyRun.
+ */
+export function bestCountableRun(runs, ctx, { verifiedBest = null, judge } = {}) {
+  const verdictOf = judge || (r => judgeRunFor(r, ctx));
   return (runs || [])
-    .filter(r => is60130Time(r) && !isUncheckedRun(r, ctx))
+    .filter(r => is60130Time(r) && !r.mismatch && !isUncheckedRun(r, ctx))
+    .filter(r => !verifiedBest || r === verifiedBest || verdictOf(r).held)
     .sort((a, b) => parseFloat(a.time) - parseFloat(b.time))[0] || null;
 }

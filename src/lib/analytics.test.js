@@ -58,6 +58,7 @@ test("evidence_kind follows what the run carries; a log wins over OCR", () => {
   assert.equal(evidenceKind({ videoUrl: "https://youtu.be/x" }), "video");
   assert.equal(evidenceKind({ time: 4.2 }), "none");
   assert.equal(evidenceKind(null), "none");
+  assert.equal(evidenceKind({ splits: { "60_130": 4.1 }, mismatch: true }, { fromOcr: true }), "none");
 });
 
 test("edited_after_ocr compares numbers, not strings", () => {
