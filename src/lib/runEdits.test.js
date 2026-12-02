@@ -11,6 +11,7 @@ import {
   editedLabel, shortDate, e2Text, MEASURED_FIELDS, CONTEXT_FIELDS,
   evidenceAddedBy, downgradingChanges, hasEvidence, videoAddedBy,
   VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, videoEvidenceRemovedBy, VIDEO_REMOVED_E2_TEXT, VIDEO_REMOVED_E2_TAIL,
+  fieldEdited,
 } from "./runEdits.js";
 
 // Midday UTC so the local date is the same in every CI timezone.
@@ -530,4 +531,16 @@ test("BUG-094: no warning when the video wasn't the only evidence, or the run wa
   assert.deepEqual(downgradingChanges(videoRun, formOf({ ...videoRun, videoUrl: "https://example.com/other" })), []);
   // Unchanged form: nothing.
   assert.deepEqual(downgradingChanges(videoRun, formOf(videoRun)), []);
+});
+
+// ── BUG-084 (h): an edited DA loses its tick ───────────────────────────────
+test("BUG-084 h: fieldEdited finds a DA edit in the marker log and in run_edits rows", () => {
+  const edited = applyEdit(verifiedRun(), formOf(verifiedRun({ da: "300ft" })), AT).run;
+  assert.equal(runStatus(edited), "verified", "DA is context");
+  assert.equal(fieldEdited(edited.edits, "da"), true);
+  assert.equal(fieldEdited(edited.edits, "fuel"), false);
+  assert.equal(fieldEdited(verifiedRun().edits, "da"), false, "never edited");
+  assert.equal(fieldEdited(entriesFromRows([{ edited_at: AT, field: "da", old_value: "1", new_value: "2" }]), "da"), true);
+  assert.equal(fieldEdited(entriesFromRows([{ edited_at: AT, field: "video_url" }]), "videoUrl"), true);
+  assert.equal(fieldEdited(null, "da"), false);
 });

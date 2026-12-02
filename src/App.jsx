@@ -31,7 +31,7 @@ import {
   changesSinceBaseline, downgradingChanges, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
   historyLines, entriesFromRows, editedLabel, PUBLIC_EDIT_VISIBILITY, E2_LABEL, e2Text, MISMATCH_LABEL, MISMATCH_WORDS,
   videoAddedBy, runStatus, VIDEO_CLAIM_E2_LABEL, VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, VIDEO_CLAIM_SAVED,
-  VIDEO_REMOVED_UNDO, VIDEO_REMOVED_SAVED,
+  VIDEO_REMOVED_UNDO, VIDEO_REMOVED_SAVED, fieldEdited,
 } from "./lib/runEdits.js";
 
 // ── PLATFORM ─────────────────────────────────────────────────────────────────
@@ -6789,7 +6789,12 @@ Fields to extract:
             </span>
             <span className="lb-right">
               <span className="lb-time">{myBoardRuns.proven.time}</span>
-              {myBoardRuns.proven.da && <span className="lb-da">✓ DA {myBoardRuns.proven.da}</span>}
+              {/* BUG-084 h: DA is context. The ✓ only stays while it's the DA saved with the run. */}
+              {myBoardRuns.proven.da && (
+                <span className="lb-da">
+                  {fieldEdited(historyFor(myBoardRuns.proven), "da") ? "" : "✓ "}DA {myBoardRuns.proven.da}
+                </span>
+              )}
             </span>
           </button>
         );

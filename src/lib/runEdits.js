@@ -435,6 +435,16 @@ export function historyLines(entries, now = new Date()) {
     });
 }
 
+/**
+ * True when the history has an entry for this field (client name; the
+ * trigger's DB column names map onto it). BUG-084 h: a DA edited after the
+ * run was saved loses the "✓" next to it. The marker log keeps the last 20
+ * entries, so a DA edit older than that is forgotten (known limit).
+ */
+export function fieldEdited(entries, field) {
+  return (entries || []).some(e => e && (DB_FIELD_TO_CLIENT[e.f] || e.f) === field);
+}
+
 /** run_edits rows (trigger-written) → the same entry shape as the marker log. */
 export const entriesFromRows = rows => (rows || []).map(r => ({
   at: r.edited_at, f: r.field,
