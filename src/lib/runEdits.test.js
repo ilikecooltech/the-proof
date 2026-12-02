@@ -197,9 +197,11 @@ test("a forged marker can't verify anything: it only ever says mismatch", () => 
 });
 
 test("DB columns win when the trigger has run; either source can only downgrade", () => {
-  assert.equal(editStateFromRow({ edited_after_ocr: true }, null).mismatch, true);
+  const LIVE = { sqlLive: true };
+  assert.equal(editStateFromRow({ edited_after_ocr: true }, null, LIVE).mismatch, true);
+  assert.equal(editStateFromRow({ edited_after_ocr: false }, { mismatch: true }, LIVE).mismatch, true);
   assert.equal(editStateFromRow({ edited_after_ocr: false }, { mismatch: true }).mismatch, true);
-  assert.equal(editStateFromRow({ edited_at: AT }, null).editedAt, AT);
+  assert.equal(editStateFromRow({ edited_at: AT }, null, LIVE).editedAt, AT);
   assert.equal(editStateFromRow({}, null).mismatch, false, "no columns, no marker: unchanged behaviour");
 });
 
@@ -320,9 +322,43 @@ test("BUG-092: flag on, evidence_kind = 'none' behaves exactly as before", () =>
   assert.equal(runStatus({ ...videoRun, ...st }), "unverified");
   assert.equal(editStateFromRow({ evidence_kind: "video" }, null, { sqlLive: true }).videoNotEvidence, false);
   assert.equal(editStateFromRow({ evidence_kind: null }, { videoNotEvidence: true }, { sqlLive: true }).videoNotEvidence, true);
-  // The other columns don't depend on the flag (unchanged).
-  assert.equal(editStateFromRow({ edited_after_ocr: true }, null).mismatch, true);
+  // The trigger's other columns count too once the SQL is live (BUG-095).
   assert.equal(editStateFromRow({ edited_after_ocr: true }, null, { sqlLive: true }).mismatch, true);
+  assert.equal(editStateFromRow({ edited_at: AT }, null, { sqlLive: true }).editedAt, AT);
+});
+
+// ── BUG-095: edited_after_ocr / edited_at are only read once the SQL is live ─
+test("BUG-095: flag off, a pre-existing edited_after_ocr = true doesn't make a run a mismatch", () => {
+  const logRun = verifiedRun();
+  assert.equal(runStatus(logRun), "verified", "fixture: a datalog run is verified");
+  for (const opts of [undefined, {}, { sqlLive: false }]) {
+    const st = editStateFromRow({ edited_after_ocr: true }, null, opts);
+    assert.equal(st.mismatch, false, `opts=${JSON.stringify(opts)}`);
+    assert.equal(runStatus({ ...logRun, ...st }), "verified");
+  }
+});
+
+test("BUG-095: flag off, a pre-existing edited_at (or a now() default) shows no 'Edited' label", () => {
+  for (const opts of [undefined, {}, { sqlLive: false }]) {
+    const st = editStateFromRow({ edited_at: "2025-12-31T12:00:00.000Z" }, null, opts);
+    assert.equal(st.editedAt, null, `opts=${JSON.stringify(opts)}`);
+    assert.equal(editedLabel({ ...verifiedRun(), ...st }, NOW), "");
+  }
+});
+
+test("BUG-095: flag off, the __edit__ marker alone decides mismatch and the date", () => {
+  const edited = applyEdit(verifiedRun(), formOf(verifiedRun({ time: 5.03 })), AT).run;
+  const m = parseEditMarker(serializeEditMarker(editMarkerFor(edited)));
+  // Whatever the columns hold, the marker's state comes through unchanged.
+  for (const row of [{}, { edited_after_ocr: false, edited_at: null }, { edited_after_ocr: true, edited_at: "2020-01-01T00:00:00Z" }]) {
+    const st = editStateFromRow(row, m);
+    assert.equal(st.mismatch, true);
+    assert.equal(st.editedAt, AT);
+    assert.equal(runStatus({ ...edited, ...st }), "mismatch");
+  }
+  // A genuine, never-edited row: identical with the flag off, columns or not.
+  assert.deepEqual(editStateFromRow({ edited_after_ocr: true, edited_at: AT, evidence_kind: "none" }, null),
+    { mismatch: false, videoNotEvidence: false, editedAt: null, edits: [] });
 });
 
 test("BUG-092: every editStateFromRow call in App.jsx passes the SQL flag", () => {

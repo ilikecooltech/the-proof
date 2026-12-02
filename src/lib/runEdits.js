@@ -364,11 +364,16 @@ export const editMarkerFor = run =>
  * it) that this SQL never wrote; read with the flag off, every video-verified
  * run would show CLAIM with false words. Flag off: only the note marker's
  * "nv" decides. Defaults to off, so a caller that forgets the flag is safe.
+ * BUG-095: the same goes for edited_after_ocr and edited_at. A prod column
+ * this SQL never wrote (a `true` row, or a now() default) would show
+ * MISMATCH or "Edited {date}" on runs nobody edited. Flag off: only the
+ * note's __edit__ marker decides all three.
  */
 export function editStateFromRow(row, marker, { sqlLive = false } = {}) {
-  const mismatch = row?.edited_after_ocr === true || !!marker?.mismatch;
-  const videoNotEvidence = (sqlLive && row?.evidence_kind === "none") || !!marker?.videoNotEvidence;
-  const editedAt = row?.edited_at || marker?.at || null;
+  const cols = sqlLive ? row : null;
+  const mismatch = cols?.edited_after_ocr === true || !!marker?.mismatch;
+  const videoNotEvidence = cols?.evidence_kind === "none" || !!marker?.videoNotEvidence;
+  const editedAt = cols?.edited_at || marker?.at || null;
   return { mismatch, videoNotEvidence, editedAt, edits: marker?.log || [] };
 }
 
