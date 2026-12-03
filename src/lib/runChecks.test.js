@@ -10,7 +10,9 @@ const P = getPlatform("audi-40t");
 const LEADERBOARD = P.board.rows;
 const { timeForTrap } = curveFor(P.trapTable);
 import { trapOffset, judgeTime, rankBoard } from "./integrity.js";
-import { isUncheckedRun, bestCountableRun, bestVerifiedRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE, latestQuarterMileClaim } from "./runChecks.js";
+import { isUncheckedRun, bestCountableRun, bestVerifiedRun, judgeRunFor, presaveVerdictConsequence, UNCHECKED_CONSEQUENCE, latestQuarterMileClaim,
+  formTimeField, formRunTime, editRunConsequence, EDIT_NO_TIME, EDIT_STAYS_CLAIM, EDIT_STAYS_UNCHECKED, EDIT_STAYS_VERIFIED } from "./runChecks.js";
+import { heldReason } from "./integrity.js";
 
 const board = LEADERBOARD;
 const withLog = (time, extra = {}) => ({ id: `r${time}`, type: "60-130", time, splits: { "60-100": 1.1 }, datalog: { name: "x.csv" }, ...extra });
@@ -247,4 +249,82 @@ test("BUG-081: App passes the verified best to the Garage pick", () => {
   const app = readFileSync(join(here, "../App.jsx"), "utf8");
   assert.ok(app.includes("const bestRun60130 = bestCountableRun(runs, myCheckCtx, { verifiedBest, judge: judgeMyRun })"));
   assert.ok(app.indexOf("const verifiedBest = bestVerifiedRun(") < app.indexOf("const bestRun60130 = bestCountableRun("));
+});
+
+// ── BUG-098 a ────────────────────────────────────────────────────────────────
+const appSrc = () => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+const consequenceFn = () => { const a = appSrc(); return a.slice(a.indexOf("function getRunConsequence"), a.indexOf("TIMES · ONE COMPETITIVE SURFACE")); };
+
+test("BUG-098 a: the form reads a run's time from the field it shows for that type", () => {
+  assert.equal(formTimeField("1/4 Mile"), "et");
+  assert.equal(formTimeField("1/8 Mile"), "et8th");
+  for (const t of ["60-130", "0-60", "Roll Race"]) assert.equal(formTimeField(t), "time");
+  // A NEW 1/4-mile run with an ET typed has a time (the form's `time` is empty).
+  const newQuarter = { type: "1/4 Mile", time: "", et: "9.67", et8th: "", trap: "143" };
+  assert.equal(formRunTime(newQuarter), 9.67);
+  assert.equal(formRunTime({ type: "1/8 Mile", time: "", et8th: "6.28" }), 6.28);
+  assert.equal(formRunTime({ type: "60-130", time: "8.5", et: "9.67" }), 8.5);
+  // Cleared, or a time only in another type's field: no time.
+  assert.ok(Number.isNaN(formRunTime({ type: "1/4 Mile", time: "8.5", et: "" })));
+  assert.ok(Number.isNaN(formRunTime({ type: "60-130", time: "", et: "9.67" })));
+  // App's pre-save line reads the time through it, never runForm.time directly.
+  const fn = consequenceFn();
+  assert.ok(/const t = formRunTime\(runForm\)/.test(fn), "getRunConsequence uses formRunTime");
+  assert.ok(!/runForm\.time\b/.test(fn), "no direct runForm.time read");
+  // So a new 1/4 run with an ET never reaches NO TIME YET: that line is only
+  // returned when t isn't a number.
+  assert.ok(/if \(!Number\.isFinite\(t\)\) \{\s*return \{ tone: "muted", label: "NO TIME YET"/.test(fn));
+});
+
+test("BUG-098 a: edit lines, in Theo's order", () => {
+  const ctx = { platform: P, modelId: "rs7", board };
+  const held = judgeRunFor(withLog(4.3), ctx);
+  const ok = judgeRunFor(withLog(8.5), ctx);
+  const unchecked = judgeRunFor(withLog(0.50), { platform: P, modelId: "a6_20t", board });
+  assert.ok(held.held && !ok.held && ok.checked && unchecked.checked === false);
+  // E-1: the user cleared the time, any type.
+  assert.equal(editRunConsequence({ hasTime: false, isRoll: true, proven: true, verdict: null }), EDIT_NO_TIME);
+  assert.equal(editRunConsequence({ hasTime: false, isRoll: false, proven: false }), EDIT_NO_TIME);
+  assert.equal(`${EDIT_NO_TIME.label} · ${EDIT_NO_TIME.text}`, "NO TIME · Enter a time to save this run.");
+  // E-2: a 1/4 run with an ET, or a 0-60 claim: no line at all.
+  assert.equal(editRunConsequence({ hasTime: true, isRoll: false, proven: false }), null);
+  assert.equal(editRunConsequence({ hasTime: true, isRoll: false, proven: true }), null);
+  // E-3: a 60-130 claim stays a claim, slow or fast. Never WILL BE HELD.
+  for (const v of [held, ok, unchecked]) {
+    const c = editRunConsequence({ hasTime: true, isRoll: true, proven: false, verdict: v, reason: "x" });
+    assert.equal(c, EDIT_STAYS_CLAIM);
+  }
+  assert.equal(`${EDIT_STAYS_CLAIM.label} · ${EDIT_STAYS_CLAIM.text}`,
+    "▲ STAYS A CLAIM · No Dragy screenshot or datalog, so this run stays a claim and doesn't rank.");
+  // E-4: evidence, but nothing can check it.
+  const u = editRunConsequence({ hasTime: true, isRoll: true, proven: true, verdict: unchecked });
+  assert.equal(`${u.tone} ${u.label} · ${u.text}`,
+    "claim ▲ STAYS A CLAIM · We can't check this time for this car yet, so this run stays a claim.");
+  // E-5: held, nothing measured changed (a fuel-only edit), with the owner's reason.
+  const reason = heldReason(held, { hp: 569 });
+  const h = editRunConsequence({ hasTime: true, isRoll: true, proven: true, verdict: held, reason });
+  assert.equal(h.tone, "warn");
+  assert.equal(h.label, "▲ STAYS HELD");
+  assert.equal(h.text, `${reason}. Nothing measured changed, so it stays held and doesn't rank.`);
+  // E-6: stays verified.
+  const v = editRunConsequence({ hasTime: true, isRoll: true, proven: true, verdict: ok });
+  assert.equal(v, EDIT_STAYS_VERIFIED);
+  assert.equal(`${v.label} · ${v.text}`, "✓ STAYS VERIFIED · Nothing measured changed, so this run stays verified.");
+  // No new-run wording in any edit line.
+  for (const c of [EDIT_NO_TIME, EDIT_STAYS_CLAIM, EDIT_STAYS_UNCHECKED, EDIT_STAYS_VERIFIED, h]) {
+    assert.ok(!/saves as|attach|enters the board|WON'T RANK|WILL BE HELD/i.test(`${c.label} ${c.text}`), c.text);
+  }
+});
+
+test("BUG-098 a: App routes an edit through editRunConsequence after the E2 / video / mismatch lines", () => {
+  const fn = consequenceFn();
+  const at = s => fn.indexOf(s);
+  const edit = at("editRunConsequence(");
+  assert.ok(edit > 0);
+  assert.ok(at("E2_LABEL") < edit && at("VIDEO_CLAIM_E2_LABEL") < edit && at("editingRun?.mismatch") < edit);
+  // Before any new-run line (NO TIME YET, WILL BE HELD, WON'T RANK, SAVES AS A CLAIM, WILL RANK).
+  for (const s of ['"NO TIME YET"', "presaveVerdictConsequence(verdict", `"▲ WON'T RANK"`, '"▲ SAVES AS A CLAIM"', '"WILL RANK"']) {
+    assert.ok(edit < at(s), s);
+  }
+  assert.ok(!/STAYS VERIFIED/.test(fn), "the old inline placeholder is gone");
 });

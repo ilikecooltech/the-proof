@@ -10,7 +10,7 @@ import {
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
   enablerMap, groupByStage,
 } from "./lib/stages.js";
-import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
+import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, heldSrText, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { escapeUserNote, unescapeNoteLine, packedNoteLines, parseMarkerJson, stringifyMarkerJson } from "./lib/noteMarkers.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
@@ -21,16 +21,20 @@ import { getPlatform, aboutPlatformLine } from "./platforms/index.js";
 import { SheetChip } from "./components/SheetChip.jsx";
 import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
 import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
-import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim,
+  formRunTime, editRunConsequence } from "./lib/runChecks.js";
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
+import { localDateISO } from "./lib/localDate.js";
+import { formFromRun, draftHasWork, editHasChanges } from "./lib/runDraft.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 import {
   RUN_TYPES, MEASURED_FIELDS, applyEdit, applyOcrRead, datalogBaseline,
   changesSinceBaseline, downgradingChanges, parseEditMarker, serializeEditMarker, editMarkerFor, editStateFromRow,
   historyLines, entriesFromRows, editedLabel, PUBLIC_EDIT_VISIBILITY, E2_LABEL, e2Text, MISMATCH_LABEL, MISMATCH_WORDS,
-  videoAddedBy, runStatus, VIDEO_CLAIM_E2_LABEL, VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, VIDEO_CLAIM_SAVED,
+  videoAddedBy, runStatus, EDIT_LOST_TEXT, editLostAwayText, editKeptAwayText, discardEditTitle, DISCARD_SCRIM_LABEL,
+  VIDEO_CLAIM_E2_LABEL, VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, VIDEO_CLAIM_SAVED,
   VIDEO_REMOVED_UNDO, VIDEO_REMOVED_SAVED, fieldEdited,
 } from "./lib/runEdits.js";
 
@@ -1268,6 +1272,7 @@ button.hdr-slug{cursor:pointer}
 .rf-edit-evidence{margin:0 0 12px;font-family:var(--font-ui);font-size:13px;line-height:1.4;color:var(--text-2)}
 .rf-undo{width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line-control);border-radius:6px;background:transparent;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.06em;cursor:pointer}
 .rf-edit-error{margin-bottom:10px}
+.rf-away-error{flex:none;margin:10px 14px 0;font-size:12px}
 .pub-edited{font-family:var(--font-mono);font-size:10px;color:var(--text-2);margin-top:2px;overflow-wrap:anywhere}
 /* ── DRAGGY UPLOAD ── */
 .draggy-upload-area{margin-bottom:12px}
@@ -2745,6 +2750,10 @@ function runProof(run, { unchecked = false } = {}) {
   // An attached log file is the strongest evidence; Draggy-derived splits and a
   // slip/video remain evidence too, which is what the shipped runs carry.
   const hasDatalog = !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0);
+  // BUG-098 b: splits with no datalog came from a Dragy screenshot (there is
+  // no typed-splits input), so the spoken words name the screenshot.
+  // `hasDatalog` keeps its meaning (datalog OR splits) for other callers.
+  const hasSplits  = !!(run.splits && Object.keys(run.splits).length > 0);
   // BUG-088: a video link an edit added to a claim supports it, but isn't
   // evidence (lib/runEdits.js videoAddedBy).
   const hasSlip    = !!run.videoUrl && !run.videoNotEvidence;
@@ -2753,16 +2762,18 @@ function runProof(run, { unchecked = false } = {}) {
   // it. The evidence stays attached but no longer proves this run, so it is a
   // claim everywhere (never a best, never placed, never a share card).
   if (run.mismatch) {
-    return { proven: false, hasDatalog, hasSlip, unchecked, mismatch: true,
+    return { proven: false, hasDatalog, hasSplits, hasSlip, unchecked, mismatch: true,
       label: MISMATCH_LABEL, words: MISMATCH_WORDS };
   }
   const proven     = (hasDatalog || hasSlip) && !unchecked;
   return {
-    proven, hasDatalog, hasSlip, unchecked,
+    proven, hasDatalog, hasSplits, hasSlip, unchecked,
     label: proven ? "✓ LOG" : "▲ CLAIM",
     // Spelled out because the glyph must never be the only signal.
     words: proven
-      ? (hasDatalog ? "Verified by datalog" : "Verified by time slip")
+      ? (run.datalog ? "Verified by datalog"
+        : hasSplits ? "Verified by Dragy screenshot"
+        : "Verified by time slip")
       : videoClaim ? VIDEO_CLAIM_WORDS
       : unchecked ? (run.type === "60-130"
         ? "Claim — we can't check this time for this car yet"
@@ -3516,23 +3527,34 @@ function UnsavedDialog({ summary, onSaveAndLeave, onKeepEditing, onDiscard }) {
 }
 
 // BUG-084 c: Edit run over a new-run draft. Same pattern as UnsavedDialog:
-// the draft is never dropped without asking. Copy is Jun's placeholder,
-// pending Theo.
-function DiscardDraftDialog({ onKeep, onDiscard }) {
-  const ref = useDialog(onKeep);
+// the draft is never dropped without asking.
+// BUG-097 a: the same ask when the form is editing another run with unsaved
+// changes (`editingRun` set, the saved run). The two buttons reuse
+// UnsavedDialog's words.
+// BUG-097 b: the Keep button takes the user back into the form (onKeep);
+// Escape and the scrim only dismiss, back to the Edit run button (onCancel),
+// so the scrim isn't labelled with the Keep word.
+function DiscardDraftDialog({ editingRun = null, onKeep, onCancel, onDiscard }) {
+  const ref = useDialog(onCancel);
   const uid = useId();
+  const editing = editingRun != null;
+  const keep = editing ? "Keep editing" : "Keep logging";
   return (
     <div className="sheet-scrim unsaved-scrim">
-      <button type="button" className="sheet-scrim-btn" aria-label="Keep logging" onClick={onKeep} />
+      <button type="button" className="sheet-scrim-btn" aria-label={DISCARD_SCRIM_LABEL} onClick={onCancel} />
       <section className="unsaved" role="alertdialog" aria-modal="true" tabIndex={-1}
         ref={ref} aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`}>
-        <h2 className="unsaved-title" id={`${uid}-t`}>Discard the run you're logging?</h2>
+        <h2 className="unsaved-title" id={`${uid}-t`}>
+          {editing ? discardEditTitle(editingRun) : "Discard the run you're logging?"}
+        </h2>
         <p className="unsaved-body" id={`${uid}-d`}>
-          Your new run isn't saved. Editing this run clears it, including anything read from a screenshot or datalog.
+          {editing
+            ? "Your changes aren't saved. Editing another run clears them."
+            : "Your new run isn't saved. Editing this run clears it, including anything read from a screenshot or datalog."}
         </p>
         <div className="unsaved-actions">
-          <button type="button" className="unsaved-secondary" onClick={onKeep}>Keep logging</button>
-          <button type="button" className="unsaved-tertiary" onClick={onDiscard}>Discard it and edit</button>
+          <button type="button" className="unsaved-secondary" onClick={onKeep}>{keep}</button>
+          <button type="button" className="unsaved-tertiary" onClick={onDiscard}>{editing ? "Discard changes" : "Discard it and edit"}</button>
         </div>
       </section>
     </div>
@@ -4125,13 +4147,15 @@ export default function TheProof() {
   const [authUser, setAuthUser] = useState(null);
   const [runs, setRuns]             = useState([]);
   const [runForm, setRunForm]       = useState({
-    date: new Date().toISOString().slice(0,10),
+    date: localDateISO(),
     type:"60-130", time:"", mph:"", et8th:"", et:"", trap:"",
     da:"", surface:"Street", fuel:"", tires:"", note:"", videoUrl:"", splits:{}, tuneType:"",
     // The datalog the "attach datalog" button has always promised, plus the
     // condition #6f captures alongside DA.
     datalog: null, airTemp: "",
   });
+  // The date the blank form was given (BUG-097 c). Set with the form.
+  const runFormBlankDateRef = useRef(runForm.date);
   const [datalogError, setDatalogError] = useState("");
   const [runFormOpen, setRunFormOpen] = useState(false);
   // Verified-edits S1: the run the form is editing (null = logging a new one),
@@ -4142,6 +4166,9 @@ export default function TheProof() {
   const [pendingEditRun, setPendingEditRun] = useState(null);   // BUG-084 c
   const [editError, setEditError]       = useState("");
   const [editAnnounce, setEditAnnounce] = useState("");
+  // BUG-097 d: a failed edit save while the user is on another tab. The
+  // Times alert isn't mounted there, so this one (in <main>) says it.
+  const [editErrorAway, setEditErrorAway] = useState(null);   // { text, runId } | null
   const [dbHistory, setDbHistory]       = useState({});
   const runFormTitleRef = useRef(null);
   const runFormSaveRef = useRef(null);
@@ -4149,6 +4176,8 @@ export default function TheProof() {
   // using it by then (read from an async callback, so a ref, not state).
   const runFormOpenRef = useRef(false);
   useEffect(() => { runFormOpenRef.current = runFormOpen; }, [runFormOpen]);
+  const activeTabRef = useRef(activeTab);
+  useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
   const [selectedRunId, setSelectedRunId] = useState(null);
   const [runSortKey,    setRunSortKey]    = useState("date");
   const [liveLeaderboard, setLiveLeaderboard] = useState(LEADERBOARD);
@@ -4864,7 +4893,7 @@ export default function TheProof() {
       next.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
       return next;
     });
-    setRunForm({date:new Date().toISOString().slice(0,10),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""});
+    setRunForm(blankRunForm());
     setRunFormOpen(false);
     setDraggyImage(null);
     setSelectedRunId(tempId);
@@ -4993,23 +5022,24 @@ export default function TheProof() {
   // before save (E2). The database trigger enforces the same rule for any
   // writer once verified-edits-s1.sql has run; until then the note marker
   // carries it.
-  const BLANK_RUN_FORM = {date:new Date().toISOString().slice(0,10),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""};
+  // A blank form, dated today. BUG-097 c: remembers that date, so a draft
+  // whose date was never touched doesn't count as work.
+  function blankRunForm() {
+    const date = localDateISO();
+    runFormBlankDateRef.current = date;
+    return {date,type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""};
+  }
   const str = v => (v == null ? "" : String(v));
 
   function startEditRun(run) {
     setEditError("");
+    setEditErrorAway(null);
     setEditAnnounce("");
     setDraggyImage(null);
     setDraggyError("");
     setDatalogError("");
     ocrReadRef.current = null;
-    setRunForm({
-      date: run.date || "", type: run.type || "60-130",
-      time: str(run.time), mph: str(run.mph), et8th: str(run.et8th), et: str(run.et), trap: str(run.trap),
-      da: str(run.da), surface: run.surface || "Street", fuel: str(run.fuel), tires: str(run.tires),
-      note: str(run.note), videoUrl: str(run.videoUrl), splits: { ...(run.splits || {}) },
-      tuneType: run.tuneType || "", datalog: run.datalog || null, airTemp: str(run.airTemp),
-    });
+    setRunForm(formFromRun(run));
     setEditingRunId(run.id);
     setRunFormOpen(true);
     setActiveTab("times");
@@ -5020,15 +5050,28 @@ export default function TheProof() {
 
   // BUG-084 c: a new-run draft (open, or closed and kept) with anything in
   // it. Editing a run replaces the form, so ask first.
-  const DRAFT_TEXT_FIELDS = ["time", "mph", "et8th", "et", "trap", "da", "fuel", "tires", "note", "videoUrl", "tuneType", "airTemp"];
   function newRunDraftHasWork() {
     if (editingRunId) return false;
-    return !!draggyImage || !!runForm.baseline || !!runForm.datalog
-      || Object.keys(runForm.splits || {}).length > 0
-      || DRAFT_TEXT_FIELDS.some(f => str(runForm[f]).trim() !== "");
+    return draftHasWork(runForm, { hasImage: !!draggyImage,
+      defaultDates: [runFormBlankDateRef.current, localDateISO()] });
   }
+  // BUG-097 a: editing run A with unsaved changes, then Edit run on B, asks
+  // too. Edit run on the run already being edited keeps the changes and goes
+  // to the form, rather than reloading the run over them.
   function requestEditRun(run) {
-    if (newRunDraftHasWork()) setPendingEditRun(run);
+    if (editingRunId) {
+      const from = runs.find(r => r.id === editingRunId);
+      if (run.id === editingRunId) {
+        setRunFormOpen(true);
+        requestAnimationFrame(() => runFormTitleRef.current?.focus());
+      } else if (editHasChanges(from, runForm)) {
+        setPendingEditRun({ run, from });
+      } else {
+        startEditRun(run);
+      }
+      return;
+    }
+    if (newRunDraftHasWork()) setPendingEditRun({ run, from: null });
     else startEditRun(run);
   }
 
@@ -5037,9 +5080,10 @@ export default function TheProof() {
     const wasEditing = editingRunId;
     setRunFormOpen(false);
     setEditError("");
+    setEditErrorAway(null);
     if (wasEditing) {
       setEditingRunId(null);
-      setRunForm({ ...BLANK_RUN_FORM });
+      setRunForm(blankRunForm());
       requestAnimationFrame(() => document.getElementById(`edit-run-${wasEditing}`)?.focus());
     }
   }
@@ -5117,8 +5161,9 @@ export default function TheProof() {
     const typed = runForm;   // what the user typed, for a failed save (BUG-084 b)
     setEditingRunId(null);
     setRunFormOpen(false);
-    setRunForm({ ...BLANK_RUN_FORM });
+    setRunForm(blankRunForm());
     setEditError("");
+    setEditErrorAway(null);
     setSelectedRunId(before.id);
     if (!diff.length) {
       setEditAnnounce("No changes to save.");
@@ -5159,14 +5204,21 @@ export default function TheProof() {
       // BUG-084 b: give the typed changes back, in the open form, so "Try
       // again" means pressing Save, not typing it all again. Not if the form
       // has been opened for something else since.
+      // BUG-097 d: off the Times tab, say it where the user is too.
+      const away = activeTabRef.current !== "times";
       if (runFormOpenRef.current) {
-        setEditError("Couldn't save your changes, so the run is unchanged. Try again.");
+        setEditError(EDIT_LOST_TEXT);
+        if (away) setEditErrorAway({ runId: before.id, text: editLostAwayText(before) });
         return;
       }
       setRunForm(typed);
       setEditingRunId(before.id);
       setRunFormOpen(true);
       setEditError("Couldn't save, so the run is unchanged. Your changes are still in the form. Try again.");
+      if (away) {
+        setEditErrorAway({ runId: before.id, text: editKeptAwayText(before) });
+        return;   // don't move focus off the tab the user is on
+      }
       requestAnimationFrame(() => runFormSaveRef.current?.focus());
     };
     update(payload)
@@ -5461,7 +5513,8 @@ Fields to extract:
     // BUG-084 d: a mismatch wins over held. It's the reason the run stopped
     // counting whatever the band says, so the chip and the spoken words both
     // say MISMATCH only (a mismatch is a claim, and a claim isn't held).
-    const outOfBand = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
+    const verdict   = run.type === "60-130" && !proof.unchecked ? judgeMyRun(run) : null;
+    const outOfBand = !!verdict?.held;
     const held      = outOfBand && !proof.mismatch;
     const chipWords = proof.words;
     return (
@@ -5480,7 +5533,7 @@ Fields to extract:
             <span className="run-type">{run.type}</span>
             <span className={`proof-chip${held?" proof-held":proof.proven?" proof-log":" proof-claim"}`}>
               <span aria-hidden="true"><GlyphText text={held ? "▲ HELD" : proof.label} /></span>
-              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : chipWords}</span>
+              <span className="sr-only">{held ? heldSrText(verdict, { hp: toWhp(totalHp), range: likelyRange }) : chipWords}</span>
             </span>
           </span>
         </div>
@@ -5886,7 +5939,8 @@ Fields to extract:
 
   function getRunConsequence() {
     if (!runFormOpen) return null;
-    const t = parseFloat(String(runForm.time).replace(/[^\d.-]/g, ""));
+    // BUG-098 a: the time lives in the field the form shows for this type.
+    const t = formRunTime(runForm);
     const isRoll = runForm.type === "60-130";
     // E2 comes first: no silent downgrade (spec rule 3).
     if (willMismatch) return { tone: "claim", label: E2_LABEL, text: e2Text(formChanges) };
@@ -5897,22 +5951,29 @@ Fields to extract:
     }
     const proven = !!runForm.datalog || Object.keys(runForm.splits || {}).length > 0
       || (!!runForm.videoUrl && !editingRun?.videoNotEvidence);
+    // The 60-130 verdict, the same call the run gets once saved.
+    const verdict = isRoll && Number.isFinite(t) ? judgeTime({
+      t60130: t,
+      mph: runForm.trap ? parseFloat(runForm.trap) : null,
+      // The run as it will be saved: no car_snapshot until P0-04, so the
+      // same pooled-or-drivetrain offset judgeMyRun will give it afterwards.
+      modelTime: likely?.p50 ?? null, offset: offsetForRun({}), timeForTrap,
+    }) : null;
+    const reason = verdict ? heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange }) : "";
+
+    // BUG-098 a: an edit gets its own lines (Theo), never new-run wording.
+    if (editingRun) {
+      return editRunConsequence({ hasTime: Number.isFinite(t), isRoll, proven, verdict, reason });
+    }
 
     if (!Number.isFinite(t)) {
       return { tone: "muted", label: "NO TIME YET",
         text: "Attach a datalog or enter a time — a run needs one of the two." };
     }
     if (isRoll) {
-      const verdict = judgeTime({
-        t60130: t,
-        mph: runForm.trap ? parseFloat(runForm.trap) : null,
-        // The run as it will be saved: no car_snapshot until P0-04, so the
-        // same pooled-or-drivetrain offset judgeMyRun will give it afterwards.
-        modelTime: likely?.p50 ?? null, offset: offsetForRun({}), timeForTrap,
-      });
       // Held, or unchecked (BUG-036: a claim that won't be placed, never the rank line).
       const c = presaveVerdictConsequence(verdict,
-        `${heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange })}. Saved either way, but it will not rank until it checks out.`);
+        `${reason}. Saved either way, but it will not rank until it checks out.`);
       if (c) return c;
     }
     if (!proven) {
@@ -5923,14 +5984,6 @@ Fields to extract:
       // Darrell, 2026-11-30: only 60-130 is checked, so any other type is a claim.
       return { tone: "claim", label: "▲ SAVES AS A CLAIM",
         text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
-    }
-    // BUG-084 f: an edit that keeps a verified run verified. The new-run
-    // "enters the board at #N" line (BUG-065's copy) doesn't describe an edit:
-    // the run is already saved, and it may be video-only. Placeholder, Jun;
-    // pending Theo.
-    if (editingRun) {
-      return { tone: "ok", label: "✓ STAYS VERIFIED",
-        text: "Nothing measured changed, so this run stays verified." };
     }
     // Which board: the class the build's own turbo puts it in, read the same
     // way every leaderboard row is classified.
@@ -6668,6 +6721,7 @@ Fields to extract:
   // took the freed slot instead of resolving to the car picker.
   const goTab = id => () => leaveSetup(() => {
     setActiveTab(id);
+    if (id === "times") setEditErrorAway(null);   // the Times alert takes over
     if (id === "builds" && communityBuilds.length === 0) loadCommunityBuilds();
     track("tab_viewed", { tab: id });
   });
@@ -6861,9 +6915,7 @@ Fields to extract:
             <span className="lb-time lb-time-held">{run.t60130}</span>
             <SheetChip held sr={null} />
           </span>
-          <span className="sr-only">
-            Held, not ranked. {heldReason(verdict)}.
-          </span>
+          <span className="sr-only">{heldSrText(verdict, { owner: false })}</span>
         </button>
       ))}
 
@@ -7036,7 +7088,7 @@ Fields to extract:
                       {/* BUG-008: the same chip as the board. A sheet row is
                           never "proven": we hold no log for it (v4 §9.1). */}
                       <SheetChip held={held} checked={verdict.checked}
-                        sr={held ? "Held, not ranked: outside the verified band" : undefined} />
+                        sr={held ? heldSrText(verdict, { owner: false }) : undefined} />
                       {rank != null && <span className="cmt-mods">#{rank} on the board</span>}
                     </>
                   ) : (
@@ -7276,6 +7328,26 @@ Fields to extract:
       <div className="sr-only" aria-live="polite" aria-atomic="true">{likeAnnounce}</div>
 
       <main className="body" inert={dialogOpen}>
+        {/* BUG-097 d: a failed edit save, announced wherever the user is.
+            Always mounted, so the alert is read when it fills. */}
+        <div role="alert" className={editErrorAway && activeTab !== "times" ? "draggy-error rf-away-error" : undefined}>
+          {editErrorAway && activeTab !== "times" && (
+            <>
+              {editErrorAway.text}
+              <button type="button" className="rf-undo" onClick={() => leaveSetup(() => {
+                const { runId } = editErrorAway;
+                setEditErrorAway(null);
+                setActiveTab("times");
+                setTimesView("runs");
+                track("tab_viewed", { tab: "times" });
+                // The form's Save if it holds the changes, else the run's Edit run.
+                const inForm = editingRunId === runId;
+                requestAnimationFrame(() => (inForm && runFormSaveRef.current
+                  ? runFormSaveRef.current : document.getElementById(`edit-run-${runId}`))?.focus());
+              })}>Go to Times</button>
+            </>
+          )}
+        </div>
         <ScreenBoundary resetKey={activeTab}>
           {activeTab==="garage" && garageScreen}
           {activeTab==="parts"  && partsWithToggle}
@@ -7363,9 +7435,20 @@ Fields to extract:
       {/* Edit run over a new-run draft (BUG-084 c) — never a silent discard. */}
       {pendingEditRun && (
         <DiscardDraftDialog
-          onKeep={() => setPendingEditRun(null)}
+          editingRun={pendingEditRun.from}
+          onCancel={() => setPendingEditRun(null)}
+          onKeep={() => {
+            setPendingEditRun(null);
+            // BUG-097 b: back to the draft or edit, open, with focus on its
+            // heading. After the dialog's own focus restore, as below.
+            setTimeout(() => {
+              setRunFormOpen(true);
+              setTimesView("runs");
+              requestAnimationFrame(() => runFormTitleRef.current?.focus());
+            }, 0);
+          }}
           onDiscard={() => {
-            const run = pendingEditRun;
+            const { run } = pendingEditRun;
             setPendingEditRun(null);
             // After the dialog's own focus restore, so the form title wins.
             setTimeout(() => startEditRun(run), 0);

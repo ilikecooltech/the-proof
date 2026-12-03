@@ -468,6 +468,22 @@ export function editedLabel(run, now = new Date()) {
 }
 
 /** The E2 pre-save warning (copy: spec §6 E2, adapted for S1; Theo owns it). */
+/**
+ * BUG-097 (Theo, row 16-20): how a dialog or alert names a run, the way the
+ * Edit run button does: "the {type} run from {date}", with `run.date` exactly
+ * as the card shows it. "this run" when there's no date.
+ */
+export function runName(run) {
+  return run?.date ? `the ${run.type} run from ${run.date}` : "this run";
+}
+export const EDIT_LOST_TEXT = "Couldn't save your changes, so the run is unchanged. Edit it again.";
+export const editLostAwayText = run =>
+  `Your edit to ${runName(run)} didn't save, so the run is unchanged. Edit it again on Times.`;
+export const editKeptAwayText = run =>
+  `Your edit to ${runName(run)} didn't save, so the run is unchanged. Your changes are still in the form on Times.`;
+export const discardEditTitle = run => `Discard your changes to ${runName(run)}?`;
+export const DISCARD_SCRIM_LABEL = "Close without discarding";
+
 export const E2_LABEL = "▲ WILL LOSE VERIFIED";
 export function e2Text(changes) {
   const added = (changes || []).filter(c => c.evidence);
