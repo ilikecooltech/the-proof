@@ -1,7 +1,7 @@
 // node --test: what's in the run form, and whether replacing it loses work.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formFromRun, draftHasWork } from "./runDraft.js";
+import { formFromRun, draftHasWork, editHasChanges } from "./runDraft.js";
 
 const BLANK = { date: "2026-12-01", type: "60-130", time: "", mph: "", et8th: "", et: "", trap: "", da: "",
   surface: "Street", fuel: "", tires: "", note: "", videoUrl: "", splits: {}, tuneType: "", datalog: null, airTemp: "" };
@@ -37,4 +37,24 @@ test("typed text, splits, a datalog, a read or a screenshot count as work", () =
   assert.equal(draftHasWork({ ...BLANK, datalog: { name: "log.csv" } }), true);
   assert.equal(draftHasWork({ ...BLANK, baseline: { source: "dragy" } }), true);
   assert.equal(draftHasWork(BLANK, { hasImage: true }), true);
+});
+
+test("editHasChanges: the untouched edit form has none", () => {
+  assert.equal(editHasChanges(RUN, formFromRun(RUN)), false);
+});
+
+test("editHasChanges: any field the form changed counts, context included", () => {
+  const f = formFromRun(RUN);
+  assert.equal(editHasChanges(RUN, { ...f, fuel: "E85" }), true);      // Sofia's repro
+  assert.equal(editHasChanges(RUN, { ...f, time: "9.0" }), true);
+  assert.equal(editHasChanges(RUN, { ...f, date: "2026-06-20" }), true);
+  assert.equal(editHasChanges(RUN, { ...f, surface: "Street" }), true);
+  assert.equal(editHasChanges(RUN, { ...f, type: "0-60" }), true);
+  assert.equal(editHasChanges(RUN, { ...f, note: "" }), true);
+  assert.equal(editHasChanges(RUN, { ...f, splits: {} }), true);
+});
+
+test("editHasChanges: no run or no form is nothing to lose", () => {
+  assert.equal(editHasChanges(null, BLANK), false);
+  assert.equal(editHasChanges(RUN, null), false);
 });

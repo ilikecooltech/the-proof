@@ -29,3 +29,16 @@ export function draftHasWork(form, { hasImage = false } = {}) {
     || Object.keys(f.splits || {}).length > 0
     || DRAFT_TEXT_FIELDS.some(k => str(f[k]).trim() !== "");
 }
+
+const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/**
+ * BUG-097 a: true when the edit form differs from the run it's editing, so
+ * opening a different run would throw those changes away.
+ */
+export function editHasChanges(run, form) {
+  if (!run || !form) return false;
+  const saved = formFromRun(run);
+  return Object.keys(saved).some(k =>
+    k === "splits" || k === "datalog" ? !sameJson(saved[k], form[k]) : str(saved[k]) !== str(form[k]));
+}

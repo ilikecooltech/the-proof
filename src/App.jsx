@@ -26,7 +26,7 @@ import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 import { localDateISO } from "./lib/localDate.js";
-import { formFromRun, draftHasWork } from "./lib/runDraft.js";
+import { formFromRun, draftHasWork, editHasChanges } from "./lib/runDraft.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 import {
   RUN_TYPES, MEASURED_FIELDS, applyEdit, applyOcrRead, datalogBaseline,
@@ -3520,21 +3520,32 @@ function UnsavedDialog({ summary, onSaveAndLeave, onKeepEditing, onDiscard }) {
 // BUG-084 c: Edit run over a new-run draft. Same pattern as UnsavedDialog:
 // the draft is never dropped without asking. Copy is Jun's placeholder,
 // pending Theo.
-function DiscardDraftDialog({ onKeep, onDiscard }) {
+// BUG-097 a: the same ask when the form is editing another run with unsaved
+// changes (`editingDate` set). Its title is Jun's placeholder, pending Theo;
+// the two buttons reuse UnsavedDialog's words.
+function DiscardDraftDialog({ editingDate = null, onKeep, onDiscard }) {
   const ref = useDialog(onKeep);
   const uid = useId();
+  const editing = editingDate != null;
+  const keep = editing ? "Keep editing" : "Keep logging";
   return (
     <div className="sheet-scrim unsaved-scrim">
-      <button type="button" className="sheet-scrim-btn" aria-label="Keep logging" onClick={onKeep} />
+      <button type="button" className="sheet-scrim-btn" aria-label={keep} onClick={onKeep} />
       <section className="unsaved" role="alertdialog" aria-modal="true" tabIndex={-1}
         ref={ref} aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`}>
-        <h2 className="unsaved-title" id={`${uid}-t`}>Discard the run you're logging?</h2>
+        <h2 className="unsaved-title" id={`${uid}-t`}>
+          {!editing ? "Discard the run you're logging?"
+            : editingDate ? `Discard your changes to the ${editingDate} run?`
+            : "Discard your changes to this run?"}
+        </h2>
         <p className="unsaved-body" id={`${uid}-d`}>
-          Your new run isn't saved. Editing this run clears it, including anything read from a screenshot or datalog.
+          {editing
+            ? "Your changes aren't saved. Editing another run clears them."
+            : "Your new run isn't saved. Editing this run clears it, including anything read from a screenshot or datalog."}
         </p>
         <div className="unsaved-actions">
-          <button type="button" className="unsaved-secondary" onClick={onKeep}>Keep logging</button>
-          <button type="button" className="unsaved-tertiary" onClick={onDiscard}>Discard it and edit</button>
+          <button type="button" className="unsaved-secondary" onClick={onKeep}>{keep}</button>
+          <button type="button" className="unsaved-tertiary" onClick={onDiscard}>{editing ? "Discard changes" : "Discard it and edit"}</button>
         </div>
       </section>
     </div>
@@ -5020,8 +5031,23 @@ export default function TheProof() {
     if (editingRunId) return false;
     return draftHasWork(runForm, { hasImage: !!draggyImage });
   }
+  // BUG-097 a: editing run A with unsaved changes, then Edit run on B, asks
+  // too. Edit run on the run already being edited keeps the changes and goes
+  // to the form, rather than reloading the run over them.
   function requestEditRun(run) {
-    if (newRunDraftHasWork()) setPendingEditRun(run);
+    if (editingRunId) {
+      const from = runs.find(r => r.id === editingRunId);
+      if (run.id === editingRunId) {
+        setRunFormOpen(true);
+        requestAnimationFrame(() => runFormTitleRef.current?.focus());
+      } else if (editHasChanges(from, runForm)) {
+        setPendingEditRun({ run, fromDate: from.date || "" });
+      } else {
+        startEditRun(run);
+      }
+      return;
+    }
+    if (newRunDraftHasWork()) setPendingEditRun({ run, fromDate: null });
     else startEditRun(run);
   }
 
@@ -7356,9 +7382,10 @@ Fields to extract:
       {/* Edit run over a new-run draft (BUG-084 c) — never a silent discard. */}
       {pendingEditRun && (
         <DiscardDraftDialog
+          editingDate={pendingEditRun.fromDate}
           onKeep={() => setPendingEditRun(null)}
           onDiscard={() => {
-            const run = pendingEditRun;
+            const { run } = pendingEditRun;
             setPendingEditRun(null);
             // After the dialog's own focus restore, so the form title wins.
             setTimeout(() => startEditRun(run), 0);
