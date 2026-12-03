@@ -1,6 +1,9 @@
 // node --test — who is held (lib/integrity.js), ruling R9 / BUG-030.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { catalogFor } from "./catalog.js";
 import { curveFor } from "./trapCurve.js";
 import { timeModelFor } from "./timeModel.js";
@@ -9,7 +12,7 @@ const P = getPlatform("audi-40t");
 const { models: MODELS, board: { rows: LEADERBOARD } } = P;
 const { timeForTrap } = curveFor(P.trapTable);
 const { buildCrankTotal } = catalogFor(P);
-import { trapOffset, judgeTime, rankBoard, rankedView, modelTolerance, heldReason } from "./integrity.js";
+import { trapOffset, judgeTime, rankBoard, rankedView, modelTolerance, heldReason, heldSrText } from "./integrity.js";
 const { likelyTimes } = timeModelFor(P);
 
 const OFFSET = trapOffset(LEADERBOARD, timeForTrap).offset;
@@ -126,4 +129,37 @@ test("BUG-027: rankedView shows the top 3, counts only ranked rows behind N MORE
   // A short board has no control.
   assert.equal(rankedView(b.ranked.slice(0, 2), { top: 3 }).more, 0);
   assert.equal(rankedView([], {}).shown.length, 0);
+});
+
+// ── BUG-098: held screen-reader text ─────────────────────────────────────────
+test("BUG-098: held sr text gives the reason; someone else's row gets no instruction", () => {
+  const t = judgeTime({ t60130: 4.71, mph: 140.57, offset: OFFSET, timeForTrap });
+  assert.equal(t.held, true);
+  // Owner (default): the instruction stays.
+  assert.match(heldReason(t), / — verify units or attach a datalog$/);
+  // Someone else's row: reason only.
+  const other = heldReason(t, { owner: false });
+  assert.match(other, /^[\d.]+s (faster|slower) than its own [\d.]+s trap speed implies$/);
+  assert.equal(heldSrText(t, { owner: false }), `Held, not ranked. ${other}.`);
+  assert.ok(!/verify units/.test(heldSrText(t, { owner: false })));
+  assert.equal(heldSrText(t), `Held, not ranked. ${heldReason(t)}.`);
+  // Model basis for the owner's run.
+  const m = judgeTime({ t60130: 4.30, modelTime: 9.8, offset: 0 });
+  assert.equal(heldSrText(m, { hp: 375, range: { lo: "9.1", hi: "10.5" } }),
+    "Held, not ranked. 5.5s quicker than the 9.1–10.5 s estimate for 375 whp.");
+  // Fallbacks: no reason, or model basis with no hp. Never "undefined whp".
+  assert.equal(heldReason(m), "");
+  assert.equal(heldSrText(m, { owner: false }), "Held, not ranked.");
+  assert.equal(heldSrText({ checked: false }), "Held, not ranked.");
+  assert.equal(heldSrText(null), "Held, not ranked.");
+});
+
+test("BUG-098: no sr text in App says 'verified band'; the three held sr spots use heldSrText", () => {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  assert.ok(!/verified band/.test(app), "no sr-only 'verified band'");
+  // Owner run card: the owner's reason (hp + range).
+  assert.ok(app.includes('{held ? heldSrText(verdict, { hp: toWhp(totalHp), range: likelyRange }) : chipWords}'));
+  // Board held row and Builds sheet chip: someone else's row, no instruction.
+  assert.ok(app.includes('<span className="sr-only">{heldSrText(verdict, { owner: false })}</span>'));
+  assert.ok(app.includes('sr={held ? heldSrText(verdict, { owner: false }) : undefined}'));
 });

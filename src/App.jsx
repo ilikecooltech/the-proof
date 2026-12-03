@@ -10,7 +10,7 @@ import {
   STAGE_1, STAGE_3, STAGE_PLUS, STAGE_SUPPORT,
   enablerMap, groupByStage,
 } from "./lib/stages.js";
-import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, offsetFor } from "./lib/integrity.js";
+import { judgeTime, rankBoard, filterBoard, rankedView, heldReason, heldSrText, offsetFor } from "./lib/integrity.js";
 import { parseDatalog } from "./lib/datalog.js";
 import { escapeUserNote, unescapeNoteLine, packedNoteLines, parseMarkerJson, stringifyMarkerJson } from "./lib/noteMarkers.js";
 import { barLayout, pctOfScale as pctOf } from "./lib/barGeometry.js";
@@ -5518,7 +5518,8 @@ Fields to extract:
     // BUG-084 d: a mismatch wins over held. It's the reason the run stopped
     // counting whatever the band says, so the chip and the spoken words both
     // say MISMATCH only (a mismatch is a claim, and a claim isn't held).
-    const outOfBand = run.type === "60-130" && !proof.unchecked && judgeMyRun(run).held;
+    const verdict   = run.type === "60-130" && !proof.unchecked ? judgeMyRun(run) : null;
+    const outOfBand = !!verdict?.held;
     const held      = outOfBand && !proof.mismatch;
     const chipWords = proof.words;
     return (
@@ -5537,7 +5538,7 @@ Fields to extract:
             <span className="run-type">{run.type}</span>
             <span className={`proof-chip${held?" proof-held":proof.proven?" proof-log":" proof-claim"}`}>
               <span aria-hidden="true"><GlyphText text={held ? "▲ HELD" : proof.label} /></span>
-              <span className="sr-only">{held ? "Held, not ranked: outside the verified band" : chipWords}</span>
+              <span className="sr-only">{held ? heldSrText(verdict, { hp: toWhp(totalHp), range: likelyRange }) : chipWords}</span>
             </span>
           </span>
         </div>
@@ -6919,9 +6920,7 @@ Fields to extract:
             <span className="lb-time lb-time-held">{run.t60130}</span>
             <SheetChip held sr={null} />
           </span>
-          <span className="sr-only">
-            Held, not ranked. {heldReason(verdict)}.
-          </span>
+          <span className="sr-only">{heldSrText(verdict, { owner: false })}</span>
         </button>
       ))}
 
@@ -7094,7 +7093,7 @@ Fields to extract:
                       {/* BUG-008: the same chip as the board. A sheet row is
                           never "proven": we hold no log for it (v4 §9.1). */}
                       <SheetChip held={held} checked={verdict.checked}
-                        sr={held ? "Held, not ranked: outside the verified band" : undefined} />
+                        sr={held ? heldSrText(verdict, { owner: false }) : undefined} />
                       {rank != null && <span className="cmt-mods">#{rank} on the board</span>}
                     </>
                   ) : (

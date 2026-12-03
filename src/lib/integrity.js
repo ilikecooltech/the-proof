@@ -276,7 +276,7 @@ export function rankedView(ranked, { top = 3, expanded = false } = {}) {
  * The reason line, in the user's terms rather than the model's.
  * Model basis: "4.6s quicker than the 9.1–10.5 s estimate for 465 whp" (R12)
  */
-export function heldReason(verdict, { hp, range } = {}) {
+export function heldReason(verdict, { hp, range, owner = true } = {}) {
   if (!verdict?.checked) return "";
   const gap = Math.abs(verdict.delta).toFixed(verdict.delta % 1 === 0 ? 0 : 1);
   const dir = verdict.delta < 0 ? "faster" : "slower";
@@ -284,9 +284,24 @@ export function heldReason(verdict, { hp, range } = {}) {
     // R12 (BUG-032): quote the estimate the user was SHOWN, a range at 0.1 s,
     // never a lone 2-dp model number. Interim copy; Theo owns the final.
     // Under R9 only a too-fast run is held on this basis.
+    // BUG-098: never "for undefined whp". No hp, no reason (callers fall
+    // back to "Held, not ranked.").
+    if (hp == null) return "";
     const est = range ? `${range.lo}–${range.hi} s` : `${verdict.expected.toFixed(1)} s`;
     const quick = verdict.delta < 0 ? "quicker" : "slower";
     return `${gap}s ${quick} than the ${est} estimate for ${hp} whp`;
   }
-  return `${gap}s ${dir} than its own ${verdict.expected}s trap speed implies — verify units or attach a datalog`;
+  // The instruction is for the run's owner only (evidence-labels §3); someone
+  // else's sheet row gets the reason alone ({ owner: false }).
+  const why = `${gap}s ${dir} than its own ${verdict.expected}s trap speed implies`;
+  return owner ? `${why} — verify units or attach a datalog` : why;
+}
+
+/**
+ * BUG-098: the screen-reader words for a held run. "Held, not ranked." alone
+ * when there's no reason to give.
+ */
+export function heldSrText(verdict, opts) {
+  const reason = heldReason(verdict, opts);
+  return reason ? `Held, not ranked. ${reason}.` : "Held, not ranked.";
 }
