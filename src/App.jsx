@@ -25,6 +25,7 @@ import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConseq
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
+import { localDateISO } from "./lib/localDate.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 import {
   RUN_TYPES, MEASURED_FIELDS, applyEdit, applyOcrRead, datalogBaseline,
@@ -4125,7 +4126,7 @@ export default function TheProof() {
   const [authUser, setAuthUser] = useState(null);
   const [runs, setRuns]             = useState([]);
   const [runForm, setRunForm]       = useState({
-    date: new Date().toISOString().slice(0,10),
+    date: localDateISO(),
     type:"60-130", time:"", mph:"", et8th:"", et:"", trap:"",
     da:"", surface:"Street", fuel:"", tires:"", note:"", videoUrl:"", splits:{}, tuneType:"",
     // The datalog the "attach datalog" button has always promised, plus the
@@ -4864,7 +4865,7 @@ export default function TheProof() {
       next.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
       return next;
     });
-    setRunForm({date:new Date().toISOString().slice(0,10),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""});
+    setRunForm({date:localDateISO(),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""});
     setRunFormOpen(false);
     setDraggyImage(null);
     setSelectedRunId(tempId);
@@ -4993,7 +4994,7 @@ export default function TheProof() {
   // before save (E2). The database trigger enforces the same rule for any
   // writer once verified-edits-s1.sql has run; until then the note marker
   // carries it.
-  const BLANK_RUN_FORM = {date:new Date().toISOString().slice(0,10),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""};
+  const BLANK_RUN_FORM = {date:localDateISO(),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""};
   const str = v => (v == null ? "" : String(v));
 
   function startEditRun(run) {
