@@ -1,0 +1,643 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>The Proof · Multi-platform design · v4 mockups (proposal)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Titillium+Web:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* ── v4 tokens (ux/visual-direction-v4.md §3). No new tokens. Platforms get no colour. ── */
+:root{
+  color-scheme: dark;
+  --bg:#0A0A0C; --surface:#101017; --surface-raised:#14141A; --nav:#0D0D12;
+  --line:#22222E; --line-strong:#2C2C3C; --line-dashed:#34344A; --line-control:#60607E; --track:#3A3A54;
+  --readout:#FFFFFF; --text-hi:#FFFFFF; --text:#DEDEEA; --text-2:#B4B4CC; --text-3:#9494B0;
+  --verify:#00E887; --verify-bg:rgba(0,232,135,.10); --verify-bd:rgba(0,232,135,.40);
+  --caution:#FFD000; --caution-bg:rgba(255,208,0,.08); --caution-bd:rgba(255,208,0,.45);
+  --model:#5CC8FF; --model-bg:rgba(92,200,255,.08); --model-bd:rgba(92,200,255,.45);
+  --action:#FF6A16; --on-action:#0A0A0C; --action-bg:rgba(255,106,22,.12);
+  --danger:#FF3B5C; --focus:#FFFFFF;
+  --font-ui:'Titillium Web', system-ui, sans-serif;
+  --font-mono:'IBM Plex Mono', ui-monospace, Menlo, Consolas, monospace;
+  --r-chip:3px; --r-row:6px; --r-card:8px; --r-pill:22px; --r-sheet:16px;
+}
+@media (prefers-contrast: more){ :root{ --text-3:#B4B4CC; --line:#60607E; } .chip{border-width:1.5px} }
+*{box-sizing:border-box}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--font-ui);font-size:14px;line-height:1.5;-webkit-text-size-adjust:100%;overflow-x:hidden}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit}
+p{margin:0} h1,h2,h3{margin:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* ── page chrome (not part of the app) ── */
+.doc{max-width:1400px;margin:0 auto;padding:28px 18px 8px}
+.doc-wm{font:600 14px/1 var(--font-mono);letter-spacing:.06em;color:#fff}
+.doc-wm b{color:var(--action);font-weight:600}
+.doc h1{font:700 26px/1.15 var(--font-ui);color:var(--text-hi);margin:14px 0 6px}
+.doc .lede{color:var(--text-2);max-width:780px}
+.doc .lede code,.cap-s code{font-family:var(--font-mono);font-size:11px;color:var(--text)}
+.doc .status{display:inline-block;margin-top:10px;font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-2);border:1px solid var(--line-control);border-radius:3px;padding:2px 6px}
+.doc h2{font:700 17px/1.3 var(--font-ui);color:var(--text-hi);margin:28px 0 10px}
+.rule-row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin-top:10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:12px}
+.rule-row .k{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-right:4px}
+.notes{margin:8px 0 0;padding-left:18px;color:var(--text-2);font-size:13px;max-width:900px}
+.notes li{margin-top:4px}
+
+.screens{display:flex;flex-wrap:wrap;justify-content:center;gap:44px 28px;max-width:1660px;margin:0 auto;padding:24px 0 56px}
+.screen{width:375px;max-width:100%;margin:0}
+.screen figcaption{padding:0 18px 12px}
+.cap-n{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.cap-t{font:700 17px/1.3 var(--font-ui);color:var(--text-hi);margin:2px 0 4px}
+.cap-s{font-size:12px;color:var(--text-2);line-height:1.45}
+.phone{width:100%;background:var(--bg);border:1px solid var(--line-strong);border-radius:18px;overflow:hidden;position:relative}
+@media (max-width:420px){ .phone{border-radius:0;border-left:0;border-right:0} }
+
+/* ── app chrome ── */
+.hdr{height:44px;display:flex;align-items:center;gap:12px;padding:0 18px;border-bottom:1px solid var(--line)}
+.hdr.one{height:40px}
+.wm{font:600 14px/1 var(--font-mono);letter-spacing:.06em;color:#fff;white-space:nowrap}
+.wm b{color:var(--action);font-weight:600}
+.slugchip{margin-left:auto;font:600 10px/1.4 var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--text);border:1px solid var(--line-dashed);border-radius:3px;padding:2px 7px;white-space:nowrap}
+/* N1 board switcher: a control, so --line-control (3.27:1), 44px hit area */
+.bsw{position:relative;display:inline-flex;align-items:center;gap:6px;height:28px;padding:0 10px;border:1px solid var(--line-control);border-radius:3px;font:600 10px/1 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-hi);white-space:nowrap}
+.bsw::after{content:"";position:absolute;inset:-8px -4px}
+.bsw svg{width:8px;height:8px;color:var(--text-2)}
+@media (max-width:340px){ .slugchip{display:none} }
+.strip{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:36px;padding:4px 18px;background:var(--surface);border-bottom:1px solid var(--line);font:400 10px/1.45 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-2)}
+.strip .lnk{font-size:11px;min-height:36px;letter-spacing:.02em}
+.strip details{display:inline}
+.strip summary{display:inline-flex;align-items:center;min-height:36px;cursor:pointer;color:var(--text-2);text-decoration:underline;text-underline-offset:2px;list-style:none}
+.strip summary::-webkit-details-marker{display:none}
+.strip details p{text-transform:none;letter-spacing:0;font:400 12px/1.5 var(--font-ui);color:var(--text-2);padding:2px 0 8px}
+.sheet-top{height:48px;display:flex;align-items:center;justify-content:space-between;padding:0 6px 0 18px;border-bottom:1px solid var(--line)}
+.sheet-top .t{font:700 15px/1 var(--font-ui);color:var(--text-hi)}
+.x{width:44px;height:44px;display:grid;place-items:center;color:var(--text-2)}
+.x svg{width:14px;height:14px}
+.bd{padding:16px 18px 20px}
+.tabs{display:grid;grid-template-columns:repeat(6,1fr);background:var(--nav);border-top:1px solid var(--line);height:56px}
+.tabs span{display:grid;place-items:center;font:600 10px/1 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.tabs span.on{color:var(--action);box-shadow:inset 0 2px 0 var(--action)}
+.scrim{position:relative}
+.scrim .under{opacity:.35;pointer-events:none;max-height:170px;overflow:hidden}
+.sheet{background:var(--surface-raised);border-top:1px solid var(--line-strong);border-radius:var(--r-sheet) var(--r-sheet) 0 0;margin-top:-16px;position:relative}
+.sheet-foot{position:sticky;bottom:0;background:var(--nav);border-top:1px solid var(--line);padding:10px 18px 14px}
+
+/* ── type ── */
+.lbl{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.meta{font:400 11px/1.4 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.h1{font:700 26px/1.15 var(--font-ui);color:var(--text-hi)}
+.h3{font:600 15px/1.3 var(--font-ui);color:var(--text-hi)}
+.sm{font-size:12px;line-height:1.5;color:var(--text-2)}
+.body13{font-size:13px;line-height:1.5;color:var(--text)}
+.mono{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+.hi{color:var(--text-hi)} .t2{color:var(--text-2)} .t3{color:var(--text-3)} .est{color:var(--model)}
+.mt4{margin-top:4px}.mt8{margin-top:8px}.mt12{margin-top:12px}.mt16{margin-top:16px}.mt20{margin-top:20px}.mt24{margin-top:24px}
+.lnk{color:var(--action);text-decoration:underline;text-underline-offset:2px;font-weight:600;font-size:13px;display:inline-flex;align-items:center;min-height:44px}
+.lbh{font:400 10px/1.5 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.lbh u{color:var(--text-2)}
+.d13{border-left:2px solid var(--line-control);padding:2px 0 2px 10px;font-size:12px;line-height:1.5;color:var(--text-2)}
+.ph{color:var(--text-3)}
+
+/* ── readouts ── */
+.ro{font-family:var(--font-mono);font-weight:600;color:var(--readout);font-variant-numeric:tabular-nums;line-height:1;letter-spacing:-.01em}
+.ro .u{font-weight:500;color:var(--text-2);margin-left:2px}
+.ro-m{font-size:22px;white-space:nowrap}
+.ro-s{font-size:17px}
+.ro.claim{color:var(--text-2)} .ro.held{color:var(--text-3)} .ro.est{color:var(--model)}
+
+/* ── chips (v4 §9.1) ── */
+.chip{display:inline-flex;align-items:center;gap:4px;font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;padding:2px 6px;border-radius:var(--r-chip);border:1px solid transparent;white-space:nowrap;vertical-align:middle}
+.chip svg{width:8px;height:8px;flex:none}
+.c-log{color:var(--verify);border-color:var(--verify-bd)}
+.c-sheet,.c-prov{color:var(--text-2);border-color:var(--line-dashed)}
+.c-claim{color:var(--text-2);border:1px dashed var(--line-control)}
+.c-est{color:var(--model);border:1px dotted var(--model-bd)}
+.c-neutral{color:var(--text-2);border-color:var(--line)}
+
+/* ── cards + buttons ── */
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:14px}
+.card.raised{background:var(--surface-raised);border-color:var(--line-strong)}
+.card.claim{background:transparent;border:1px dashed var(--line-control)}
+.btn{display:flex;flex-direction:column;align-items:center;justify-content:center;width:100%;min-height:48px;border-radius:var(--r-row);font:700 15px/1.2 var(--font-ui);text-align:center;padding:6px 14px}
+.btn-p{background:var(--action);color:var(--on-action)}
+.btn-s{background:transparent;border:1px solid var(--line-control);color:var(--text-hi)}
+.btn-dis{background:var(--surface-raised);color:var(--text-3)}
+.btn-t{min-height:44px;color:var(--text-2);text-decoration:underline;text-underline-offset:2px;font:600 13px/1 var(--font-ui);display:inline-flex;align-items:center}
+.btn-sub{display:block;font:400 10px/1.3 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;margin-top:2px}
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+@media (max-width:359px){ .btn-row{grid-template-columns:1fr} }
+
+/* ── N3 picker rows ── */
+.plist{list-style:none;margin:20px 0 0;padding:0;display:grid;gap:8px}
+.prow{display:grid;grid-template-columns:1fr 20px;gap:10px;align-items:center;min-height:72px;padding:14px;background:var(--surface);border:1px solid var(--line-strong);border-radius:var(--r-card);text-decoration:none}
+.prow .chev{color:var(--action);width:16px;height:16px}
+.prow .ml{font-size:12px;color:var(--text-2);line-height:1.4;margin-top:2px}
+
+/* ── N7 setup ── */
+.setup-hero{padding:14px 18px;border-bottom:1px solid var(--line)}
+.sg-h{font:700 15px/1.3 var(--font-ui);color:var(--text-hi);margin:18px 0 8px}
+.sgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.scard{min-height:56px;padding:9px 10px;background:var(--surface);border:1px solid var(--line-control);border-radius:var(--r-row);text-align:left;display:flex;flex-direction:column;justify-content:center}
+.scard b{font:600 14px/1.25 var(--font-ui);color:var(--text-hi)}
+.scard span{font:400 10px/1.4 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+.scard.other{border-style:dashed}
+.pills{display:flex;gap:6px;flex-wrap:wrap}
+.pill{min-height:36px;padding:0 14px;border:1px solid var(--line-control);border-radius:var(--r-pill);display:inline-flex;align-items:center;font:600 12px/1 var(--font-mono);color:var(--text-2)}
+.pill.on{background:var(--action-bg);border-color:var(--action);color:var(--action)}
+.pill.inert{color:var(--text-3);border-color:var(--line-strong)}
+.fs-legend{font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:6px;padding:0}
+fieldset{border:0;margin:0;padding:0;min-width:0}
+
+/* ── N8 radios ── */
+.radios{list-style:none;margin:10px 0 0;padding:0}
+.radios li{display:grid;grid-template-columns:22px 1fr;gap:10px;align-items:center;min-height:48px;border-bottom:1px solid var(--line);padding:0 8px;font-size:14px;color:var(--text)}
+.radios li.on{background:var(--action-bg)}
+.rdot{width:18px;height:18px;border-radius:50%;border:1.5px solid var(--line-control);display:grid;place-items:center}
+.radios li.on .rdot{border-color:var(--action)}
+.radios li.on .rdot::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--action)}
+
+/* ── N2 boards sheet ── */
+.brows{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.brow{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;min-height:56px;padding:9px 12px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-row)}
+.brow.cur{background:var(--action-bg);border-color:var(--action)}
+.brow b{display:block;font:600 15px/1.3 var(--font-ui);color:var(--text-hi)}
+
+/* ── board ── */
+.lb{list-style:none;margin:8px 0 0;padding:0}
+.lb li{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:start;padding:9px 10px;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-row);margin-top:4px;min-height:52px}
+.cs{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.cs .pill{font-family:var(--font-ui);font-size:12px;font-weight:600}
+.cs .pill.x2 svg{width:9px;height:9px;margin-left:6px}
+.empty{padding:20px}
+
+/* ── garage ── */
+.tiles{display:grid;grid-template-columns:1fr 1.3fr .9fr;gap:8px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:10px 8px;min-width:0}
+.tile .lbl{margin-bottom:6px}
+.tile .sub{font:600 10px/1.35 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-top:6px;overflow-wrap:anywhere}
+.loss{font:400 10px/1.5 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3);margin-top:10px}
+.how summary{list-style:none;cursor:pointer;color:var(--text-2);text-decoration:underline;text-underline-offset:2px;font-size:12px;min-height:44px;display:inline-flex;align-items:center}
+.how summary::-webkit-details-marker{display:none}
+.how p{font-size:12px;color:var(--text-2);line-height:1.5;padding:0 0 8px}
+.bmap{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.bmap li{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line);min-height:52px}
+.bmap .n{font:600 14px/1.3 var(--font-ui);color:var(--text-hi)}
+.bmap .s{font:400 10px/1.4 var(--font-mono);letter-spacing:.06em;text-transform:uppercase;color:var(--text-3)}
+
+/* ── run form ── */
+.shot{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center}
+.shot .thumb{width:56px;height:72px;border-radius:4px;background:repeating-linear-gradient(0deg,#16161e 0 6px,#1b1b25 6px 12px);border:1px solid var(--line-strong);display:grid;place-items:center;font:600 9px/1 var(--font-mono);color:var(--text-3)}
+.field{margin-top:12px}
+.field label{display:block;font:600 10px/1.4 var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--text-3);margin-bottom:4px}
+.inp{height:44px;border:1px solid var(--line-control);border-radius:var(--r-row);background:var(--surface);display:flex;align-items:center;padding:0 12px;font:600 15px/1 var(--font-mono);color:var(--text-hi)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.cons{margin-top:16px;background:var(--surface-raised);border:1px solid var(--line-strong);border-radius:var(--r-card);padding:14px}
+.cons.claim{background:transparent;border:1px dashed var(--line-control)}
+.cons .lbl{color:var(--text-hi)}
+.cons.claim .lbl{color:var(--text-2)}
+.cons p{font-size:13px;line-height:1.5;color:var(--text);margin-top:6px}
+.runcard{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center}
+.ref{margin-top:18px;padding-top:12px;border-top:1px dashed var(--line-dashed)}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="g-check" viewBox="0 0 8 8"><path d="M1 4.2 3.1 6.2 7 1.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square"/></symbol>
+  <symbol id="g-tri" viewBox="0 0 8 8"><path d="M4 .8 7.6 7.2H.4Z" fill="currentColor"/></symbol>
+  <symbol id="g-x" viewBox="0 0 14 14"><path d="M2 2l10 10M12 2 2 12" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="g-chev" viewBox="0 0 16 16"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="g-down" viewBox="0 0 8 8"><path d="M1 2.5 4 5.5 7 2.5" fill="none" stroke="currentColor" stroke-width="1.4"/></symbol>
+</svg>
+
+<header class="doc">
+  <div class="doc-wm" aria-label="The Proof">the<b>/</b>proof</div>
+  <h1>More than one board: multi-platform design on v4</h1>
+  <p class="lede">Twelve screens at 375px for the picker, board identity, beta, thin data, filters, units, swaps and car changes. Platforms get no colour: a board is told apart by its name. Spec: <code>ux/multi-platform-design.md</code>. Platform-generic: the S58 and B58 appear only because they show the hardest cases, not as a call on order (PX-1).</p>
+  <span class="status">Proposal · 2026-11-30 · Theo · not built · post-G0</span>
+
+  <h2>Read this first</h2>
+  <ul class="notes">
+    <li><b class="hi">No invented platform data.</b> Stock times, loss constants, weights, stage hp, class names and catalog fitment for new boards wait on K2/K3/K5. Where one would show, the mockup prints <span class="mono hi">###</span> or <span class="mono est">#.#–#.#</span>.</li>
+    <li>Run values on screens 09–11 are the user's own example inputs, illustrative only. No board rows are shown for a new platform (there aren't any).</li>
+    <li>Same tokens, chips and components as <code>psych-ux-v4.html</code>. The only shape change to v4 is the header: 44px with the board switcher once two boards are live.</li>
+  </ul>
+  <div class="rule-row" aria-label="New chip states">
+    <span class="k">New claim variant (dashed)</span>
+    <span class="chip c-claim"><svg aria-hidden="true"><use href="#g-tri"/></svg>CLAIM · CHECK UNITS</span>
+    <span class="k">New provenance (like SHEET)</span>
+    <span class="chip c-prov">DRAGY · 100–200 KM/H</span>
+    <span class="chip c-prov">DRAGY · ¼ MILE</span>
+    <span class="k">Neutral tags</span>
+    <span class="chip c-neutral">YOUR CAR</span>
+    <span class="chip c-neutral">BETA</span>
+    <span class="k">Range qualifier</span>
+    <span class="chip c-est">EST</span><span class="lbh">FEW RUNS ON THIS ENGINE YET</span>
+  </div>
+</header>
+
+<main class="screens">
+
+<!-- ═════════ 01 PICKER ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">01 · <code>/</code> · new visitor · 2+ live boards (N3)</div>
+    <div class="cap-t">Pick your engine</div>
+    <p class="cap-s">Only <code>live</code> boards, in registry order. No counts (they'd anchor on popularity), no logos, model names as plain descriptive text. A signed-in owner never sees this: <code>/</code> opens their car's Garage.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr one"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span></div>
+    <div class="bd">
+      <h1 class="h1">Pick your engine</h1>
+      <p class="body13 mt8" style="font-size:14px">Each engine has its own board. A time only lines up against cars with the same engine.</p>
+      <ul class="plist">
+        <li><a class="prow" href="#s04"><div><div class="h3">Audi 4.0T</div><div class="ml">S6 · S7 · RS6 · RS7 · A8 · S8</div><div class="meta mt4">60–130 mph board</div></div><svg class="chev" aria-hidden="true"><use href="#g-chev"/></svg></a></li>
+        <li><a class="prow" href="#s04"><div><div class="h3">BMW S58</div><div class="ml">M3 · M4 · M2 · X3 M · X4 M</div><div class="meta mt4">60–130 mph board</div></div><svg class="chev" aria-hidden="true"><use href="#g-chev"/></svg></a></li>
+      </ul>
+      <button type="button" class="btn-t mt8">My car isn't listed ›</button>
+      <p class="lbh mt20">Not affiliated with Audi or BMW.</p>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 02 SETUP GROUPED ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">02 · Vehicle setup · arrived from /s58 (N7)</div>
+    <div class="cap-t">Still five fields. The engine is a heading.</div>
+    <p class="cap-s">Model comes first once two boards are live (years differ by model). Only the board you came from is shown; "Different engine" expands the rest in place. Card notes are chassis codes (Marcus §4.1). No hp until a car is picked.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><button type="button" class="bsw" aria-haspopup="dialog" aria-expanded="false">BMW S58<svg aria-hidden="true"><use href="#g-down"/></svg><span class="sr">Board: BMW S58 board. Change board</span></button></div>
+    <div class="setup-hero">
+      <div class="lbl">Your car</div>
+      <p class="sm mt4" style="font-size:14px">Pick your car to see an estimate</p>
+    </div>
+    <div class="bd" style="padding-top:2px">
+      <h2 class="sg-h">Model</h2>
+      <fieldset>
+        <legend class="fs-legend">BMW S58</legend>
+        <div class="sgrid">
+          <button type="button" class="scard" aria-pressed="false"><b>M3</b><span>G80</span></button>
+          <button type="button" class="scard" aria-pressed="false"><b>M4</b><span>G82 · G83</span></button>
+          <button type="button" class="scard" aria-pressed="false"><b>M2</b><span>G87</span></button>
+          <button type="button" class="scard" aria-pressed="false"><b>X3 M</b><span>F97</span></button>
+          <button type="button" class="scard" aria-pressed="false"><b>X4 M</b><span>F98</span></button>
+          <button type="button" class="scard other" aria-pressed="false"><b>Other car</b><span>with this engine</span></button>
+        </div>
+      </fieldset>
+      <div style="display:flex;gap:16px;flex-wrap:wrap">
+        <button type="button" class="btn-t" aria-expanded="false">Different engine ›</button>
+        <button type="button" class="btn-t">My car isn't listed ›</button>
+      </div>
+      <h2 class="sg-h">Year</h2>
+      <p class="lbh">Pick a model first · years come from the model</p>
+      <h2 class="sg-h">Tune</h2>
+      <div class="pills"><span class="pill">Stock</span><span class="pill">STG 1</span><span class="pill">STG 2</span><span class="pill">Custom</span></div>
+      <h2 class="sg-h">Fuel</h2>
+      <div class="pills"><span class="pill inert">Pump</span><span class="pill inert">E30–E50</span><span class="pill inert">E85</span></div>
+      <p class="lbh mt4">Fuel chips from the registry (K2) · dimmed on Stock</p>
+      <h2 class="sg-h">Where it ends up</h2>
+      <p class="lbh">Labels and ceilings from the registry (K2) · hardware names, never "Stage 3"</p>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 03 NOT LISTED ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">03 · "My car isn't listed" → <code>platform_requested</code> (N8)</div>
+    <div class="cap-t">One anonymous count, said before you send it</div>
+    <p class="cap-s">An enum of engine families, no free text, no email. "Something else" sends <code>other</code>. Once per family per device. No date promised, because we have no way to tell anyone.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="scrim"><div class="under" aria-hidden="true"><div class="hdr"><span class="wm">the<b>/</b>proof</span></div><div class="bd"><div class="h1">Pick your engine</div></div></div></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="nl-h">
+      <div class="sheet-top"><span class="t" id="nl-h" tabindex="-1">Which engine is it?</span><button type="button" class="x" aria-label="Close"><svg aria-hidden="true"><use href="#g-x"/></svg></button></div>
+      <div class="bd" style="padding-top:12px">
+        <p class="body13">We add engines where owners already log 60–130. Tell us yours and it counts toward the next board.</p>
+        <fieldset>
+          <legend class="sr">Which engine is it?</legend>
+          <ul class="radios" role="radiogroup">
+            <li role="radio" aria-checked="false"><span class="rdot"></span>Mercedes-AMG M177 / M178</li>
+            <li role="radio" aria-checked="true" class="on"><span class="rdot"></span>Nissan VR38 (GT-R)</li>
+            <li role="radio" aria-checked="false"><span class="rdot"></span>Porsche 992 Turbo</li>
+            <li role="radio" aria-checked="false"><span class="rdot"></span>Kia / Genesis 3.3T</li>
+            <li role="radio" aria-checked="false"><span class="rdot"></span>VW / Audi EA888</li>
+            <li role="radio" aria-checked="false"><span class="rdot"></span>Ford Coyote</li>
+            <li role="radio" aria-checked="false"><span class="rdot"></span>GM LT</li>
+            <li role="radio" aria-checked="false"><span class="rdot"></span>Something else</li>
+          </ul>
+        </fieldset>
+        <p class="lbh mt12">Sends one anonymous count. No email, no account.</p>
+        <button type="button" class="btn btn-p mt8">Count my engine</button>
+        <div class="card mt16">
+          <div class="lbl">Done state (same sheet)</div>
+          <p class="h3 mt4">Counted.</p>
+          <p class="sm mt4">No date promised. Boards open where owners already log runs. You can read every board in the meantime.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 04 BOARDS SHEET ═════════ -->
+<figure class="screen" id="s04">
+  <figcaption>
+    <div class="cap-n">04 · Header switcher + Boards sheet (N1, N2)</div>
+    <div class="cap-t">Which board you're on, in words</div>
+    <p class="cap-s">The switcher sits next to the wordmark on every tab (MP-2); the build chip stays right. Current board = selected (orange). <code>YOUR CAR</code> marks the way home. Counts are real ranked counts, shown here as <code>N</code>.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="scrim"><div class="under" aria-hidden="true">
+      <div class="hdr"><span class="wm">the<b>/</b>proof</span><span class="bsw">AUDI 4.0T<svg><use href="#g-down"/></svg></span><span class="slugchip">S6 · STG 2</span></div>
+      <div class="bd"><div class="lbl hi">60–130 · Audi 4.0T board</div><p class="lbh">Ranked = Dragy, datalog or sheet time that passes the check</p></div>
+    </div></div>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="bs-h">
+      <div class="sheet-top"><span class="t" id="bs-h" tabindex="-1">Boards</span><button type="button" class="x" aria-label="Close"><svg aria-hidden="true"><use href="#g-x"/></svg></button></div>
+      <div class="bd" style="padding-top:12px">
+        <ul class="brows">
+          <li><a class="brow cur" href="#" aria-current="page" style="text-decoration:none"><div><b>Audi 4.0T board</b><span class="meta">60–130 mph · N ranked runs</span></div><span class="chip c-neutral">YOUR CAR</span></a></li>
+          <li><a class="brow" href="#s07" style="text-decoration:none"><div><b>BMW S58 board</b><span class="meta">60–130 mph · N ranked runs</span></div><svg aria-hidden="true" style="width:16px;height:16px;color:var(--action)"><use href="#g-chev"/></svg></a></li>
+        </ul>
+        <button type="button" class="btn-t mt8">My car isn't listed ›</button>
+        <p class="lbh mt8">Switching keeps your tab. Your car doesn't change.</p>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 05 BETA EMPTY ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">05 · Beta board · zero ranked rows (N4, N5)</div>
+    <div class="cap-t">An honest empty board</div>
+    <p class="cap-s">Neutral banner (beta isn't evidence, so no colour), not dismissible. No sample, ghost or skeleton rows. The owner of an S58 sees "Log a run"; a visitor sees "Set up an S58 car". Real claim count in the footer if there is one.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><button type="button" class="bsw" aria-haspopup="dialog">BMW S58<svg aria-hidden="true"><use href="#g-down"/></svg><span class="sr">Board: BMW S58 board. Change board</span></button><span class="slugchip">M3 · STG 2</span></div>
+    <section class="strip" aria-label="Beta board">
+      <span>Beta board · new engine, few runs yet</span>
+      <details><summary>How beta works ›</summary><p>This board is new. It ranks the same way as every board here: an unedited Dragy screenshot or a datalog, checked against the car's power or its exit speed. Until there are enough runs, estimates are wide and some stats stay hidden.</p></details>
+    </section>
+    <div class="bd">
+      <h2 class="h1" style="font-size:22px">Times</h2>
+      <div class="lbl mt16 hi">60–130 · BMW S58 board</div>
+      <p class="lbh">Ranked = Dragy or datalog time that passes the check · <u>How we verify ›</u></p>
+      <p class="lbh">Wheel hp: AWD <span class="ph">##</span>% + <span class="ph">##</span> hp · RWD <span class="ph">##</span>% + <span class="ph">##</span> hp</p>
+      <ol class="lb" aria-label="60 to 130 board, BMW S58"></ol>
+      <div class="card empty mt8">
+        <p class="h3">No verified runs yet.</p>
+        <p class="body13 mt4">Yours could be the first. It's checked the same way as every board: an unedited Dragy screenshot or a datalog.</p>
+        <button type="button" class="btn btn-p mt16">Log a run<span class="btn-sub">Dragy screenshot or datalog to rank</span></button>
+      </div>
+      <p class="lbh mt12"><svg aria-hidden="true" style="width:8px;height:8px"><use href="#g-tri"/></svg> 2 claimed times not shown · claims don't rank</p>
+      <p class="d13 mt16">Log runs made at a drag strip, a sanctioned roll-race event or a closed course. Never on public roads.</p>
+    </div>
+    <nav class="tabs" aria-label="Main"><span>Garage</span><span>Parts</span><span>Plan</span><span class="on">Times</span><span>Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 06 THIN DATA GARAGE ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">06 · Garage on a thin board (§4, N12)</div>
+    <div class="cap-t">Wide, said plainly. Nothing invented.</div>
+    <p class="cap-s">Under 5 calibration rows: the range is always wide with <code>FEW RUNS ON THIS ENGINE YET</code>, and the ¼ estimate is hidden. Under 20 builds: no "% of builds", only "our pick". The loss line names the car's drivetrain. Every <code>###</code> waits on K3.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><button type="button" class="bsw" aria-haspopup="dialog">BMW S58<svg aria-hidden="true"><use href="#g-down"/></svg><span class="sr">Board: BMW S58 board. Change board</span></button><span class="slugchip">M3 · STG 2</span></div>
+    <div class="bd">
+      <div class="lbl">Your build</div>
+      <h2 class="h1 mt4">BMW M3</h2>
+      <p class="sm">G80 · xDrive · STG 2 · E30–E50</p>
+      <div class="tiles mt16">
+        <div class="tile"><div class="lbl">Est. WHP</div><div class="ro ro-m est">###</div><div class="sub">K3 anchor</div></div>
+        <div class="tile" aria-label="Estimated 60 to 130, wide range. Few runs on this engine yet.">
+          <div class="lbl">60–130</div><div class="ro ro-m est" aria-hidden="true">#.#–#.#</div>
+          <div class="mt8" aria-hidden="true"><span class="chip c-est">EST</span></div>
+          <div class="sub" aria-hidden="true">Few runs on this engine yet</div>
+        </div>
+        <div class="tile"><div class="lbl">¼ mile</div><div class="ro ro-m t3">—</div><div class="sub">Not enough real runs on this engine yet</div></div>
+      </div>
+      <div class="loss">Crank less <span class="ph">##</span>% and <span class="ph">##</span> hp · AWD · <span class="ph">{basis}</span></div>
+      <details class="how"><summary>How we estimate ›</summary>
+        <p>This engine has fewer than 5 runs with an exit speed, so the range uses starting numbers and stays wide. It narrows as verified runs come in.</p>
+        <p>Wheel hp on this engine uses a starting assumption until we have a dyno pair for it.</p>
+      </details>
+      <div class="lbl mt12">Build map</div>
+      <ul class="bmap mt8">
+        <li><div><div class="n">Tune</div><div class="s">{part from K2} · our pick</div></div><span class="lbl hi">● Installed</span></li>
+        <li><div><div class="n">Turbos</div><div class="s">{part from K2} · our pick</div></div><span class="lbl t2">Our pick</span></li>
+      </ul>
+      <p class="lbh mt8">No "% of builds" until this board has 20 builds</p>
+    </div>
+    <nav class="tabs" aria-label="Main"><span class="on">Garage</span><span>Parts</span><span>Plan</span><span>Times</span><span>Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 07 FILTERS APPLIED, EMPTY RESULT, VIEWING ANOTHER BOARD ═════════ -->
+<figure class="screen" id="s07">
+  <figcaption>
+    <div class="cap-n">07 · B58 board · filters applied · viewing another board (N6, N9)</div>
+    <div class="cap-t">Chassis is a filter, not a board</div>
+    <p class="cap-s">A 4.0T owner browsing <code>/b58</code>: the strip says so and links home; no YOU row, no "would place", no Log a run. Applied filters are removable chips (orange = selected). Ranks stay whole-board (MP-3). The empty result always offers the way out.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><button type="button" class="bsw" aria-haspopup="dialog">B58<svg aria-hidden="true"><use href="#g-down"/></svg><span class="sr">Board: B58 board. Change board</span></button><span class="slugchip">S6 · STG 2</span></div>
+    <div class="strip"><span>Viewing the B58 board · your car is on the Audi 4.0T board</span><a class="lnk" href="#s04">Back to mine ›</a></div>
+    <div class="bd">
+      <h2 class="h1" style="font-size:22px">Times</h2>
+      <div class="lbl mt16 hi">60–130 · B58 board</div>
+      <p class="lbh">Ranked = Dragy or datalog time that passes the check · <u>How we verify ›</u></p>
+      <div class="cs" aria-label="Class">
+        <button type="button" class="pill on" aria-pressed="true">All</button>
+        <button type="button" class="pill" aria-pressed="false">Stock turbos</button>
+        <button type="button" class="pill" aria-pressed="false">Upgraded turbos</button>
+        <button type="button" class="pill" aria-haspopup="dialog">Filters · 2</button>
+      </div>
+      <div class="cs" aria-label="Applied filters">
+        <button type="button" class="pill on x2">RWD<svg aria-hidden="true"><use href="#g-x"/></svg><span class="sr">Remove filter: RWD</span></button>
+        <button type="button" class="pill on x2">A90 / A91<svg aria-hidden="true"><use href="#g-x"/></svg><span class="sr">Remove filter: A90 / A91</span></button>
+        <button type="button" class="btn-t" style="font-size:12px">Clear all</button>
+      </div>
+      <p class="lbh mt8" aria-live="polite">0 of N ranked runs · ranks are for the whole board</p>
+      <div class="card mt8">
+        <p class="h3">No ranked runs match these filters.</p>
+        <button type="button" class="btn-t">Clear filters</button>
+      </div>
+      <p class="lbh mt12">Class labels are placeholders until K5 · hardware names, never "Stage"</p>
+    </div>
+    <nav class="tabs" aria-label="Main"><span>Garage</span><span>Parts</span><span>Plan</span><span class="on">Times</span><span>Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 08 FILTER SHEET ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">08 · Filter sheet (N9)</div>
+    <div class="cap-t">Only dimensions the board can fill</div>
+    <p class="cap-s">A dimension shows only with 2+ values of 3+ ranked rows. Single-select rows start with "All"; chassis is multi-select, grouped by make, each with its real count (<code>n</code>). Applies on the button, not per tap. Esc closes without applying.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="sheet" style="margin-top:0;border-radius:0;border-top:0" role="dialog" aria-modal="true" aria-labelledby="fs-h">
+      <div class="sheet-top"><span class="t" id="fs-h" tabindex="-1">Filters</span><button type="button" class="x" aria-label="Close without applying"><svg aria-hidden="true"><use href="#g-x"/></svg></button></div>
+      <div class="bd">
+        <fieldset><legend class="fs-legend">Drivetrain</legend>
+          <div class="pills" role="radiogroup"><span class="pill" role="radio" aria-checked="false">All</span><span class="pill" role="radio" aria-checked="false">AWD</span><span class="pill on" role="radio" aria-checked="true">RWD</span></div></fieldset>
+        <fieldset class="mt16"><legend class="fs-legend">Transmission</legend>
+          <div class="pills" role="radiogroup"><span class="pill on" role="radio" aria-checked="true">All</span><span class="pill" role="radio" aria-checked="false">Auto</span><span class="pill" role="radio" aria-checked="false">Manual</span></div></fieldset>
+        <fieldset class="mt16"><legend class="fs-legend">Fuel</legend>
+          <div class="pills" role="radiogroup"><span class="pill on" role="radio" aria-checked="true">All</span><span class="pill" role="radio" aria-checked="false">Pump</span><span class="pill" role="radio" aria-checked="false">E30–E50</span><span class="pill" role="radio" aria-checked="false">E85+</span></div></fieldset>
+        <fieldset class="mt16"><legend class="fs-legend">Gen · port</legend>
+          <div class="pills"><span class="pill on">All</span><span class="pill">Gen 1</span><span class="pill">Gen 2</span><span class="pill">2-port</span><span class="pill">6-port</span></div></fieldset>
+        <fieldset class="mt16"><legend class="fs-legend">Chassis</legend>
+          <div class="lbh mt4">Toyota</div>
+          <ul class="radios" style="margin-top:2px">
+            <li class="on"><span class="rdot" style="border-radius:3px"></span><span>Supra A90 / A91 <span class="mono t3" style="font-size:11px">· n</span></span></li>
+          </ul>
+          <div class="lbh mt8">BMW</div>
+          <ul class="radios" style="margin-top:2px">
+            <li><span class="rdot" style="border-radius:3px"></span><span>M340i · G20 <span class="mono t3" style="font-size:11px">· n</span></span></li>
+            <li><span class="rdot" style="border-radius:3px"></span><span>M240i · G42 <span class="mono t3" style="font-size:11px">· n</span></span></li>
+            <li><span class="rdot" style="border-radius:3px"></span><span>Other / swap <span class="mono t3" style="font-size:11px">· n</span></span></li>
+          </ul>
+        </fieldset>
+      </div>
+      <div class="sheet-foot">
+        <div class="btn-row">
+          <button type="button" class="btn btn-s">Clear all</button>
+          <button type="button" class="btn btn-p">Show n runs</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 09 RUN FORM, CHECK UNITS ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">09 · Run form · km/h screen, unit unclear (N10)</div>
+    <div class="cap-t">"Check units", before you save</div>
+    <p class="cap-s">OCR didn't return a unit (Jun Q7). It saves as a claim, so the panel is the claim style (dashed, uncoloured), not a yellow flag: nothing was found wrong. No manual unit toggle: a hand edit would be a claim anyway. Values illustrative.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="sheet-top"><span class="t">Log a run</span><button type="button" class="x" aria-label="Cancel"><svg aria-hidden="true"><use href="#g-x"/></svg></button></div>
+    <div class="bd">
+      <p class="d13">Log runs made at a drag strip, a sanctioned roll-race event or a closed course. Never on public roads.</p>
+      <div class="lbl mt16">To rank: Dragy screenshot or datalog</div>
+      <div class="card mt8 shot">
+        <div class="thumb" aria-hidden="true">DRAGY</div>
+        <div>
+          <div class="lbl">Screenshot read</div>
+          <div class="mono hi" style="font-weight:600;font-size:15px;margin-top:2px">60–130 · 4.62 s</div>
+          <div class="meta mt4">Exit speed 238.4 · unit not shown</div>
+        </div>
+      </div>
+      <div class="grid2">
+        <div class="field"><label>Time (s)</label><div class="inp">4.62</div></div>
+        <div class="field"><label>Exit speed</label><div class="inp">238.4</div></div>
+      </div>
+      <div class="cons claim" role="status">
+        <div class="lbl"><svg aria-hidden="true" style="width:8px;height:8px;vertical-align:0"><use href="#g-tri"/></svg> Check units · won't rank</div>
+        <p>We couldn't tell whether this screen reads mph or km/h, so it saves as a claim. Import a screen that shows the unit, or switch Dragy to mph for your next run.</p>
+      </div>
+      <div class="btn-row mt12">
+        <button type="button" class="btn btn-s">Import another</button>
+        <button type="button" class="btn btn-p">Save as a claim</button>
+      </div>
+      <div class="ref">
+        <div class="lbl">When OCR returns unit: kmh (same screen)</div>
+        <p class="meta mt4">147.9 mph · read in km/h, shown in mph</p>
+        <p class="sm mt4">Judged on converted mph as usual. Time unchanged.</p>
+      </div>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 10 YOUR RUNS: METRICS ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">10 · Your runs · other metrics, previous car (N10, N11)</div>
+    <div class="cap-t">Unranked, labelled, never held</div>
+    <p class="cap-s">100–200 km/h is its own metric: white time (it's measured), the metric in the meta line, a neutral provenance chip like <code>SHEET</code>. No ✓ (no check exists for it), no ▲, no yellow. A run from the previous car keeps its board and says so. Values illustrative.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><button type="button" class="bsw" aria-haspopup="dialog">B58<svg aria-hidden="true"><use href="#g-down"/></svg><span class="sr">Board: B58 board. Change board</span></button><span class="slugchip">SUPRA · STG 2</span></div>
+    <div class="bd">
+      <h2 class="h1" style="font-size:22px">Times</h2>
+      <div class="lbl mt16">Your runs</div>
+      <div class="card mt8 runcard">
+        <div><div class="ro ro-s">4.48<span class="u" style="font-size:12px">s</span></div><div class="meta mt4">60–130 · 22 Nov · DA 380 ft</div></div>
+        <span class="chip c-log"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span>
+      </div>
+      <div class="card mt8 runcard">
+        <div><div class="ro ro-s">7.91<span class="u" style="font-size:12px">s</span></div><div class="meta mt4">100–200 km/h · 22 Nov · DA 380 ft</div></div>
+        <span class="chip c-prov">DRAGY · 100–200 KM/H<span class="sr">Dragy screenshot, 100 to 200 kilometres per hour. This board ranks 60 to 130 miles per hour, so it isn't ranked or checked.</span></span>
+      </div>
+      <div class="card claim mt8 runcard">
+        <div><div class="ro ro-s claim">4.62<span class="u" style="font-size:12px">s</span></div><div class="meta mt4">60–130 · 14 Nov · unit not shown</div></div>
+        <span class="chip c-claim"><svg aria-hidden="true"><use href="#g-tri"/></svg>CLAIM · CHECK UNITS<span class="sr">Claim. We couldn't tell if this screen is in mph or km/h, so it doesn't rank.</span></span>
+      </div>
+      <div class="card mt8 runcard">
+        <div><div class="ro ro-s">6.02<span class="u" style="font-size:12px">s</span></div><div class="meta mt4">60–130 · 02 Aug · M340i (previous car)</div></div>
+        <span class="chip c-log"><svg aria-hidden="true"><use href="#g-check"/></svg>LOG · DRAGY</span>
+      </div>
+      <p class="lbh mt12">The board ranks 60–130 mph only · other metrics show here and on your profile</p>
+    </div>
+    <nav class="tabs" aria-label="Main"><span>Garage</span><span>Parts</span><span>Plan</span><span class="on">Times</span><span>Builds</span><span>Profile</span></nav>
+  </div>
+</figure>
+
+<!-- ═════════ 11 CROSS-BOARD CAR CHANGE ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">11 · Changing your car to another engine (N13)</div>
+    <div class="cap-t">The consequence before the save</div>
+    <p class="cap-s">One car per profile (two cars: out of scope). Runs stay on the board they were run on. Neutral border: it's a consequence, not a flag. The parts sentence is open (Jun Q4 / Priya: what happens to <code>installed_map</code>).</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span><button type="button" class="bsw" aria-haspopup="dialog">AUDI 4.0T<svg aria-hidden="true"><use href="#g-down"/></svg><span class="sr">Board: Audi 4.0T board. Change board</span></button><span class="slugchip">S6 · STG 2</span></div>
+    <div class="bd">
+      <div class="lbl">Vehicle setup</div>
+      <p class="h3 mt4">Model: M3 · G80 (BMW S58)</p>
+      <div class="cons" role="status">
+        <div class="lbl">Moves your car to the BMW S58 board</div>
+        <p>Your 4 runs stay on the Audi 4.0T board with the car they were run in.</p>
+        <p>Your installed parts are 4.0T parts, so they come off this car.</p>
+        <p>Your public page will show the M3 as your car.</p>
+      </div>
+      <div class="btn-row mt12">
+        <button type="button" class="btn btn-s">Keep my S6</button>
+        <button type="button" class="btn btn-p">Change car</button>
+      </div>
+      <p class="lbh mt12">Shown before save · the public-page line only if your profile is public</p>
+    </div>
+  </div>
+</figure>
+
+<!-- ═════════ 12 NOT FOUND ═════════ -->
+<figure class="screen">
+  <figcaption>
+    <div class="cap-n">12 · Unknown or hidden slug (N14)</div>
+    <div class="cap-t">No silent redirect</div>
+    <p class="cap-s"><code>/xyz</code>, or a <code>hidden</code> board. Sending a BMW owner to the Audi board without a word is worse than saying there's no board here.</p>
+  </figcaption>
+  <div class="phone">
+    <div class="hdr one"><span class="wm" aria-label="The Proof">the<b>/</b>proof</span></div>
+    <div class="bd" style="padding-top:40px;padding-bottom:40px">
+      <h1 class="h1">No board at /xyz</h1>
+      <p class="body13 mt8" style="font-size:14px">Boards are named by engine, like /40t.</p>
+      <a class="btn btn-p mt20" href="#" style="text-decoration:none">See all boards</a>
+    </div>
+  </div>
+</figure>
+
+</main>
+</body>
+</html>
