@@ -163,7 +163,7 @@
           "price": 549.95, "priceNote": "549.95 to 644.95 across sellers", "priceSeller": "reach.dog (Cen Cal Motorsport) / ORT", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-s55", "urlCheck": "S (listed on mhdtuning.com homepage, F; page 429)",
           "gain": null,
-          "fit": { "models": ["all S55 models in this file"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "MHD lists 'MHD Flasher F-Series S55' (homepage, fetched); every S55 car is F-series." },
           "stages": ["stock", "s1"]
         },
         {
@@ -188,7 +188,7 @@
           "price": 0, "priceNote": "Included in s55_bm3_s1 (+$50 OTS map pack)", "priceCheck": "F",
           "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bootmod3-s55-bmw-f80-f82-m3-m4-m2-competition-tune", "urlCheck": "S",
           "gain": { "hp": "500-520", "tq": "540-560", "unit": "whp/wtq total", "fuel": "93", "also91": "485-500 / 520-540", "alsoE30": "510-530 / 550-570", "basis": "bmwtuning.co estimates", "source": "https://bmwtuning.co/bmw-s55-bm3-tuning-guide/", "check": "F" },
-          "fit": { "models": ["as s55_bm3_s1"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "Same licence as s55_bm3_s1." },
           "stages": ["s2"],
           "notes": "ARM measured +73 whp over its own stock run with OTS Stage 2 93 and full bolt-ons (https://armmotorsports.com/blogs/news/f80-m3-fbo-dyno-results, S)."
         },
@@ -197,7 +197,7 @@
           "price": 0, "priceNote": "Included with s55_mhd_s1", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-s55", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["all S55 models in this file"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "Same licence as s55_mhd_s1." },
           "stages": ["s2"]
         }
       ]
@@ -222,7 +222,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-s55-bm3-tuning-guide/", "urlCheck": "F (guide that recommends it; not a shop page)",
           "gain": null,
-          "fit": { "models": ["S55"] },
+          "fit": { "models": [], "fitNote": "Left out: only source is a tuning guide naming it for the 'S55'; no vendor listing or chassis list found." },
           "stages": ["s1", "s2"]
         }
       ]
@@ -247,7 +247,7 @@
           "price": 299.99, "priceSeller": "Turner", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F80/c-1040-bmw-charge-pipes-turbo-inlets", "urlCheck": "S (category)",
           "gain": null,
-          "fit": { "models": ["F80/F82 S55"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs"], "fitNote": "Seen in Turner's F80 M3 / F82 M4 charge-pipe categories. F87 M2 Competition/CS not confirmed, so left out." },
           "stages": ["s1", "s2", "upgraded"]
         },
         {
@@ -263,7 +263,7 @@
           "price": 674.95, "priceSeller": "Bulletproof Automotive", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://bulletproofautomotive.com/product/bmw-s55-charge-pipes/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["F80/F82/F83/F87 M2 Competition/M3/M4"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp"], "fitNote": "Bulletproof title: F80/F82/F83/F87 M2 Competition/M3/M4. M2 CS not named, so left out." },
           "stages": ["s1", "s2", "upgraded"]
         }
       ]
@@ -279,7 +279,7 @@
           "price": 447, "priceList": 600, "priceSeller": "bmwmpower247 (sale)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://bmwmpower247.com/products/s55-catless-downpipes", "urlCheck": "S",
           "gain": { "hp": 30, "tq": 30, "unit": "whp/wtq 'up to'", "basis": "ARM claim on reseller listing", "source": "https://bmwmpower247.com/products/s55-catless-downpipes", "check": "S" },
-          "fit": { "models": ["all S55 models in this file"] },
+          "fit": { "models": [], "fitNote": "Left out: the ARM reseller listing is titled 'S55 catless downpipes' with no chassis list. I had marked it 'all S55 models' myself; that was not the vendor's fitment." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -287,7 +287,7 @@
           "price": 499.99, "priceSeller": "bmwtuning.co guide (not a live store listing)", "priceCheck": "F",
           "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-s55-upgraded-downpipes-guide/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["F8X M2C/M3/M4"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp"], "fitNote": "Hack Engineering title: F8X M2C/M3/M4. M2 CS not named, so left out." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -295,7 +295,7 @@
           "price": null, "priceNote": "Guide says '~$750' (approximate, not a listing)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://bmwtuning.co/bmw-s55-upgraded-downpipes-guide/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["S55"] },
+          "fit": { "models": [], "fitNote": "Left out: only a guide mentions 'AA S55 DPs'; no listing or chassis list." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -319,7 +319,7 @@
           "price": 1770.99, "priceNote": "Turner also showed 1,595.99 recently", "priceSeller": "Turner", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F80/c-1039-bmw-intercooler/m-625-mishimoto", "urlCheck": "S (category)",
           "gain": null,
-          "fit": { "models": ["F8X S55"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "Listed for 'F8X S55'; every car in this file is an F8X S55 (F80, F82/F83, F87 Competition/CS)." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -327,7 +327,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/About-Us/F82-M4-Project/CSF-Top-Mount-Dual-Pass-Charge-Air-Cooler-F8X-M3-M4.html", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["F8X M2/M3/M4"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "BimmerWorld title: F8X M2/M3/M4; the only S55 M2s are the Competition and CS." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -360,7 +360,7 @@
           "price": 725.99, "priceSeller": "Turner", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-637356-bmw-f8x-performance-radiator-priced-each/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["F8X M2/M3/M4 S55"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "Turner title: F8X M2 M3 M4 S55." },
           "stages": ["s1", "s2", "upgraded", "big"]
         },
         {
@@ -368,7 +368,7 @@
           "price": 499.99, "priceSeller": "ECS Tuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-vrsf-parts/s55-front-mount-heat-exchanger/10803020~vrf/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["F8X S55"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "ECS: 'S55 front mount heat exchanger' under F8X; every car in this file is an F8X S55." },
           "stages": ["s1", "s2", "upgraded", "big"]
         }
       ]
@@ -395,7 +395,7 @@
           "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/BMW-Turbo-Parts-Kits/Pure-Turbo-Stage-2-Plus-for-F8X-M2-M3-M4-S55.html", "urlCheck": "S",
           "turboClass": "upgraded",
           "gain": null, "gainNote": "A SpoolStreet thread reports an F80 on Pure 2+ at 852 whp on E85/meth (tuned-car claim).",
-          "fit": { "models": ["as s55_pure_s2hf"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "BimmerWorld title: Pure Stage 2+ for F8X M2/M3/M4 (S55)." },
           "stages": ["upgraded"]
         },
         {
@@ -413,7 +413,7 @@
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-57014199-new-s55-pure700-turbo-upgrade/", "urlCheck": "S",
           "turboClass": "upgraded",
           "gain": null,
-          "fit": { "models": ["F80, F82/83, F87 S55 per title"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "Turner title: BMW F80 F82/83 F87 S55 3.0L (F87 S55 = M2 Competition/CS)." },
           "stages": ["upgraded"]
         }
       ]
@@ -430,7 +430,7 @@
           "price": 737.10, "priceList": 819, "priceSeller": "BMP Tuning (sale)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.bmptuning.com/products/034motorsport-1-piece-pinned-unpinned-crank-hub-with-crank-bolt-capture-plate-bmw-n55-s55", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["all S55 models in this file"], "notes": "034 is also a 4.0T catalog brand." },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp"], "fitNote": "BMP listing is titled 'BMW N55 S55' and was seen listed for the F80 M3 only. M4/M2 left out: not named.", "notes": "034 is also a 4.0T catalog brand." },
           "stages": ["s2", "upgraded", "big"]
         },
         {
@@ -446,7 +446,7 @@
           "price": 986.99, "priceSeller": "Turner", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F80/c-1478-bmw-crank-hubs", "urlCheck": "S (category)",
           "gain": null,
-          "fit": { "models": ["N55/S55"], "notes": "BimmerWorld: no crank drilling required." },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp"], "fitNote": "Seen in Turner's F80 M3 crank-hub category; BimmerWorld titles the Vargas kit 'N55 S55'. M4/M2 left out: not named.", "notes": "BimmerWorld: no crank drilling required." },
           "stages": ["s2", "upgraded", "big"]
         }
       ],
@@ -471,7 +471,7 @@
           "price": 1239.95, "priceSeller": "UroTuning", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.urotuning.com/products/bmw-s55-m2-m3-m4-port-injection-ft-fi-s55pi", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["S55 M2/M3/M4"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "UroTuning title: BMW S55 M2/M3/M4 port injection." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -479,7 +479,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.ecstuning.com/b-precision-raceworks-parts/s55-multi-port-injection-kit-950cc/601-0189~prw/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["S55"] },
+          "fit": { "models": [], "fitNote": "Left out: ECS listing names the S55 engine only; chassis list not captured." },
           "stages": ["big"]
         }
       ]
@@ -496,7 +496,7 @@
           "price": 1189.15, "priceNote": "range 1,189.15-1,599.20 by option", "priceSeller": "Dorch Engineering", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/s55-lift-kit-hpfp-upgrade", "urlCheck": "F (Dorch S55 category)",
           "gain": null,
-          "fit": { "models": ["all S55 models in this file"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "Dorch page (fetched): F80 M3 all variants, F82 M4 all variants, F87 M2 Competition and CS only." },
           "stages": ["s2", "upgraded", "big"]
         }
       ]
@@ -513,7 +513,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-21275564-fuel-it-flex-fuel-kit-n54n55-5-series-non-bmsfi-pi/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["S55 F-chassis"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs", "bmw_f87_m2_comp", "bmw_f87_m2_cs"], "fitNote": "Turner title: 'Fuel-It! Flex Fuel Kit - F-Chassis S55'; every S55 car is F-chassis." },
           "stages": ["s1", "s2", "upgraded", "big"]
         },
         {
@@ -521,7 +521,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["S55 (fitment not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: MHD flex page not readable (429); fitment not captured." },
           "stages": ["s1", "s2", "upgraded", "big"]
         }
       ]
@@ -545,7 +545,7 @@
           "price": 1960, "priceSeller": "BimmerWorld", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.bimmerworld.com/Exhaust/AWE-Tuning-Exhaust/AWE-Tuning-Track-Cat-Back-Exhaust-F8X-M3-M4-Chrome-Silver-102mm-Tips.html", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["as s55_awe_sp"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs"], "fitNote": "BimmerWorld title: F8X M3 M4 (M2 not named)." },
           "stages": ["stock", "s1", "s2", "upgraded", "big"]
         },
         {
@@ -553,7 +553,7 @@
           "price": 2967.99, "priceSeller": "retailer per search (Turner category)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-F82/c-307-bmw-catback-exhaust-systems?N=1z141y2", "urlCheck": "S (category)",
           "gain": null,
-          "fit": { "models": ["F8X M3/M4"] },
+          "fit": { "models": ["bmw_f80_m3", "bmw_f80_m3_comp", "bmw_f82_m4", "bmw_f82_m4_comp", "bmw_f82_m4_cs"], "fitNote": "Listed for F8X M3/M4 (M2 not named)." },
           "stages": ["stock", "s1", "s2", "upgraded", "big"]
         },
         {

@@ -19,6 +19,7 @@ export const SLOTS = [
     ] },
   { id: "cai", cat: "Intake", name: "Cold Air / High-Flow Intake", desc: "Recommended (not required) at Stage 1; part of bm3 Stage 2.", requires: [], recommends: ["ecu_s1"], conflicts: [],
     variants: [
+      { id: "n55_eventuri", brand: "Eventuri", label: "Carbon Intake EVE-N55-CF-INT", short: "Eventuri", price: 1475, buyUrl: "", hp: {}, torque: {} },
       { id: "n55_turner_carbon", brand: "Turner Motorsport", label: "Enclosed Carbon Intake (F30/F32/F22 N55)", short: "Turner carbon", price: 900.59, buyUrl: "", hp: {}, torque: {} },
       { id: "n55_afe_m2", brand: "aFe", label: "Cold Air Intake (F87 M2 N55)", short: "aFe", price: 966.99, buyUrl: "", hp: {}, torque: {} },
     ] },
@@ -52,6 +53,12 @@ export const SLOTS = [
       { id: "n55_fuelit_pi_f", brand: "Fuel-It!", label: "F-Series N55 Port Injection FT-FI-FN55PI", short: "Fuel-It PI", price: 1149.95, buyUrl: "", hp: {}, torque: {} },
       { id: "n55_bmp_pi", brand: "Black Market Parts", label: "Port Injection Kit N54/N55 (750cc)", short: "BMP PI", price: 689.99, buyUrl: "", hp: {}, torque: {} },
       { id: "n55_fuelit_diy_e", brand: "Fuel-It!", label: "N55 E-Series DIY Port Injection Kit FT-FI-N55DIY", short: "Fuel-It DIY", price: null, buyUrl: "", hp: {}, torque: {} },
+    ] },
+  { id: "hpfp", cat: "Fueling", name: "High-Pressure Fuel Pump", desc: "DI pump upgrade for E-blends.", requires: [], recommends: ["flex_fuel"], conflicts: [],
+    variants: [
+      { id: "n55_dorch_ds15", brand: "Dorch Engineering", label: "N55 DS15 HPFP Upgrade", short: "Dorch DS15", price: 1149, buyUrl: "https://dorchengineering.com/product/n55-ds15-hpfp-upgrade", hp: {}, torque: {} },
+      { id: "n55_dorch_ds25", brand: "Dorch Engineering", label: "N55 DS25 HPFP Upgrade", short: "Dorch DS25", price: 1699, buyUrl: "https://dorchengineering.com/product/n55-ds25-hpfp-upgrade", hp: {}, torque: {} },
+      { id: "n55_dorch_ds3", brand: "Dorch Engineering", label: "N55 DS3 HPFP Upgrade", short: "Dorch DS3", price: 2299, buyUrl: "https://dorchengineering.com/product/n55-ds3-hpfp-upgrade", hp: {}, torque: {} },
     ] },
   { id: "lpfp", cat: "Fueling", name: "Low-Pressure (In-Tank) Fuel Pump", desc: "In-tank pump upgrade; first limit on E-blends.", requires: [], recommends: ["flex_fuel"], conflicts: [],
     variants: [

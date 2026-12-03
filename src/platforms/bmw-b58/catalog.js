@@ -33,11 +33,13 @@ export const SLOTS = [
     variants: [
       { id: "b58_vrsf_dp", brand: "VRSF", label: "Catless B58 Downpipe (Supra)", short: "VRSF", price: null, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_palenon_dp", brand: "Palenon Performance", label: "4.5\" B58 Downpipe (Version II, catless)", short: "Palenon", price: 299.99, buyUrl: "", hp: {}, torque: {} },
+      { id: "b58_tcm_dp", brand: "TruCrane Motorsports", label: "TCM B58 5\" Race Downpipe", short: "TCM 5\"", price: 379, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "intercooler", cat: "Intercooler", name: "Charge-Air Cooler / Intercooler Manifold", desc: "B58 cools charge air in a water-to-air core inside the intake manifold.", requires: [], recommends: ["heat_exchanger"], conflicts: [],
     variants: [
       { id: "b58_csf_manifold_g2", brand: "CSF", label: "Performance Charge-Air Cooler 'Super Manifold' (Gen2), #8200", short: "CSF manifold", price: null, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_wagner_manifold_g2", brand: "Wagner Tuning", label: "Intake manifold with integrated intercooler (Supra/Gen2)", short: "Wagner", price: 2490, buyUrl: "", hp: {}, torque: {} },
+      { id: "b58_do88_icm", brand: "do88", label: "Integrated Charge Cooler Manifold ICM-430-K", short: "do88", price: 2039.99, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_evo1_manifold_g1", brand: "EVO1 (as listed by Turner)", label: "Performance Intake Manifold w/ Integrated Intercooler, Gen1 B58", short: "Gen1 IC manifold", price: null, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "heat_exchanger", cat: "Intercooler", name: "Front Heat Exchanger", desc: "Bigger low-temp radiator for the water-to-air circuit.", requires: [], recommends: ["intercooler"], conflicts: [],
@@ -46,11 +48,13 @@ export const SLOTS = [
     ] },
   { id: "turbo_upgrade", cat: "Turbos", name: "Turbo Upgrade", desc: "Stock-location upgraded turbo. Gen1 vs Gen2, and on Gen2 2-port vs 6-port heads, take different SKUs.", requires: ["downpipe"], recommends: ["port_inj", "lpfp", "hpfp", "flex_fuel"], conflicts: [],
     variants: [
+      { id: "b58_pure800_g2_6p", brand: "Pure Turbos", label: "PURE800 (Gen2, 6-port)", short: "Pure800 6-port", price: 2600, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_pure800_g2_2p", brand: "Pure Turbos", label: "NEW PURE800 (Gen2, 2-port, no core)", short: "Pure800 2-port", price: 3107, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_pure800_g1", brand: "Pure Turbos", label: "PURE800 (Gen1)", short: "Pure800 Gen1", price: null, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "port_inj", cat: "Fueling", name: "Port Injection", desc: "Port injectors on top of DI; standard after a turbo upgrade on E85.", requires: [], recommends: ["lpfp", "flex_fuel"], conflicts: [],
     variants: [
+      { id: "b58_prw_pi_750", brand: "Precision Raceworks", label: "B58 Port Injection Kit 750cc (601-0175)", short: "PRW PI 750", price: 1079.99, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_prw_pi_g2", brand: "Precision Raceworks", label: "B58 Gen 2 Port Injection (Supra/Z4) 601-0172", short: "PRW PI Gen2", price: 899.99, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "hpfp", cat: "Fueling", name: "High-Pressure Fuel Pump", desc: "Needed for bm3 Stage 2+ and E-blends beyond the stock pump. Gen1 and Gen2 pumps differ.", requires: [], recommends: ["flex_fuel"], conflicts: [],
@@ -63,8 +67,15 @@ export const SLOTS = [
     ] },
   { id: "lpfp", cat: "Fueling", name: "Low-Pressure (In-Tank) Fuel Pump", desc: "In-tank pump upgrade for E-blends and upgraded turbos.", requires: [], recommends: ["flex_fuel"], conflicts: [],
     variants: [
+      { id: "b58_bms_lpfp_s3", brand: "Burger Motorsports", label: "S58/B58 Stage 3 LPFP Kit (G-chassis)", short: "BMS Stage 3", price: 599, buyUrl: "", hp: {}, torque: {} },
+      { id: "b58_turner_lpfp_s3", brand: "Turner Motorsport", label: "B58 Stage 3 Low Pressure Fuel Pump (G-Series)", short: "Turner Stage 3", price: 750, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_ofs_lpfp_s3_f", brand: "OneFastShop", label: "F-Series B58 Stage 3 LPFP (brushless)", short: "OFS Stage 3", price: 550, buyUrl: "", hp: {}, torque: {} },
       { id: "b58_prw_lpfp_supra", brand: "Precision Raceworks", label: "A90/A91 Brushless LPFP Upgrade (800-1000whp+)", short: "PRW brushless", price: null, buyUrl: "", hp: {}, torque: {} },
+    ] },
+  { id: "flex_fuel", cat: "Fueling", name: "Flex Fuel / Ethanol Kit", desc: "Ethanol sensor so the tune can run E-blends.", requires: [], recommends: ["hpfp", "lpfp"], conflicts: [],
+    variants: [
+      { id: "b58_dorch_eca_g1", brand: "Dorch Engineering", label: "B58 Gen1 Flex Fuel ECA Kit", short: "Dorch ECA G1", price: 549, buyUrl: "https://dorchengineering.com/product/b58-flex-fuel-eca-kit", hp: {}, torque: {} },
+      { id: "b58_dorch_eca_g2", brand: "Dorch Engineering", label: "B58 Gen2 Flex Fuel ECA Kit", short: "Dorch ECA G2", price: 549, buyUrl: "https://dorchengineering.com/product/b58-gen2-flex-fuel-eca-kit", hp: {}, torque: {} },
     ] },
   { id: "catback", cat: "Exhaust", name: "Cat-Back / Axle-Back Exhaust", desc: "Sound and weight.", requires: [], recommends: [], conflicts: [],
     variants: [

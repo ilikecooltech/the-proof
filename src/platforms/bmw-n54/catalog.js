@@ -19,6 +19,7 @@ export const SLOTS = [
   { id: "cai", cat: "Intake", name: "Intake", desc: "Dual-cone airbox replacement.", requires: [], recommends: ["ecu_s1"], conflicts: [],
     variants: [
       { id: "n54_bms_dci", brand: "Burger Motorsports", label: "Dual Cone Intake (DCI) DC-N54-IK", short: "BMS DCI", price: 99, buyUrl: "", hp: {}, torque: {} },
+      { id: "n54_dinan_cf", brand: "Dinan", label: "Carbon Fiber Intake (N54)", short: "Dinan CF", price: null, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "chargepipe", cat: "Intake", name: "Charge Pipe Upgrade", desc: "The N54 factory plastic charge pipe is a known failure under boost.", requires: [], recommends: ["ecu_s1"], conflicts: [],
     variants: [
@@ -41,16 +42,19 @@ export const SLOTS = [
   { id: "turbo_upgrade", cat: "Turbos", name: "Turbo Upgrade", desc: "Upgraded twins in the stock location, or a single conversion.", requires: ["downpipe"], recommends: ["port_inj", "meth", "lpfp", "intercooler"], conflicts: [],
     variants: [
       { id: "n54_pure_s2", brand: "Pure Turbos", label: "N54 Pure Stage 2 'Hi-Flow' w/ Installation Kit", short: "Pure Stage 2", price: 4278, buyUrl: "", hp: {}, torque: {} },
+      { id: "n54_pure600", brand: "Pure Turbos", label: "PURE600 Turbo Upgrade (N54)", short: "Pure600", price: 1995, buyUrl: "", hp: {}, torque: {} },
       { id: "n54_vtt_s1", brand: "Vargas Turbo Technologies", label: "Vargas Stage 1 Turbo Upgrade (E9X 335i)", short: "VTT Stage 1", price: 2039.99, buyUrl: "", hp: {}, torque: {} },
       { id: "n54_vtt_gc", brand: "Vargas Turbo Technologies", label: "VTT N54 'GC 2.0' Stock Location Turbocharger Kit", short: "VTT GC 2.0", price: null, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "port_inj", cat: "Fueling", name: "Port Injection", desc: "The N54's way past its DI pump limit on E85.", requires: [], recommends: ["lpfp", "flex_fuel"], conflicts: [],
     variants: [
       { id: "n54_bmp_pi", brand: "Black Market Parts", label: "Port Injection Kit N54/N55 (750cc)", short: "BMP PI", price: 689.99, buyUrl: "", hp: {}, torque: {} },
+      { id: "n54_prw_pi_950", brand: "Precision Raceworks", label: "N54/N55 Multi-Port Injection Kit 950cc 601-0188", short: "PRW PI 950", price: 959.99, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "lpfp", cat: "Fueling", name: "Low-Pressure (In-Tank) Fuel Pump", desc: "In-tank pump upgrade for E-blends and turbo builds.", requires: [], recommends: ["flex_fuel"], conflicts: [],
     variants: [
       { id: "n54_fuelit_s2", brand: "Fuel-It!", label: "N54/N55 E-Series Stage 2 Bucketless LPFP", short: "Fuel-It S2", price: 552.99, buyUrl: "", hp: {}, torque: {} },
+      { id: "n54_fuelit_s3", brand: "Fuel-It!", label: "E-Chassis Dual Walbro Stage 3 LPFP Upgrade", short: "Fuel-It S3", price: 999, buyUrl: "", hp: {}, torque: {} },
       { id: "n54_bmp_s3", brand: "Black Market Parts", label: "Low-Pressure Bucketless Fuel Pump Kit Stage 3 (E9X/E8X) 601-0018", short: "BMP Stage 3", price: null, buyUrl: "", hp: {}, torque: {} },
     ] },
   { id: "flex_fuel", cat: "Fueling", name: "Flex Fuel / Ethanol Kit", desc: "Ethanol sensor for E-blend maps.", requires: [], recommends: ["lpfp", "port_inj"], conflicts: [],

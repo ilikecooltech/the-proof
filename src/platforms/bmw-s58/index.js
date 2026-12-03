@@ -19,7 +19,7 @@ export const BMW_S58 = {
   transmissions: [{ id: "6mt", label: "Manual" }, { id: "8at", label: "Auto" }],
   loss: { rwd: { pct: 0.1, fixedHp: 30, assumed: true, basis: "ASSUMPTION: the Audi 4.0T constants (10% + 30 hp, Mustang-dyno basis) until this drivetrain is calibrated" }, xdrive: { pct: 0.107, fixedHp: 0, basis: "Mustang-dyno basis (same basis as the 4.0T)", reference: { label: "stock 2022 G82 M4 Competition xDrive, 93 octane, single pull", crank: 503, whp: 449 } } },
   filters: [],
-  turboClasses: { upgraded: ["s58_pure_s2"], big: [] },
+  turboClasses: { upgraded: ["s58_pure_s2", "s58_pure_s2p", "s58_cts_s2"], big: ["s58_pure1000", "s58_rk_single", "s58_docrace_single"] },
   models: MODELS,
   defaultModelId: null,
   setup: { years: [2020, 2021, 2022, 2023, 2024, 2025, 2026, 2027], stages: [{ id: "stock", label: "Stock", slot: null }, { id: "s1", label: "STG 1", slot: "ecu_s1" }, { id: "s2", label: "STG 2", slot: "ecu_s2" }], fuels: [{ id: "p91", label: "91/93" }, { id: "e30", label: "E30" }, { id: "e50", label: "E50" }, { id: "e85", label: "E85" }] },

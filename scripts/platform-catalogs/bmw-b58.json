@@ -105,13 +105,22 @@
       "confidence": { "hp": "high", "t060": "medium", "et": "medium", "t60130": "none" }
     },
     {
-      "id": "bmw_g30_540i", "label": "540i", "years": "2017-2023", "chassis": "G30", "gen": "1 (2017-19) / 2 (2020-23)", "body": "sedan",
+      "id": "bmw_g30_540i_17", "label": "540i (2017-2019)", "years": "2017-2019", "chassis": "G30", "gen": 1, "body": "sedan",
       "drivetrains": ["rwd", "xdrive"], "trans": ["8at"],
-      "hp": 335, "torque": 332, "torqueNote": "450 N·m (Wikipedia, both gens), converted",
+      "hp": 335, "torque": 332, "torqueNote": "450 N·m (Wikipedia B58B30M0 250 kW row: G30 540i 2017-2019), converted",
       "t060": null, "t60130": null, "et": null, "trap": null,
-      "sources": [ { "what": "hp/torque", "url": "https://en.wikipedia.org/wiki/BMW_B58", "check": "F" } ],
+      "sources": [ { "what": "hp/torque and Gen1 years", "url": "https://en.wikipedia.org/wiki/BMW_B58", "check": "F" } ],
       "confidence": { "hp": "medium", "t060": "none", "et": "none", "t60130": "none" },
-      "notes": "Gen changes mid-run: parts fit depends on year (Gen1 to 2019, Gen2 from 2020)."
+      "notes": "Split from the old bmw_g30_540i row (2026-11-30) so Gen1/Gen2 parts can be pinned. Dorch also marks G30 540i Gen1 parts 'ONLY UP TO 2019 Model Year'."
+    },
+    {
+      "id": "bmw_g30_540i_20", "label": "540i (2020-2023)", "years": "2020-2023", "chassis": "G30", "gen": 2, "body": "sedan",
+      "drivetrains": ["rwd", "xdrive"], "trans": ["8at"],
+      "hp": 335, "torque": 332, "torqueNote": "450 N·m (Wikipedia B58B30M1 row: G30/G31 540i 2020-2023), converted",
+      "t060": null, "t60130": null, "et": null, "trap": null,
+      "sources": [ { "what": "hp/torque and Gen2 years", "url": "https://en.wikipedia.org/wiki/BMW_B58", "check": "F" } ],
+      "confidence": { "hp": "medium", "t060": "none", "et": "none", "t60130": "none" },
+      "notes": "Split from the old bmw_g30_540i row (2026-11-30). Jun: old id bmw_g30_540i is gone; nothing saved against it if the platform is still hidden."
     },
     {
       "id": "bmw_g01_x3_m40i_18", "label": "X3 M40i (2018-2019)", "years": "2018-2019", "chassis": "G01", "gen": 1, "body": "SUV",
@@ -218,7 +227,7 @@
           "price": 595, "priceNote": "$595 licence + $50 map pack (bmwtuning.co); Graveyard lists $694", "priceSeller": "bmwtuning.co guide / retailers", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://trucranemotorsports.com/products/bootmod3-b58-bmw-fxx-gxx-140i-240i-340i-440i-540i-640i-740i-840i-z4m40i-m140i-m340i-x3-m40i-x7-tune", "urlCheck": "S",
           "gain": { "hp": "360-380", "unit": "whp_total", "fuel": "91", "also93": "370-390", "alsoE30": "390-410", "basis": "bmwtuning.co estimates with recommended intake; not per generation", "source": "https://bmwtuning.co/bmw-b58-bm3-tuning-guide-info-horsepower-gains/", "check": "F" },
-          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [1, 2], "notes": "Supra and some G-chassis DMEs may need an unlock. Vendor % figures: Supra S1 91 up to +22% hp / +25% tq; B58-D S1 91 up to +18% / +28% (Graveyard, S)." },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [1, 2], "notes": "Supra and some G-chassis DMEs may need an unlock. Vendor % figures: Supra S1 91 up to +22% hp / +25% tq; B58-D S1 91 up to +18% / +28% (Graveyard, S)." },
           "stages": ["stock", "s1"]
         },
         {
@@ -226,7 +235,7 @@
           "price": 595, "priceNote": "$542.95-$595 across sellers (Manji 595, Speed Logic 570, Mashimarho 555)", "priceSeller": "Manji USA", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-b58", "urlCheck": "S (listed on mhdtuning.com homepage, F; product page 429)",
           "gain": null,
-          "fit": { "models": ["all B58 models in this file"], "gen": [1, 2], "notes": "Super License includes flasher, monitor and OTS map packs; JB4 backend maps supported." },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [1, 2], "fitNote": "MHD lists 'MHD Flasher F+G-Series B58' (homepage, fetched); MHD Supra support per platform-expansion-research §4.2.", "notes": "Super License includes flasher, monitor and OTS map packs; JB4 backend maps supported." },
           "stages": ["stock", "s1"]
         },
         {
@@ -251,7 +260,7 @@
           "price": 0, "priceNote": "Included in b58_bm3_s1 licence (+$50 map pack for all OTS maps)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://trucranemotorsports.com/products/bootmod3-b58-bmw-fxx-gxx-140i-240i-340i-440i-540i-640i-740i-840i-z4m40i-m140i-m340i-x3-m40i-x7-tune", "urlCheck": "S",
           "gain": { "hp": "400-420", "unit": "whp_total", "fuel": "93", "also91": "390-410", "alsoRace": "410-430", "alsoE30": "420-440", "stage2plusE30": "450-470 (needs HPFP)", "basis": "bmwtuning.co estimates (intake + catless DP)", "source": "https://bmwtuning.co/bmw-b58-bm3-tuning-guide-info-horsepower-gains/", "check": "F" },
-          "fit": { "models": ["as b58_bm3_s1"] },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [1, 2], "fitNote": "Same licence as b58_bm3_s1." },
           "stages": ["s2"]
         },
         {
@@ -259,7 +268,7 @@
           "price": 0, "priceNote": "Included with b58_mhd_s1", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/products/mhd-super-license-for-b58", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["all B58 models in this file"] },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [1, 2], "fitNote": "Same licence as b58_mhd_s1." },
           "stages": ["s2"]
         }
       ]
@@ -276,7 +285,7 @@
           "price": 549.99, "priceSeller": "Kies Motorsports", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.kiesmotorsports.com/products/xhp-tcu-flash-combo-8-speed-g-series-supra", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g01_x3_m40i_20", "bmw_g30_540i"], "trans": ["8at"], "notes": "G-series/Supra combo. F-series 8HP is a separate licence (UK workshop-only listing at £350 seen; no US price)." },
+          "fit": { "models": ["bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g01_x3_m40i_20", "bmw_g30_540i_17", "bmw_g30_540i_20"], "trans": ["8at"], "fitNote": "Kies title: 8-speed G-Series/Supra; both G30 generations are G-series.", "notes": "G-series/Supra combo. F-series 8HP is a separate licence (UK workshop-only listing at £350 seen; no US price)." },
           "stages": ["s1", "s2", "upgraded"]
         }
       ]
@@ -349,7 +358,7 @@
           "price": 199, "priceSeller": "OneFastShop (regular price)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://onefastshop.com/products/b58tu-aluminum-charge-pipe-bmw-m340i-m440i-540i-supra-a90", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["bmw_g20_m340i", "bmw_g22_m440i", "bmw_g30_540i", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [2] },
+          "fit": { "models": ["bmw_g20_m340i", "bmw_g22_m440i", "bmw_g30_540i_20", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [2], "fitNote": "OneFastShop title: B58TU M340i M440i 540i Supra A90; B58TU = Gen2, so only the 2020-23 540i." },
           "stages": ["s1", "s2"]
         }
       ],
@@ -374,7 +383,7 @@
           "price": 299.99, "priceSeller": "Revline Performance (several US retailers same)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://revlineperformance.com/products/supra-3-0t-bmw-b58-downpipe-m340i-m440i-m240i-340i-440i-540i-640i-740i-x3-x4-x5", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_f22_m240i", "bmw_f30_340i", "bmw_f32_440i", "bmw_g30_540i", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20"], "notes": "Listing title covers Gen1 and Gen2; seller warns of CEL. Confirm per car." },
+          "fit": { "models": ["toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_f22_m240i", "bmw_f30_340i", "bmw_f32_440i", "bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20"], "notes": "Listing title covers Gen1 and Gen2; seller warns of CEL. Confirm per car." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -382,7 +391,7 @@
           "price": 379, "priceNote": "out of stock when captured", "priceSeller": "Revline / Trucrane", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://trucranemotorsports.com/products/tcm-b58-5-race-downpipe-bmw-240i-340i-440i-supra-x3-f-g-chassis", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["F and G chassis B58, Gen 1 and 2, per title"] },
+          "fit": { "models": ["bmw_f22_m240i", "bmw_g42_m240i", "bmw_f30_340i", "bmw_g20_m340i", "bmw_f32_440i", "bmw_g22_m440i", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [1, 2], "fitNote": "Title: 'B58 5\" race downpipe BMW 240i 340i 440i Supra X3 F/G chassis Gen 1/2'. Read as the F- and G-chassis 240i/340i/440i (M-badged on G-chassis), Supra and X3 M40i. 540i and Z4 not named: left out." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -390,7 +399,7 @@
           "price": null, "priceNote": "Turner listing; price not in search text", "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-558983-b58-high-flow-catted-downpipe/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["B58 (chassis not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: Turner title says 'B58' only; Gen1 vs Gen2 and chassis not captured." },
           "stages": ["s2"]
         }
       ]
@@ -422,7 +431,7 @@
           "price": 2039.99, "priceNote": "sale; ICM-430-G variant $3,211.99", "priceSeller": "Turner (search text)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/BMW-Supra/c-1247-bmw-intake-manifold-assemblies?Nrpp=50", "urlCheck": "S (category)",
           "gain": null,
-          "fit": { "models": ["B58 Gen2 (Supra category)"], "gen": [2] },
+          "fit": { "models": ["toyota_a90_supra_20", "toyota_a90_supra_21"], "gen": [2], "fitNote": "Seen only in Turner's A90 Supra manifold category; other Gen2 BMW fit not confirmed, so left out." },
           "stages": ["upgraded"]
         },
         {
@@ -430,7 +439,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-14982194-performance-intake-manifold-w-integrated-intercooler-bmw-gen1-b58/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i", "bmw_g01_x3_m40i_18"], "gen": [1] },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g01_x3_m40i_18"], "gen": [1], "fitNote": "Gen1 (B58B30M0) cars per Wikipedia; Dorch Gen1 pages (fetched) list the same chassis with G30/G01 'only up to 2019'." },
           "stages": ["s2", "upgraded"],
           "notes": "Only Gen1 manifold found. Brand string is as Turner shows it; human check needed."
         }
@@ -467,7 +476,7 @@
           "buyUrl": "", "candidateUrl": "https://bimmernetwork.com/products/bmw-b58-g-series-pure800-gen2-b58", "urlCheck": "S",
           "turboClass": "upgraded",
           "gain": null, "gainNote": "Vendor-published A90 Pure800 6-port, E85 + port injection: 712 whp, 5.85 s 60-130 (MLPerformance, platform-expansion-research §4.2). Tuned-car claim.",
-          "fit": { "models": ["Gen2 B58 6-port cars"], "gen": [2], "notes": "Confirm port count per car." },
+          "fit": { "models": ["toyota_a90_supra_21"], "gen": [2], "fitNote": "6-port Gen2 (B58D) only. SupraMKV threads (S): 2021+ Supra is 6-port, 2020 is 2-port; Turner's 6-port Pure800 URL names the A90. BMW G-chassis port count per model not sourced (one Turner sibling 6-port listing names the G20 M340i; a forum post disputes it), so BMW models left out.", "notes": "Confirm port count per car." },
           "stages": ["upgraded"]
         },
         {
@@ -476,7 +485,7 @@
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-53255641-new-b58-gen2-pure800-turbo-upgrade-2-port/", "urlCheck": "S",
           "turboClass": "upgraded",
           "gain": null,
-          "fit": { "models": ["toyota_a90_supra_20", "Gen2 B58 2-port cars"], "gen": [2], "notes": "Turner: 'For models with the B58 Gen2 (B58TU/B58C) 2-Port Engine only'." },
+          "fit": { "models": ["toyota_a90_supra_20"], "gen": [2], "fitNote": "2-port (B58C/B58TU) only. 2020 Supra = B58C (Wikipedia) and 2-port (SupraMKV, S). BMW 2-port G-chassis models not identified by any source, so left out.", "notes": "Turner: 'For models with the B58 Gen2 (B58TU/B58C) 2-Port Engine only'." },
           "stages": ["upgraded"]
         },
         {
@@ -485,7 +494,7 @@
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-46684824-b58-gen1-pure800-turbo-upgrade/", "urlCheck": "S",
           "turboClass": "upgraded",
           "gain": null,
-          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i", "bmw_g01_x3_m40i_18"], "gen": [1] },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g01_x3_m40i_18"], "gen": [1], "fitNote": "Gen1 (B58B30M0) cars per Wikipedia; Dorch Gen1 pages (fetched) list the same chassis with G30/G01 'only up to 2019'." },
           "stages": ["upgraded"]
         }
       ]
@@ -501,7 +510,7 @@
           "price": 1079.99, "priceNote": "PRW sale price per search text; Uro 899.99, ECS 1,199.99", "priceSeller": "Precision Raceworks", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.precisionraceworks.com/products/b58-gen1-direct-port-injection-f2x-f3x-g3x-g1x-g0x", "urlCheck": "S (429)",
           "gain": null,
-          "fit": { "models": ["F2x/F3x/G3x/G1x/G0x B58"], "gen": [1, 2], "notes": "A CTS kit says it won't fit mild-hybrid B58TU; check PRW fitment for MHEV cars." },
+          "fit": { "models": ["bmw_f22_m240i", "bmw_f30_340i", "bmw_f32_440i", "bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20"], "gen": [1, 2], "fitNote": "PRW URL: 'b58-gen1-direct-port-injection-f2x-f3x-g3x-g1x-g0x' -> F2x/F3x/G3x/G0x models in this file. G2x (M340i/M440i/M240i G42/Z4) and Supra not named: left out (separate Gen2 kit b58_prw_pi_g2 covers Supra/Z4).", "notes": "A CTS kit says it won't fit mild-hybrid B58TU; check PRW fitment for MHEV cars." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -517,7 +526,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-51813340-port-injection-kit-900cc/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["B58 (chassis not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: Turner title 'PFS Port Injection Kit - 900CC - BMW B58'; generation and chassis not captured." },
           "stages": ["big"]
         }
       ]
@@ -533,7 +542,7 @@
           "price": 1529.15, "priceList": 1799, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/b58-ds25-hpfp-upgrade", "urlCheck": "F (Dorch B58 Gen1 category)",
           "gain": null,
-          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i", "bmw_g01_x3_m40i_18"], "gen": [1] },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g01_x3_m40i_18"], "gen": [1], "fitNote": "Gen1 (B58B30M0) cars per Wikipedia; Dorch Gen1 pages (fetched) list the same chassis with G30/G01 'only up to 2019'." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -541,7 +550,7 @@
           "price": 1919.20, "priceList": 2399, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/b58-gen1-ds3-hpfp-upgrade", "urlCheck": "F",
           "gain": null,
-          "fit": { "models": ["as b58_dorch_ds25_g1"], "gen": [1] },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g01_x3_m40i_18"], "gen": [1], "fitNote": "Gen1 B58 cars (Wikipedia). For the Dorch DS3 Gen1 this matches its own page (fetched); for PRW Gauntlet Gen1 it rests on the 'B58 Gen 1' title only." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -549,7 +558,7 @@
           "price": 1699.15, "priceList": 1999, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/b58-gen2-ds25-hpfp-upgrade", "urlCheck": "F (Dorch B58 Gen2 category)",
           "gain": null,
-          "fit": { "models": ["bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g01_x3_m40i_20"], "gen": [2] },
+          "fit": { "models": ["bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g01_x3_m40i_20", "bmw_g30_540i_20"], "gen": [2], "fitNote": "Dorch Gen2 DS25 page (fetched): A90/91, G29, G42, G20, G22, G30 540i* and G01 X3 M40i* (*Gen2 model years only)." },
           "stages": ["s2", "upgraded"]
         },
         {
@@ -557,7 +566,7 @@
           "price": 1919.20, "priceList": 2399, "priceSeller": "Dorch Engineering (sale)", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/b58-gen2-ds3-hpfp-upgrade", "urlCheck": "F",
           "gain": null,
-          "fit": { "models": ["as b58_dorch_ds25_g2"], "gen": [2] },
+          "fit": { "models": ["bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i", "toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g01_x3_m40i_20", "bmw_g30_540i_20"], "gen": [2], "fitNote": "Dorch Gen2 DS3 page (fetched): same list as DS25 Gen2." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -565,7 +574,7 @@
           "price": 1815, "priceNote": "PRW and ECS 1,815; Uro 1,699", "priceSeller": "Precision Raceworks", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://precisionraceworks.com/en-ca/products/b58-gauntlet-hpfp-upgrade", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["as b58_dorch_ds25_g1"], "gen": [1] },
+          "fit": { "models": ["bmw_f30_340i", "bmw_f32_440i", "bmw_f22_m240i", "bmw_g30_540i_17", "bmw_g01_x3_m40i_18"], "gen": [1], "fitNote": "Gen1 B58 cars (Wikipedia). For the Dorch DS3 Gen1 this matches its own page (fetched); for PRW Gauntlet Gen1 it rests on the 'B58 Gen 1' title only." },
           "stages": ["s2", "upgraded"]
         }
       ]
@@ -582,7 +591,7 @@
           "price": 499, "priceList": 599, "priceSeller": "Burger Motorsports (search text)", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://burgertuning.com/products/s58-b58-bmw-stage-3-lpfp-kit-for-g-chassis-bmw", "urlCheck": "S (429)",
           "gain": null, "gainNote": "Vendor: 900 whp (Walbro 450) / 1,100 whp (525) capable.",
-          "fit": { "models": ["G-chassis B58"], "gen": [2], "notes": "Supra fit not stated." },
+          "fit": { "models": ["bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i"], "gen": [1, 2], "fitNote": "Burger title: 'Stage 3 LPFP Kit for G chassis BMW' -> every G-chassis BMW B58 row in this file (both generations). Supra (A90, Toyota) not named: left out.", "notes": "Supra fit not stated." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -590,7 +599,7 @@
           "price": 750, "priceSeller": "Turner", "priceCheck": "S",
           "buyUrl": "", "candidateUrl": "https://www.turnermotorsport.com/p-4168556-b58-stage-3-fuel-pump-g-series/", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["G-chassis B58"], "gen": [2] },
+          "fit": { "models": ["bmw_g30_540i_17", "bmw_g30_540i_20", "bmw_g01_x3_m40i_18", "bmw_g01_x3_m40i_20", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g42_m240i", "bmw_g29_z4_m40i"], "gen": [1, 2], "fitNote": "Turner title: 'B58 Stage 3 Low Pressure Fuel Pump - G-Series' -> G-chassis BMW B58 rows. Supra not named: left out." },
           "stages": ["upgraded", "big"]
         },
         {
@@ -622,7 +631,7 @@
           "price": 549, "priceSeller": "Dorch Engineering", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/b58-flex-fuel-eca-kit", "urlCheck": "F",
           "gain": null,
-          "fit": { "models": ["Gen1 B58"], "gen": [1], "notes": "Matching ECA-fitment low-pressure hose sold separately ($79.99-119.99)." },
+          "fit": { "models": ["bmw_f22_m240i", "bmw_f30_340i", "bmw_f32_440i", "bmw_g30_540i_17", "bmw_g01_x3_m40i_18"], "gen": [1], "fitNote": "Dorch page (fetched): F22 240i, F30 340i, F32 440i, G30 540i* and G01 X3 M40i* (*only up to MY2019); 'not compatible with 2020+ B58'.", "notes": "Matching ECA-fitment low-pressure hose sold separately ($79.99-119.99)." },
           "stages": ["s1", "s2", "upgraded", "big"]
         },
         {
@@ -630,7 +639,7 @@
           "price": 549, "priceSeller": "Dorch Engineering", "priceCheck": "F",
           "buyUrl": "https://dorchengineering.com/product/b58-gen2-flex-fuel-eca-kit", "urlCheck": "F",
           "gain": null,
-          "fit": { "models": ["Gen2 B58"], "gen": [2] },
+          "fit": { "models": ["toyota_a90_supra_20", "toyota_a90_supra_21", "bmw_g29_z4_m40i", "bmw_g42_m240i", "bmw_g20_m340i", "bmw_g22_m440i", "bmw_g30_540i_20", "bmw_g01_x3_m40i_20"], "gen": [2], "fitNote": "Dorch page (fetched): A90/91, G29, G42, G20, G22, G30 540i* and G01 X3 M40i* (*Gen2 model years only)." },
           "stages": ["s1", "s2", "upgraded", "big"]
         },
         {
@@ -638,7 +647,7 @@
           "price": null, "priceCheck": "none",
           "buyUrl": "", "candidateUrl": "https://mhdtuning.com/pages/mhd-flexfuel-kit", "urlCheck": "S",
           "gain": null,
-          "fit": { "models": ["B58 (fitment not captured)"] },
+          "fit": { "models": [], "fitNote": "Left out: MHD flex page not readable (429); fitment not captured." },
           "stages": ["s1", "s2", "upgraded", "big"]
         }
       ]
