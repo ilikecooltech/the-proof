@@ -81,6 +81,52 @@ export function presaveVerdictConsequence(verdict, heldText) {
 }
 
 /**
+ * BUG-098 a: the run form keeps a run's time in the field it shows for that
+ * type. A 1/4-mile run's time is its ET (`et`), a 1/8-mile run's is `et8th`,
+ * everything else uses `time`. Returns the parsed number, or NaN when empty.
+ */
+export function formTimeField(type) {
+  return type === "1/4 Mile" ? "et" : type === "1/8 Mile" ? "et8th" : "time";
+}
+export function formRunTime(form) {
+  const raw = form?.[formTimeField(form?.type)];
+  if (raw == null || raw === "") return NaN;
+  return parseFloat(String(raw).replace(/[^\d.-]/g, ""));
+}
+
+// BUG-098 a: the consequence lines for an EDIT (Theo, run-edit-copy-signoff,
+// "BUG-098 copy"). App checks the E2 / video-added / mismatch lines first;
+// these follow, first match wins. No new-run wording ("saves as", "attach",
+// "enters the board", "WON'T RANK") in any of them.
+export const EDIT_NO_TIME = { tone: "muted", label: "NO TIME", text: "Enter a time to save this run." };
+export const EDIT_STAYS_CLAIM = { tone: "claim", label: "▲ STAYS A CLAIM",
+  text: "No Dragy screenshot or datalog, so this run stays a claim and doesn't rank." };
+export const EDIT_STAYS_UNCHECKED = { tone: "claim", label: "▲ STAYS A CLAIM",
+  text: "We can't check this time for this car yet, so this run stays a claim." };
+export const EDIT_STAYS_VERIFIED = { tone: "ok", label: "✓ STAYS VERIFIED",
+  text: "Nothing measured changed, so this run stays verified." };
+const EDIT_HELD_TAIL = "Nothing measured changed, so it stays held and doesn't rank.";
+
+/**
+ * `hasTime`: a time in the type's own field. `isRoll`: the type is 60-130.
+ * `proven`: the form carries evidence. `verdict`: judgeTime's call on the
+ * 60-130 time. `reason`: heldReason for that verdict (the owner's wording).
+ * Returns null for a non-60-130 run: nothing on it ranks or changes status.
+ */
+export function editRunConsequence({ hasTime, isRoll, proven, verdict, reason = "" }) {
+  if (!hasTime) return EDIT_NO_TIME;
+  if (!isRoll) return null;
+  // A claim is never held, so this comes before the verdict.
+  if (!proven) return EDIT_STAYS_CLAIM;
+  if (verdict && verdict.checked === false) return EDIT_STAYS_UNCHECKED;
+  if (verdict?.held) {
+    return { tone: "warn", label: "▲ STAYS HELD",
+      text: reason ? `${reason}. ${EDIT_HELD_TAIL}` : EDIT_HELD_TAIL };
+  }
+  return EDIT_STAYS_VERIFIED;
+}
+
+/**
  * BUG-038: the best VERIFIED 60-130, the only run that may headline as a best
  * (Times hero, Profile, share card, public page, build cards). Verified is the
  * same predicate the board uses for your row: evidence (`isProven`, the

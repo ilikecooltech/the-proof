@@ -21,7 +21,8 @@ import { getPlatform, aboutPlatformLine } from "./platforms/index.js";
 import { SheetChip } from "./components/SheetChip.jsx";
 import { TUNING_SLOTS, FUEL_SLOTS, CATEGORIES, catalogFor } from "./lib/catalog.js";
 import { timeModelFor, rangeText, inShownRange, gainText, swapText } from "./lib/timeModel.js";
-import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim } from "./lib/runChecks.js";
+import { isUncheckedRun, bestCountableRun, bestVerifiedRun, presaveVerdictConsequence, latestQuarterMileClaim,
+  formRunTime, editRunConsequence } from "./lib/runChecks.js";
 import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
@@ -5936,7 +5937,8 @@ Fields to extract:
 
   function getRunConsequence() {
     if (!runFormOpen) return null;
-    const t = parseFloat(String(runForm.time).replace(/[^\d.-]/g, ""));
+    // BUG-098 a: the time lives in the field the form shows for this type.
+    const t = formRunTime(runForm);
     const isRoll = runForm.type === "60-130";
     // E2 comes first: no silent downgrade (spec rule 3).
     if (willMismatch) return { tone: "claim", label: E2_LABEL, text: e2Text(formChanges) };
@@ -5947,22 +5949,29 @@ Fields to extract:
     }
     const proven = !!runForm.datalog || Object.keys(runForm.splits || {}).length > 0
       || (!!runForm.videoUrl && !editingRun?.videoNotEvidence);
+    // The 60-130 verdict, the same call the run gets once saved.
+    const verdict = isRoll && Number.isFinite(t) ? judgeTime({
+      t60130: t,
+      mph: runForm.trap ? parseFloat(runForm.trap) : null,
+      // The run as it will be saved: no car_snapshot until P0-04, so the
+      // same pooled-or-drivetrain offset judgeMyRun will give it afterwards.
+      modelTime: likely?.p50 ?? null, offset: offsetForRun({}), timeForTrap,
+    }) : null;
+    const reason = verdict ? heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange }) : "";
+
+    // BUG-098 a: an edit gets its own lines (Theo), never new-run wording.
+    if (editingRun) {
+      return editRunConsequence({ hasTime: Number.isFinite(t), isRoll, proven, verdict, reason });
+    }
 
     if (!Number.isFinite(t)) {
       return { tone: "muted", label: "NO TIME YET",
         text: "Attach a datalog or enter a time — a run needs one of the two." };
     }
     if (isRoll) {
-      const verdict = judgeTime({
-        t60130: t,
-        mph: runForm.trap ? parseFloat(runForm.trap) : null,
-        // The run as it will be saved: no car_snapshot until P0-04, so the
-        // same pooled-or-drivetrain offset judgeMyRun will give it afterwards.
-        modelTime: likely?.p50 ?? null, offset: offsetForRun({}), timeForTrap,
-      });
       // Held, or unchecked (BUG-036: a claim that won't be placed, never the rank line).
       const c = presaveVerdictConsequence(verdict,
-        `${heldReason(verdict, { hp: toWhp(totalHp), range: likelyRange })}. Saved either way, but it will not rank until it checks out.`);
+        `${reason}. Saved either way, but it will not rank until it checks out.`);
       if (c) return c;
     }
     if (!proven) {
@@ -5973,14 +5982,6 @@ Fields to extract:
       // Darrell, 2026-11-30: only 60-130 is checked, so any other type is a claim.
       return { tone: "claim", label: "▲ SAVES AS A CLAIM",
         text: `Only 60–130 runs are checked, so this ${runForm.type} run saves as a claim and won't be placed.` };
-    }
-    // BUG-084 f: an edit that keeps a verified run verified. The new-run
-    // "enters the board at #N" line (BUG-065's copy) doesn't describe an edit:
-    // the run is already saved, and it may be video-only. Placeholder, Jun;
-    // pending Theo.
-    if (editingRun) {
-      return { tone: "ok", label: "✓ STAYS VERIFIED",
-        text: "Nothing measured changed, so this run stays verified." };
     }
     // Which board: the class the build's own turbo puts it in, read the same
     // way every leaderboard row is classified.
