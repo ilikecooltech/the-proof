@@ -3523,14 +3523,16 @@ function UnsavedDialog({ summary, onSaveAndLeave, onKeepEditing, onDiscard }) {
 // BUG-097 a: the same ask when the form is editing another run with unsaved
 // changes (`editingDate` set). Its title is Jun's placeholder, pending Theo;
 // the two buttons reuse UnsavedDialog's words.
-function DiscardDraftDialog({ editingDate = null, onKeep, onDiscard }) {
-  const ref = useDialog(onKeep);
+// BUG-097 b: the Keep button takes the user back into the form (onKeep);
+// Escape and the scrim only dismiss, back to the Edit run button (onCancel).
+function DiscardDraftDialog({ editingDate = null, onKeep, onCancel, onDiscard }) {
+  const ref = useDialog(onCancel);
   const uid = useId();
   const editing = editingDate != null;
   const keep = editing ? "Keep editing" : "Keep logging";
   return (
     <div className="sheet-scrim unsaved-scrim">
-      <button type="button" className="sheet-scrim-btn" aria-label={keep} onClick={onKeep} />
+      <button type="button" className="sheet-scrim-btn" aria-label={keep} onClick={onCancel} />
       <section className="unsaved" role="alertdialog" aria-modal="true" tabIndex={-1}
         ref={ref} aria-labelledby={`${uid}-t`} aria-describedby={`${uid}-d`}>
         <h2 className="unsaved-title" id={`${uid}-t`}>
@@ -7383,7 +7385,17 @@ Fields to extract:
       {pendingEditRun && (
         <DiscardDraftDialog
           editingDate={pendingEditRun.fromDate}
-          onKeep={() => setPendingEditRun(null)}
+          onCancel={() => setPendingEditRun(null)}
+          onKeep={() => {
+            setPendingEditRun(null);
+            // BUG-097 b: back to the draft or edit, open, with focus on its
+            // heading. After the dialog's own focus restore, as below.
+            setTimeout(() => {
+              setRunFormOpen(true);
+              setTimesView("runs");
+              requestAnimationFrame(() => runFormTitleRef.current?.focus());
+            }, 0);
+          }}
           onDiscard={() => {
             const { run } = pendingEditRun;
             setPendingEditRun(null);
