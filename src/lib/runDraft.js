@@ -19,15 +19,23 @@ export function formFromRun(run) {
   };
 }
 
+// What a blank new-run form starts with. Choosing anything else is work.
+export const DRAFT_DEFAULTS = { type: "60-130", surface: "Street" };
+
 /**
  * True when a new-run draft has anything in it worth asking about: a
- * screenshot (hasImage), a read or datalog, splits, or typed text.
+ * screenshot (hasImage), a read or datalog, splits, typed text, or (BUG-097 c)
+ * a run type, surface or date the user chose. The defaults themselves don't
+ * count: `defaultDates` lists the dates the form may have been given without
+ * the user touching it (the day it was blanked, and today).
  */
-export function draftHasWork(form, { hasImage = false } = {}) {
+export function draftHasWork(form, { hasImage = false, defaultDates = null } = {}) {
   const f = form || {};
   return !!hasImage || !!f.baseline || !!f.datalog
     || Object.keys(f.splits || {}).length > 0
-    || DRAFT_TEXT_FIELDS.some(k => str(f[k]).trim() !== "");
+    || DRAFT_TEXT_FIELDS.some(k => str(f[k]).trim() !== "")
+    || Object.entries(DRAFT_DEFAULTS).some(([k, v]) => k in f && str(f[k]) !== v)
+    || (Array.isArray(defaultDates) && "date" in f && !defaultDates.includes(str(f.date)));
 }
 
 const sameJson = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);

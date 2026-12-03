@@ -4147,6 +4147,8 @@ export default function TheProof() {
     // condition #6f captures alongside DA.
     datalog: null, airTemp: "",
   });
+  // The date the blank form was given (BUG-097 c). Set with the form.
+  const runFormBlankDateRef = useRef(runForm.date);
   const [datalogError, setDatalogError] = useState("");
   const [runFormOpen, setRunFormOpen] = useState(false);
   // Verified-edits S1: the run the form is editing (null = logging a new one),
@@ -4879,7 +4881,7 @@ export default function TheProof() {
       next.sort((a,b)=>(b.date||"").localeCompare(a.date||""));
       return next;
     });
-    setRunForm({date:localDateISO(),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""});
+    setRunForm(blankRunForm());
     setRunFormOpen(false);
     setDraggyImage(null);
     setSelectedRunId(tempId);
@@ -5008,7 +5010,13 @@ export default function TheProof() {
   // before save (E2). The database trigger enforces the same rule for any
   // writer once verified-edits-s1.sql has run; until then the note marker
   // carries it.
-  const BLANK_RUN_FORM = {date:localDateISO(),type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""};
+  // A blank form, dated today. BUG-097 c: remembers that date, so a draft
+  // whose date was never touched doesn't count as work.
+  function blankRunForm() {
+    const date = localDateISO();
+    runFormBlankDateRef.current = date;
+    return {date,type:"60-130",time:"",mph:"",et8th:"",et:"",trap:"",da:"",surface:"Street",fuel:"",tires:"",note:"",videoUrl:"",splits:{},tuneType:"",datalog:null,airTemp:""};
+  }
   const str = v => (v == null ? "" : String(v));
 
   function startEditRun(run) {
@@ -5031,7 +5039,8 @@ export default function TheProof() {
   // it. Editing a run replaces the form, so ask first.
   function newRunDraftHasWork() {
     if (editingRunId) return false;
-    return draftHasWork(runForm, { hasImage: !!draggyImage });
+    return draftHasWork(runForm, { hasImage: !!draggyImage,
+      defaultDates: [runFormBlankDateRef.current, localDateISO()] });
   }
   // BUG-097 a: editing run A with unsaved changes, then Edit run on B, asks
   // too. Edit run on the run already being edited keeps the changes and goes
@@ -5060,7 +5069,7 @@ export default function TheProof() {
     setEditError("");
     if (wasEditing) {
       setEditingRunId(null);
-      setRunForm({ ...BLANK_RUN_FORM });
+      setRunForm(blankRunForm());
       requestAnimationFrame(() => document.getElementById(`edit-run-${wasEditing}`)?.focus());
     }
   }
@@ -5138,7 +5147,7 @@ export default function TheProof() {
     const typed = runForm;   // what the user typed, for a failed save (BUG-084 b)
     setEditingRunId(null);
     setRunFormOpen(false);
-    setRunForm({ ...BLANK_RUN_FORM });
+    setRunForm(blankRunForm());
     setEditError("");
     setSelectedRunId(before.id);
     if (!diff.length) {

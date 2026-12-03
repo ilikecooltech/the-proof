@@ -58,3 +58,22 @@ test("editHasChanges: no run or no form is nothing to lose", () => {
   assert.equal(editHasChanges(null, BLANK), false);
   assert.equal(editHasChanges(RUN, null), false);
 });
+
+test("BUG-097 c: a chosen run type, surface or date is work; the defaults aren't", () => {
+  const dates = { defaultDates: ["2026-12-01"] };
+  assert.equal(draftHasWork(BLANK, dates), false);
+  assert.equal(draftHasWork({ ...BLANK, type: "0-60" }, dates), true);
+  assert.equal(draftHasWork({ ...BLANK, surface: "Prepped Strip" }, dates), true);
+  assert.equal(draftHasWork({ ...BLANK, date: "2026-11-28" }, dates), true);
+  assert.equal(draftHasWork({ ...BLANK, date: "" }, dates), true);   // cleared is a change too
+});
+
+test("BUG-097 c: a form blanked yesterday and left open isn't work just because the day changed", () => {
+  const opts = { defaultDates: ["2026-12-01", "2026-12-02"] };   // blanked on the 1st, now the 2nd
+  assert.equal(draftHasWork(BLANK, opts), false);
+  assert.equal(draftHasWork({ ...BLANK, date: "2026-12-02" }, opts), false);
+});
+
+test("without defaultDates the date isn't judged (old callers)", () => {
+  assert.equal(draftHasWork({ ...BLANK, date: "1999-01-01" }), false);
+});
