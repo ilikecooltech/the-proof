@@ -1270,6 +1270,7 @@ button.hdr-slug{cursor:pointer}
 .rf-edit-evidence{margin:0 0 12px;font-family:var(--font-ui);font-size:13px;line-height:1.4;color:var(--text-2)}
 .rf-undo{width:100%;min-height:44px;margin-top:8px;border:1px solid var(--line-control);border-radius:6px;background:transparent;color:var(--text);font-family:var(--font-ui);font-weight:700;font-size:13px;letter-spacing:.06em;cursor:pointer}
 .rf-edit-error{margin-bottom:10px}
+.rf-away-error{flex:none;margin:10px 14px 0;font-size:12px}
 .pub-edited{font-family:var(--font-mono);font-size:10px;color:var(--text-2);margin-top:2px;overflow-wrap:anywhere}
 /* ── DRAGGY UPLOAD ── */
 .draggy-upload-area{margin-bottom:12px}
@@ -4159,6 +4160,9 @@ export default function TheProof() {
   const [pendingEditRun, setPendingEditRun] = useState(null);   // BUG-084 c
   const [editError, setEditError]       = useState("");
   const [editAnnounce, setEditAnnounce] = useState("");
+  // BUG-097 d: a failed edit save while the user is on another tab. The
+  // Times alert isn't mounted there, so this one (in <main>) says it.
+  const [editErrorAway, setEditErrorAway] = useState(null);   // { text, runId } | null
   const [dbHistory, setDbHistory]       = useState({});
   const runFormTitleRef = useRef(null);
   const runFormSaveRef = useRef(null);
@@ -4166,6 +4170,8 @@ export default function TheProof() {
   // using it by then (read from an async callback, so a ref, not state).
   const runFormOpenRef = useRef(false);
   useEffect(() => { runFormOpenRef.current = runFormOpen; }, [runFormOpen]);
+  const activeTabRef = useRef(activeTab);
+  useEffect(() => { activeTabRef.current = activeTab; }, [activeTab]);
   const [selectedRunId, setSelectedRunId] = useState(null);
   const [runSortKey,    setRunSortKey]    = useState("date");
   const [liveLeaderboard, setLiveLeaderboard] = useState(LEADERBOARD);
@@ -5021,6 +5027,7 @@ export default function TheProof() {
 
   function startEditRun(run) {
     setEditError("");
+    setEditErrorAway(null);
     setEditAnnounce("");
     setDraggyImage(null);
     setDraggyError("");
@@ -5067,6 +5074,7 @@ export default function TheProof() {
     const wasEditing = editingRunId;
     setRunFormOpen(false);
     setEditError("");
+    setEditErrorAway(null);
     if (wasEditing) {
       setEditingRunId(null);
       setRunForm(blankRunForm());
@@ -5149,6 +5157,7 @@ export default function TheProof() {
     setRunFormOpen(false);
     setRunForm(blankRunForm());
     setEditError("");
+    setEditErrorAway(null);
     setSelectedRunId(before.id);
     if (!diff.length) {
       setEditAnnounce("No changes to save.");
@@ -5189,14 +5198,25 @@ export default function TheProof() {
       // BUG-084 b: give the typed changes back, in the open form, so "Try
       // again" means pressing Save, not typing it all again. Not if the form
       // has been opened for something else since.
+      // BUG-097 d: off the Times tab, say it where the user is too. Copy is
+      // Jun's placeholder, pending Theo.
+      const away = activeTabRef.current !== "times";
+      const which = before.date ? `the ${before.date} run` : "this run";
       if (runFormOpenRef.current) {
         setEditError("Couldn't save your changes, so the run is unchanged. Try again.");
+        if (away) setEditErrorAway({ runId: before.id,
+          text: `Your edit to ${which} didn't save, so the run is unchanged. Try again on Times.` });
         return;
       }
       setRunForm(typed);
       setEditingRunId(before.id);
       setRunFormOpen(true);
       setEditError("Couldn't save, so the run is unchanged. Your changes are still in the form. Try again.");
+      if (away) {
+        setEditErrorAway({ runId: before.id,
+          text: `Your edit to ${which} didn't save, so the run is unchanged. Your changes are still in the form on Times.` });
+        return;   // don't move focus off the tab the user is on
+      }
       requestAnimationFrame(() => runFormSaveRef.current?.focus());
     };
     update(payload)
@@ -6698,6 +6718,7 @@ Fields to extract:
   // took the freed slot instead of resolving to the car picker.
   const goTab = id => () => leaveSetup(() => {
     setActiveTab(id);
+    if (id === "times") setEditErrorAway(null);   // the Times alert takes over
     if (id === "builds" && communityBuilds.length === 0) loadCommunityBuilds();
     track("tab_viewed", { tab: id });
   });
@@ -7306,6 +7327,26 @@ Fields to extract:
       <div className="sr-only" aria-live="polite" aria-atomic="true">{likeAnnounce}</div>
 
       <main className="body" inert={dialogOpen}>
+        {/* BUG-097 d: a failed edit save, announced wherever the user is.
+            Always mounted, so the alert is read when it fills. */}
+        <div role="alert" className={editErrorAway && activeTab !== "times" ? "draggy-error rf-away-error" : undefined}>
+          {editErrorAway && activeTab !== "times" && (
+            <>
+              {editErrorAway.text}
+              <button type="button" className="rf-undo" onClick={() => leaveSetup(() => {
+                const { runId } = editErrorAway;
+                setEditErrorAway(null);
+                setActiveTab("times");
+                setTimesView("runs");
+                track("tab_viewed", { tab: "times" });
+                // The form's Save if it holds the changes, else the run's Edit run.
+                const inForm = editingRunId === runId;
+                requestAnimationFrame(() => (inForm && runFormSaveRef.current
+                  ? runFormSaveRef.current : document.getElementById(`edit-run-${runId}`))?.focus());
+              })}>Go to Times</button>
+            </>
+          )}
+        </div>
         <ScreenBoundary resetKey={activeTab}>
           {activeTab==="garage" && garageScreen}
           {activeTab==="parts"  && partsWithToggle}
