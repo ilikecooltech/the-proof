@@ -2749,6 +2749,10 @@ function runProof(run, { unchecked = false } = {}) {
   // An attached log file is the strongest evidence; Draggy-derived splits and a
   // slip/video remain evidence too, which is what the shipped runs carry.
   const hasDatalog = !!run.datalog || !!(run.splits && Object.keys(run.splits).length > 0);
+  // BUG-098 b: splits with no datalog came from a Dragy screenshot (there is
+  // no typed-splits input), so the spoken words name the screenshot.
+  // `hasDatalog` keeps its meaning (datalog OR splits) for other callers.
+  const hasSplits  = !!(run.splits && Object.keys(run.splits).length > 0);
   // BUG-088: a video link an edit added to a claim supports it, but isn't
   // evidence (lib/runEdits.js videoAddedBy).
   const hasSlip    = !!run.videoUrl && !run.videoNotEvidence;
@@ -2757,16 +2761,18 @@ function runProof(run, { unchecked = false } = {}) {
   // it. The evidence stays attached but no longer proves this run, so it is a
   // claim everywhere (never a best, never placed, never a share card).
   if (run.mismatch) {
-    return { proven: false, hasDatalog, hasSlip, unchecked, mismatch: true,
+    return { proven: false, hasDatalog, hasSplits, hasSlip, unchecked, mismatch: true,
       label: MISMATCH_LABEL, words: MISMATCH_WORDS };
   }
   const proven     = (hasDatalog || hasSlip) && !unchecked;
   return {
-    proven, hasDatalog, hasSlip, unchecked,
+    proven, hasDatalog, hasSplits, hasSlip, unchecked,
     label: proven ? "✓ LOG" : "▲ CLAIM",
     // Spelled out because the glyph must never be the only signal.
     words: proven
-      ? (hasDatalog ? "Verified by datalog" : "Verified by time slip")
+      ? (run.datalog ? "Verified by datalog"
+        : hasSplits ? "Verified by Dragy screenshot"
+        : "Verified by time slip")
       : videoClaim ? VIDEO_CLAIM_WORDS
       : unchecked ? (run.type === "60-130"
         ? "Claim — we can't check this time for this car yet"

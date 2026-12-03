@@ -11,7 +11,7 @@ import {
   editedLabel, shortDate, e2Text, MEASURED_FIELDS, CONTEXT_FIELDS,
   evidenceAddedBy, downgradingChanges, hasEvidence, videoAddedBy,
   VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, videoEvidenceRemovedBy, VIDEO_REMOVED_E2_TEXT, VIDEO_REMOVED_E2_TAIL,
-  fieldEdited,
+  fieldEdited, MISMATCH_LABEL, MISMATCH_WORDS,
 } from "./runEdits.js";
 
 // Midday UTC so the local date is the same in every CI timezone.
@@ -568,4 +568,38 @@ test("BUG-084 h: fieldEdited finds a DA edit in the marker log and in run_edits 
   assert.equal(fieldEdited(entriesFromRows([{ edited_at: AT, field: "da", old_value: "1", new_value: "2" }]), "da"), true);
   assert.equal(fieldEdited(entriesFromRows([{ edited_at: AT, field: "video_url" }]), "videoUrl"), true);
   assert.equal(fieldEdited(null, "da"), false);
+});
+
+// ── BUG-098 b: one name for screenshot-read evidence ─────────────────────────
+// runProof lives in App.jsx; load its exact source and run it.
+function loadRunProof() {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  const start = app.indexOf("function runProof(");
+  const end = app.indexOf("\n}\n", start) + 2;
+  assert.ok(start > 0 && end > start);
+  return new Function("MISMATCH_LABEL", "MISMATCH_WORDS", "VIDEO_CLAIM_WORDS",
+    `${app.slice(start, end)}; return runProof;`)(MISMATCH_LABEL, MISMATCH_WORDS, VIDEO_CLAIM_WORDS);
+}
+
+test("BUG-098 b: a run with Dragy splits and no datalog is 'Verified by Dragy screenshot'", () => {
+  const runProof = loadRunProof();
+  const base = { type: "60-130", time: 8.5 };
+  const dragy = runProof({ ...base, splits: { "60-100": 3.1 } });
+  assert.equal(dragy.proven, true);
+  assert.equal(dragy.label, "✓ LOG");
+  assert.equal(dragy.words, "Verified by Dragy screenshot");
+  // hasDatalog keeps its meaning (datalog OR splits) for other callers.
+  assert.equal(dragy.hasDatalog, true);
+  assert.equal(dragy.hasSplits, true);
+  // A datalog run (with or without parsed splits) still says datalog.
+  assert.equal(runProof({ ...base, datalog: { name: "x.csv" }, splits: { "60-100": 3.1 } }).words, "Verified by datalog");
+  assert.equal(runProof({ ...base, datalog: { name: "x.csv" } }).words, "Verified by datalog");
+  assert.equal(runProof({ ...base, datalog: { name: "x.csv" } }).hasSplits, false);
+  // Video only: unchanged.
+  assert.equal(runProof({ ...base, videoUrl: "https://example.com/v" }).words, "Verified by time slip");
+  // Not proven: the screenshot never says verified.
+  assert.ok(!/Verified/.test(runProof({ ...base, splits: { "60-100": 3.1 } }, { unchecked: true }).words));
+  // The edit form names the same source for the same run.
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  assert.ok(app.includes("The splits read from this run's Dragy screenshot can't be changed here."));
 });
