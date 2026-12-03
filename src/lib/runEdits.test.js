@@ -12,6 +12,7 @@ import {
   evidenceAddedBy, downgradingChanges, hasEvidence, videoAddedBy,
   VIDEO_CLAIM_E2_TEXT, VIDEO_CLAIM_WORDS, videoEvidenceRemovedBy, VIDEO_REMOVED_E2_TEXT, VIDEO_REMOVED_E2_TAIL,
   fieldEdited, MISMATCH_LABEL, MISMATCH_WORDS,
+  runName, EDIT_LOST_TEXT, editLostAwayText, editKeptAwayText, discardEditTitle, DISCARD_SCRIM_LABEL,
 } from "./runEdits.js";
 
 // Midday UTC so the local date is the same in every CI timezone.
@@ -602,4 +603,44 @@ test("BUG-098 b: a run with Dragy splits and no datalog is 'Verified by Dragy sc
   // The edit form names the same source for the same run.
   const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
   assert.ok(app.includes("The splits read from this run's Dragy screenshot can't be changed here."));
+});
+
+// ── BUG-097 copy (Theo, rows 16-23) ──────────────────────────────────────────
+test("BUG-097: dialogs and alerts name a run by type and date, or 'this run'", () => {
+  const run = { type: "60-130", date: "2026-08-10" };
+  assert.equal(runName(run), "the 60-130 run from 2026-08-10");
+  assert.equal(runName({ type: "60-130", date: "" }), "this run");
+  assert.equal(runName(null), "this run");
+  // Row 16 (and acceptance 1-2).
+  assert.equal(discardEditTitle(run), "Discard your changes to the 60-130 run from 2026-08-10?");
+  assert.equal(discardEditTitle({ type: "60-130" }), "Discard your changes to this run?");
+  // Row 19: changes kept.
+  assert.equal(editKeptAwayText(run),
+    "Your edit to the 60-130 run from 2026-08-10 didn't save, so the run is unchanged. Your changes are still in the form on Times.");
+  // Row 20: changes lost.
+  assert.equal(editLostAwayText(run),
+    "Your edit to the 60-130 run from 2026-08-10 didn't save, so the run is unchanged. Edit it again on Times.");
+  assert.equal(editLostAwayText({ type: "1/4 Mile" }),
+    "Your edit to this run didn't save, so the run is unchanged. Edit it again on Times.");
+  // Row 22: in-form text for the lost branch.
+  assert.equal(EDIT_LOST_TEXT, "Couldn't save your changes, so the run is unchanged. Edit it again.");
+  assert.equal(DISCARD_SCRIM_LABEL, "Close without discarding");
+});
+
+test("BUG-097: App uses the signed-off copy, and the placeholder notes are gone", () => {
+  const app = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../App.jsx"), "utf8");
+  assert.ok(!/pending Theo/.test(app), "no 'pending Theo' notes");
+  assert.ok(!/Try again on Times/.test(app));
+  assert.ok(!/so the run is unchanged\. Try again\./.test(app));
+  const fail = app.slice(app.indexOf("const fail = () => {"), app.indexOf("update(payload)"));
+  assert.ok(fail.includes("setEditError(EDIT_LOST_TEXT)"));
+  assert.ok(fail.includes("editLostAwayText(before)") && fail.includes("editKeptAwayText(before)"));
+  // The draft dialog: the scrim runs onCancel and says so, in both variants.
+  const dlg = app.slice(app.indexOf("function DiscardDraftDialog("), app.indexOf("// ── ACTIVATION"));
+  assert.ok(dlg.includes('aria-label={DISCARD_SCRIM_LABEL} onClick={onCancel}'));
+  assert.ok(!/aria-label=\{keep\}/.test(dlg));
+  assert.ok(dlg.includes("discardEditTitle(editingRun)"));
+  // UnsavedDialog keeps "Keep editing" on its scrim (it runs onKeepEditing).
+  const unsaved = app.slice(app.indexOf("function UnsavedDialog("), app.indexOf("function DiscardDraftDialog("));
+  assert.ok(/aria-label="Keep editing" onClick=\{onKeepEditing\}/.test(unsaved), "UnsavedDialog scrim unchanged");
 });
