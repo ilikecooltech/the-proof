@@ -26,6 +26,7 @@ import { partsSubLines, buildMapSubLines } from "./lib/partsRow.js";
 import { SubLine } from "./components/SubLine.jsx";
 import { vendorLink, vendorRel } from "./lib/outboundLink.js";
 import { localDateISO } from "./lib/localDate.js";
+import { formFromRun, draftHasWork } from "./lib/runDraft.js";
 import { makeTrack, safeCall, firstTouchProps, referrerDomain, evidenceKind, editedAfterOcr, deltaBucket, daNumber, fuelTag, enumOr } from "./lib/analytics.js";
 import {
   RUN_TYPES, MEASURED_FIELDS, applyEdit, applyOcrRead, datalogBaseline,
@@ -5004,13 +5005,7 @@ export default function TheProof() {
     setDraggyError("");
     setDatalogError("");
     ocrReadRef.current = null;
-    setRunForm({
-      date: run.date || "", type: run.type || "60-130",
-      time: str(run.time), mph: str(run.mph), et8th: str(run.et8th), et: str(run.et), trap: str(run.trap),
-      da: str(run.da), surface: run.surface || "Street", fuel: str(run.fuel), tires: str(run.tires),
-      note: str(run.note), videoUrl: str(run.videoUrl), splits: { ...(run.splits || {}) },
-      tuneType: run.tuneType || "", datalog: run.datalog || null, airTemp: str(run.airTemp),
-    });
+    setRunForm(formFromRun(run));
     setEditingRunId(run.id);
     setRunFormOpen(true);
     setActiveTab("times");
@@ -5021,12 +5016,9 @@ export default function TheProof() {
 
   // BUG-084 c: a new-run draft (open, or closed and kept) with anything in
   // it. Editing a run replaces the form, so ask first.
-  const DRAFT_TEXT_FIELDS = ["time", "mph", "et8th", "et", "trap", "da", "fuel", "tires", "note", "videoUrl", "tuneType", "airTemp"];
   function newRunDraftHasWork() {
     if (editingRunId) return false;
-    return !!draggyImage || !!runForm.baseline || !!runForm.datalog
-      || Object.keys(runForm.splits || {}).length > 0
-      || DRAFT_TEXT_FIELDS.some(f => str(runForm[f]).trim() !== "");
+    return draftHasWork(runForm, { hasImage: !!draggyImage });
   }
   function requestEditRun(run) {
     if (newRunDraftHasWork()) setPendingEditRun(run);
